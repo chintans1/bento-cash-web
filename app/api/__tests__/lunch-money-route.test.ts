@@ -436,30 +436,48 @@ describe("authenticated Lunch Money routes", () => {
     }
   });
 
-  it("identifies the rejected update field without forwarding provider details", async () => {
-    client.getTransaction.mockResolvedValueOnce({
-      id: 8,
-      split_parent_id: null,
-    });
-    client.updateTransaction.mockRejectedValueOnce(
-      new LunchMoneyError("Request Validation Failure", 400, undefined, [
-        { instancePath: "/body/date", errMsg: "Provider debug payload" },
-      ])
-    );
+  it.each(["read", "write"] as const)(
+    "preserves Lunch Money's full 400 body from the upstream %s",
+    async (step) => {
+      const body = {
+        message: "Request Validation Failure",
+        errors: [
+          {
+            errMsg: "must be integer",
+            instancePath: "/path/id",
+            schemaPath: "#/properties/path/properties/id/type",
+            keyword: "type",
+            params: { type: "integer" },
+          },
+          { errMsg: "must be a valid date", instancePath: "/body/date" },
+        ],
+      };
+      const failure = new LunchMoneyError(body.message, 400, body, body.errors);
+      if (step === "read") {
+        client.getTransaction.mockRejectedValueOnce(failure);
+      } else {
+        client.getTransaction.mockResolvedValueOnce({
+          id: 8,
+          split_parent_id: null,
+        });
+        client.updateTransaction.mockRejectedValueOnce(failure);
+      }
 
-    const response = await updateTransaction(
-      request("transactions/8", "PATCH", { patch: { date: "2026-02-28" } }),
-      { params: Promise.resolve({ id: "8" }) }
-    );
+      const response = await updateTransaction(
+        request("transactions/8", "PATCH", {
+          patch: { payee: "Cafe", date: "2026-02-28" },
+        }),
+        { params: Promise.resolve({ id: "8" }) }
+      );
 
-    expect(client.updateTransaction).toHaveBeenCalledWith(8, {
-      date: "2026-02-28",
-    });
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({
-      error: "Lunch Money rejected the update to: date.",
-    });
-  });
+      expect(response.status).toBe(400);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      await expect(response.json()).resolves.toEqual(body);
+      expect(client.updateTransaction).toHaveBeenCalledTimes(
+        step === "read" ? 0 : 1
+      );
+    }
+  );
 
   it.each([
     { source: "manual", plaid_account_id: null, currency: "cad", status: 200 },
