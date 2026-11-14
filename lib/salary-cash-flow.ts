@@ -5,6 +5,7 @@ import type {
   Transaction,
 } from "@/lib/lunchmoney/client";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
+import type { CategoryGroupEntry } from "@/lib/lunchmoney/analytics";
 import { UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
 import { federalWithholding, ficaWithholding } from "@/lib/payroll-withholding";
 
@@ -36,6 +37,7 @@ const deduction = z
     label: z.string().trim().min(1).max(40),
     type: z.enum([
       "tax",
+      "federal-tax",
       "other-tax",
       "benefit",
       "pretax-benefit",
@@ -79,6 +81,24 @@ const salaryPlanFields = z.object({
 
 export type SalaryPlan = z.infer<typeof salaryPlanFields>;
 export type PayrollDeduction = SalaryPlan["deductions"][number];
+
+export function isReplacedByAutomaticWithholding(
+  type: PayrollDeduction["type"]
+) {
+  return type === "tax" || type === "federal-tax";
+}
+
+type TaxBreakdown = {
+  federal: number;
+  stateAndLocal: number;
+  fica: number;
+  unspecified: number;
+};
+
+type PaycheckDeduction = PayrollDeduction & {
+  perCheck: number;
+  taxKind?: keyof TaxBreakdown;
+};
 
 export const salaryPlanSchema = salaryPlanFields
   .refine(
@@ -212,10 +232,23 @@ export function paychecksInMonth(
 export function calculatePaycheck(plan: SalaryPlan, priorChecks = 0) {
   const periods = checksPerYear[plan.schedule];
   const gross = round(plan.annualSalary / periods);
-  const deductions = plan.deductions.flatMap((line) =>
-    plan.usWithholding && line.type === "tax"
+  const deductions: PaycheckDeduction[] = plan.deductions.flatMap((line) =>
+    plan.usWithholding && isReplacedByAutomaticWithholding(line.type)
       ? []
-      : [{ ...line, perCheck: deductionPerCheck(line, gross) }]
+      : [
+          {
+            ...line,
+            perCheck: deductionPerCheck(line, gross),
+            taxKind:
+              line.type === "other-tax"
+                ? "stateAndLocal"
+                : line.type === "federal-tax"
+                  ? "federal"
+                  : line.type === "tax"
+                    ? "unspecified"
+                    : undefined,
+          },
+        ]
   );
   if (plan.usWithholding) {
     let federalWages = gross;
@@ -234,10 +267,10 @@ export function calculatePaycheck(plan: SalaryPlan, priorChecks = 0) {
       Math.max(0, ficaWages),
       priorChecks
     );
-    for (const [label, amount] of [
-      ["Federal income tax", federal],
-      ["Social Security", socialSecurity],
-      ["Medicare", medicare],
+    for (const [label, amount, taxKind] of [
+      ["Federal income tax", federal, "federal"],
+      ["Social Security", socialSecurity, "fica"],
+      ["Medicare", medicare, "fica"],
     ] as const) {
       deductions.push({
         label,
@@ -245,6 +278,7 @@ export function calculatePaycheck(plan: SalaryPlan, priorChecks = 0) {
         unit: "fixed",
         amount,
         perCheck: round(amount),
+        taxKind,
       });
     }
   }
@@ -281,10 +315,30 @@ function projectPayroll(plan: SalaryPlan, checks: number, priorChecks: number) {
         0
       )
     );
+  const taxBreakdown: TaxBreakdown = {
+    federal: 0,
+    stateAndLocal: 0,
+    fica: 0,
+    unspecified: 0,
+  };
+  for (const line of deductions) {
+    if (line.taxKind) taxBreakdown[line.taxKind] += line.monthly;
+  }
+  for (const kind of [
+    "federal",
+    "stateAndLocal",
+    "fica",
+    "unspecified",
+  ] as const) {
+    taxBreakdown[kind] = round(taxBreakdown[kind]);
+  }
   return {
     gross: round(paycheck.gross * checks),
     takeHome: round(takeHome),
-    taxes: total("tax"),
+    taxes: round(
+      Object.values(taxBreakdown).reduce((sum, amount) => sum + amount, 0)
+    ),
+    taxBreakdown,
     benefits: total("benefit"),
     invested: total("investment"),
     perCheckInvestment: round(
@@ -309,11 +363,16 @@ function checksBeforeMonth(plan: SalaryPlan, year: number, month: number) {
 
 export function projectAnnualPayroll(plan: SalaryPlan, year: number) {
   const checks = checksBeforeMonth(plan, year, 13);
-  const { takeHome, taxes, invested } = projectPayroll(plan, checks, 0);
+  const { takeHome, taxes, taxBreakdown, invested } = projectPayroll(
+    plan,
+    checks,
+    0
+  );
   return {
     checks,
     takeHome,
     taxes,
+    taxBreakdown,
     invested: round(invested + plan.employerMatchPerPaycheck * checks),
   };
 }
@@ -325,7 +384,8 @@ export function salaryCashFlow(
   transactions: Transaction[],
   categories: Map<number, CategoryInfo>,
   budget?: AlignedSummaryResponse,
-  through?: string
+  through?: string,
+  categoryGroups: CategoryGroupEntry[] = []
 ) {
   const checks = paychecksInMonth(plan, year, month);
   const payroll = projectPayroll(
@@ -390,46 +450,115 @@ export function salaryCashFlow(
       if (!spendingByCategory.has(id)) spendingByCategory.set(id, 0);
     }
   }
+  type SpendingRow = {
+    id: number;
+    label: string;
+    amount: number;
+    planned: number | null;
+  };
+  const rowsById = new Map<number, SpendingRow>();
+  for (const [id, net] of spendingByCategory) {
+    const amount = round(Math.max(0, net));
+    const allocation = budgetByCategory.get(id);
+    if (amount === 0 && !allocation) continue;
+    rowsById.set(id, {
+      id,
+      amount,
+      planned: allocation
+        ? Math.max(allocation.budgeted ?? 0, allocation.recurring)
+        : null,
+      label:
+        categories.get(id)?.name ??
+        (id === UNCATEGORIZED_ID ? "Uncategorized" : "Unknown category"),
+    });
+  }
+  const childrenByGroup = new Map<number, SpendingRow[]>();
+  const childIds = new Set<number>();
+  for (const { groupId, items } of categoryGroups) {
+    if (groupId === null) continue;
+    const children = items.flatMap(({ id }) => {
+      childIds.add(id);
+      const row = rowsById.get(id);
+      return row ? [row] : [];
+    });
+    if (children.length > 0 || rowsById.has(groupId)) {
+      childrenByGroup.set(groupId, children);
+    }
+  }
+
   let spending = 0;
   let plannedSpending = 0;
   let projectedSpending = 0;
   let recurring = 0;
   let recurringRemaining = 0;
   let unplannedSpending = 0;
-  let hasBudget = false;
-  const spendingCategories = [...spendingByCategory]
-    .flatMap(([id, net]) => {
-      const amount = round(Math.max(0, net));
-      const allocation = budgetByCategory.get(id);
-      if (!amount && !allocation) return [];
-      const planned = allocation
-        ? Math.max(allocation.budgeted ?? 0, allocation.recurring)
-        : null;
-      if (planned === null) unplannedSpending += amount;
-      spending += amount;
-      plannedSpending += planned ?? 0;
-      projectedSpending += Math.max(
-        planned ?? 0,
-        amount + (allocation?.remaining ?? 0)
-      );
-      recurring += allocation?.recurring ?? 0;
-      recurringRemaining += allocation?.remaining ?? 0;
-      hasBudget ||= allocation?.budgeted != null;
-      return [
-        {
-          id,
-          amount,
-          planned,
-          label:
-            categories.get(id)?.name ??
-            (id === UNCATEGORIZED_ID ? "Uncategorized" : "Unknown category"),
-        },
-      ];
-    })
-    .sort(
-      (a, b) =>
-        Math.max(b.amount, b.planned ?? 0) - Math.max(a.amount, a.planned ?? 0)
-    );
+  const hasBudget = [...budgetByCategory.values()].some(
+    ({ budgeted }) => budgeted !== null
+  );
+  const spendingCategories: (SpendingRow & { children?: SpendingRow[] })[] = [];
+  const topLevelIds = new Set([...rowsById.keys(), ...childrenByGroup.keys()]);
+  for (const id of topLevelIds) {
+    if (childIds.has(id)) continue;
+    const row = rowsById.get(id);
+    const children = childrenByGroup.get(id);
+    const allocation = budgetByCategory.get(id);
+    let amount = row?.amount ?? 0;
+    let planned = row?.planned ?? null;
+    let expected = allocation?.recurring ?? 0;
+    let remaining = allocation?.remaining ?? 0;
+    let projected = amount + remaining;
+
+    if (children) {
+      let childrenPlanned: number | null = null;
+      let childrenExpected = 0;
+      let childrenRemaining = 0;
+      let childrenProjected = 0;
+      for (const child of children) {
+        const childBudget = budgetByCategory.get(child.id);
+        const childRemaining = childBudget?.remaining ?? 0;
+        amount += child.amount;
+        if (child.planned !== null)
+          childrenPlanned = (childrenPlanned ?? 0) + child.planned;
+        else if (allocation?.budgeted == null)
+          unplannedSpending += child.amount;
+        childrenExpected += childBudget?.recurring ?? 0;
+        childrenRemaining += childRemaining;
+        childrenProjected += Math.max(
+          child.planned ?? 0,
+          child.amount + childRemaining
+        );
+      }
+      // Lunch Money group amounts cover the children. Child totals also
+      // provide a floor when the group has no budget or its allocation is lower.
+      if (childrenPlanned !== null)
+        planned = Math.max(planned ?? 0, childrenPlanned);
+      expected = Math.max(expected, childrenExpected);
+      remaining = Math.max(remaining, childrenRemaining);
+      projected = amount + remaining;
+      if (allocation?.budgeted == null) {
+        projected = Math.max(projected, (row?.amount ?? 0) + childrenProjected);
+      }
+    }
+    if (row?.planned == null && (!children || allocation?.budgeted == null)) {
+      unplannedSpending += row?.amount ?? 0;
+    }
+    spending += amount;
+    plannedSpending += planned ?? 0;
+    projectedSpending += Math.max(planned ?? 0, projected);
+    recurring += expected;
+    recurringRemaining += remaining;
+    spendingCategories.push({
+      id,
+      amount: round(amount),
+      planned: planned === null ? null : round(planned),
+      label: row?.label ?? categories.get(id)?.name ?? "Category group",
+      children,
+    });
+  }
+  spendingCategories.sort(
+    (a, b) =>
+      Math.max(b.amount, b.planned ?? 0) - Math.max(a.amount, a.planned ?? 0)
+  );
   const rent =
     plan.rentCategoryId === null
       ? 0

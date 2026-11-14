@@ -37,6 +37,7 @@ import { formatCurrency } from "@/lib/format";
 import {
   calculatePaycheck,
   inferPaySchedule,
+  isReplacedByAutomaticWithholding,
   PAY_SCHEDULES,
   salaryPlanSchema,
   type PayrollDeduction,
@@ -45,7 +46,8 @@ import {
 import type { RecurringItem } from "@/lib/lunchmoney/client";
 
 const deductionTypes = {
-  tax: "Tax withholding (manual)",
+  tax: "Tax withholding (uncategorized)",
+  "federal-tax": "Federal income tax",
   "other-tax": "State or local tax",
   "pretax-benefit": "Benefit exempt from federal tax and FICA",
   benefit: "Benefits and other costs",
@@ -305,7 +307,8 @@ export function PayrollForm({
                   Use an amount per paycheck or a percentage of gross pay.
                 </p>
                 {draft.deductions.map((line, index) =>
-                  draft.usWithholding && line.type === "tax" ? null : (
+                  draft.usWithholding &&
+                  isReplacedByAutomaticWithholding(line.type) ? null : (
                     <div
                       key={rowIds[index]}
                       className="grid grid-cols-5 gap-2 rounded-2xl bg-bento-raised p-3 @page-sidebar/main:grid-cols-8"
@@ -337,7 +340,9 @@ export function PayrollForm({
                         <SelectContent alignItemWithTrigger={false}>
                           {Object.entries(deductionTypes)
                             .filter(
-                              ([type]) => !draft.usWithholding || type !== "tax"
+                              ([type]) =>
+                                (type !== "tax" || line.type === "tax") &&
+                                (!draft.usWithholding || type !== "federal-tax")
                             )
                             .map(([value, label]) => (
                               <SelectItem key={value} value={value}>
@@ -406,7 +411,9 @@ export function PayrollForm({
                   )
                 )}
                 {draft.usWithholding &&
-                  draft.deductions.some((line) => line.type === "tax") && (
+                  draft.deductions.some((line) =>
+                    isReplacedByAutomaticWithholding(line.type)
+                  ) && (
                     <p className="text-xs text-bento-subtle">
                       Manual withholding lines are paused. Add any state or
                       local tax as a separate deduction.
@@ -532,10 +539,10 @@ export function PayrollForm({
             </div>
             {draft.usWithholding &&
               preview.deductions
-                .filter((line) => line.type === "tax")
-                .map((line) => (
+                .filter((line) => line.taxKind && line.perCheck > 0)
+                .map((line, index) => (
                   <div
-                    key={line.label}
+                    key={index}
                     className="flex items-baseline justify-between gap-3"
                   >
                     <dt className="text-bento-subtle">{line.label}</dt>
