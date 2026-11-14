@@ -128,6 +128,7 @@ export function CategoryPicker({
   saving,
   disabled,
   appearance = "cell",
+  ariaLabel,
 }: {
   categoryId: number | null;
   categoryName: string;
@@ -137,6 +138,7 @@ export function CategoryPicker({
   saving?: boolean;
   disabled?: boolean;
   appearance?: "cell" | "field";
+  ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -179,7 +181,7 @@ export function CategoryPicker({
       }}
     >
       <ComboboxTrigger
-        aria-label={`Category: ${categoryName}. Change`}
+        aria-label={`${ariaLabel ?? "Category"}: ${categoryName}. Change`}
         disabled={disabled}
         aria-disabled={saving || undefined}
         className={cn(
