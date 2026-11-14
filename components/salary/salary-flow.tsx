@@ -66,9 +66,20 @@ function SpendingCategoryRow({
 }) {
   const isGroup = category.children !== undefined;
   return (
-    <TableRow className={cn(isGroup && "bg-bento-raised font-semibold")}>
+    <TableRow
+      className={cn(
+        "border-0",
+        isGroup
+          ? "font-semibold hover:bg-transparent [&>td]:bg-bento-raised"
+          : "[&:not(:last-child)>td]:border-b"
+      )}
+    >
       <TableCell
-        className={cn("py-0 pl-0 whitespace-normal", isChild && "pl-5")}
+        className={cn(
+          "py-0 pr-1.5 pl-2 whitespace-normal sm:pr-3 sm:pl-3",
+          isChild && "pl-6 sm:pl-8",
+          isGroup && "rounded-l-xl"
+        )}
       >
         <div className="flex items-center gap-2">
           <span
@@ -97,10 +108,15 @@ function SpendingCategoryRow({
           )}
         </div>
       </TableCell>
-      <TableCell className="px-2 text-right tabular-nums">
+      <TableCell className="px-1.5 text-right text-xs tabular-nums sm:px-2 sm:text-sm">
         {money(category.planned)}
       </TableCell>
-      <TableCell className="pr-0 pl-2 text-right tabular-nums">
+      <TableCell
+        className={cn(
+          "pr-2 pl-1.5 text-right text-xs tabular-nums sm:pr-3 sm:pl-2 sm:text-sm",
+          isGroup && "rounded-r-xl"
+        )}
+      >
         {money(category.amount)}
       </TableCell>
     </TableRow>
@@ -485,18 +501,24 @@ export function SalaryFlow({
             )}
             {flow.spendingCategories.length > 0 ? (
               <>
-                <Table aria-label="Spending by category">
+                <Table
+                  aria-label="Spending by category"
+                  className="border-separate border-spacing-0"
+                >
                   <TableHeader>
-                    <TableRow>
-                      <TableHead scope="col" className="h-9 pl-0">
+                    <TableRow className="[&>th]:border-b">
+                      <TableHead scope="col" className="h-9 pl-2 sm:pl-3">
                         Category
                       </TableHead>
-                      <TableHead scope="col" className="h-9 px-2 text-right">
+                      <TableHead
+                        scope="col"
+                        className="h-9 px-1.5 text-right sm:px-2"
+                      >
                         Plan
                       </TableHead>
                       <TableHead
                         scope="col"
-                        className="h-9 pr-0 pl-2 text-right"
+                        className="h-9 pr-2 pl-1.5 text-right sm:pr-3 sm:pl-2"
                       >
                         Posted
                       </TableHead>
