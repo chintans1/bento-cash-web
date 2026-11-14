@@ -28,7 +28,6 @@ import {
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
-import { US_PAYROLL_TAX_YEAR } from "@/lib/payroll-withholding";
 import { cn } from "@/lib/utils";
 import type {
   projectAnnualPayroll,
@@ -189,7 +188,10 @@ export function SalaryFlow({
       color: "var(--cat-6)",
     },
   ]
-    .filter(({ amount }) => amount > 0)
+    .filter(
+      (item): item is typeof item & { amount: number } =>
+        item.amount !== null && item.amount > 0
+    )
     .map((item) => ({
       ...item,
       percent: flow.gross > 0 ? (item.amount / flow.gross) * 100 : 0,
@@ -417,8 +419,8 @@ export function SalaryFlow({
             <CardDescription>
               {flow.checks} scheduled{" "}
               {flow.checks === 1 ? "paycheck" : "paychecks"}
-              {automaticTax
-                ? ` · ${US_PAYROLL_TAX_YEAR} U.S. federal tax rates`
+              {automaticTax && flow.taxes !== null
+                ? ` · ${year} U.S. federal tax rates`
                 : ""}
             </CardDescription>
           </CardHeader>
@@ -428,12 +430,19 @@ export function SalaryFlow({
               amount={flow.gross}
               primaryCurrency={currency}
             />
-            <CompositionBreakdown
-              title="Paycheck breakdown"
-              entries={grossBreakdown}
-              primaryCurrency={currency}
-              emptyMessage="No pay scheduled this month."
-            />
+            {flow.taxes === null ? (
+              <p className="mt-3 text-sm text-bento-subtle">
+                Federal tables are unavailable for {year}. Enter withholding
+                manually in payroll settings to estimate take-home pay.
+              </p>
+            ) : (
+              <CompositionBreakdown
+                title="Paycheck breakdown"
+                entries={grossBreakdown}
+                primaryCurrency={currency}
+                emptyMessage="No pay scheduled this month."
+              />
+            )}
             {flow.deductions.some((line) => line.monthly > 0) && (
               <section className="mt-panel border-t border-bento-hairline pt-panel">
                 <h3 className="text-sm font-semibold">Deduction details</h3>

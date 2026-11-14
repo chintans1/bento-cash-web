@@ -8,6 +8,7 @@ import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import type { CategoryGroupEntry } from "@/lib/lunchmoney/analytics";
 import { UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
 import { federalWithholding, ficaWithholding } from "@/lib/payroll-withholding";
+import { federalPayrollRules } from "@/lib/payroll-tax-tables";
 
 export const SALARY_PLAN_KEY = "salary_cash_flow";
 
@@ -121,6 +122,17 @@ const salaryPlanFields = z.object({
       otherIncome: money,
       deductions: money,
       extraPerCheck: money,
+      applyNonresidentWageAdjustment: z.boolean().optional(),
+      exemptYear: z.number().int().min(2000).max(9999).optional(),
+      taxableBenefitsPerCheck: money.optional(),
+      ficaYearToDate: z
+        .object({
+          year: z.number().int().min(2000).max(9999),
+          completedChecks: z.number().int().min(0).max(53),
+          socialSecurityWages: money,
+          medicareWages: money,
+        })
+        .optional(),
     })
     .optional(),
 });
@@ -153,9 +165,24 @@ export const salaryPlanSchema = salaryPlanFields
       plan.payday !== null,
     { message: "Enter a known payday for this pay schedule." }
   )
-  .refine((plan) => calculatePaycheck(plan).takeHome >= 0, {
-    message: "Payroll deductions and withholding must fit within gross pay.",
-  });
+  .refine(
+    (plan) => {
+      // Saved plans are shared across years, so only validate explicit amounts
+      // here. The payroll editor checks estimated taxes for the selected month.
+      const gross = round(plan.annualSalary / checksPerYear[plan.schedule]);
+      const explicitDeductions = plan.deductions.reduce(
+        (sum, line) =>
+          plan.usWithholding && isReplacedByAutomaticWithholding(line.type)
+            ? sum
+            : sum + deductionPerCheck(line, gross),
+        plan.usWithholding?.extraPerCheck ?? 0
+      );
+      return round(gross - explicitDeductions) >= 0;
+    },
+    {
+      message: "Payroll deductions and withholding must fit within gross pay.",
+    }
+  );
 
 export const EMPTY_SALARY_PLAN: SalaryPlan = {
   annualSalary: 0,
@@ -275,7 +302,12 @@ export function paychecksInMonth(
   return Math.ceil((end - first) / step);
 }
 
-export function calculatePaycheck(plan: SalaryPlan, priorChecks = 0) {
+export function calculatePaycheck(
+  plan: SalaryPlan,
+  year: number,
+  priorChecks = 0,
+  useYearToDate = true
+) {
   const periods = checksPerYear[plan.schedule];
   const gross = round(plan.annualSalary / periods);
   const deductions: PaycheckDeduction[] = plan.deductions.flatMap((line) =>
@@ -297,8 +329,10 @@ export function calculatePaycheck(plan: SalaryPlan, priorChecks = 0) {
         ]
   );
   if (plan.usWithholding) {
-    let federalWages = gross;
-    let ficaWages = gross;
+    // Taxable noncash benefits affect withholding without increasing cash pay.
+    let federalWages =
+      gross + (plan.usWithholding.taxableBenefitsPerCheck ?? 0);
+    let ficaWages = federalWages;
     for (const line of deductions) {
       if (line.type === "pretax-benefit") ficaWages -= line.perCheck;
       if (line.type === "pretax-benefit" || line.type === "pretax-investment")
@@ -307,38 +341,68 @@ export function calculatePaycheck(plan: SalaryPlan, priorChecks = 0) {
     const federal = federalWithholding(
       Math.max(0, federalWages),
       periods,
-      plan.usWithholding
+      plan.usWithholding,
+      year
     );
-    const { socialSecurity, medicare } = ficaWithholding(
-      Math.max(0, ficaWages),
-      priorChecks
+    const baseline = plan.usWithholding.ficaYearToDate;
+    const ytd =
+      useYearToDate &&
+      baseline?.year === year &&
+      priorChecks >= baseline.completedChecks
+        ? baseline
+        : undefined;
+    const ficaPay = Math.max(0, ficaWages);
+    const projectedPrior = round(
+      ficaPay * (priorChecks - (ytd?.completedChecks ?? 0))
     );
-    for (const [label, amount, taxKind] of [
-      ["Federal income tax", federal, "federal"],
-      ["Social Security", socialSecurity, "fica"],
-      ["Medicare", medicare, "fica"],
-    ] as const) {
-      deductions.push({
-        label,
-        type: "tax",
-        unit: "fixed",
-        amount,
-        perCheck: round(amount),
-        taxKind,
-      });
-    }
+    const fica = ficaWithholding(
+      ficaPay,
+      (ytd?.socialSecurityWages ?? 0) + projectedPrior,
+      (ytd?.medicareWages ?? 0) + projectedPrior,
+      year
+    );
+    if (federal !== null && fica)
+      for (const [label, amount, taxKind] of [
+        ["Federal income tax", federal, "federal"],
+        ["Social Security", round(fica.socialSecurity), "fica"],
+        [
+          "Medicare",
+          round(fica.medicare) + round(fica.additionalMedicare),
+          "fica",
+        ],
+      ] as const) {
+        deductions.push({
+          label,
+          type: "tax",
+          unit: "fixed",
+          amount,
+          perCheck: round(amount),
+          taxKind,
+        });
+      }
   }
+  const cashAfterDeductions = round(
+    gross - deductions.reduce((total, line) => total + line.perCheck, 0)
+  );
   return {
     gross,
     deductions,
-    takeHome: round(
-      gross - deductions.reduce((total, line) => total + line.perCheck, 0)
-    ),
+    takeHome:
+      plan.usWithholding && !federalPayrollRules(year)
+        ? null
+        : cashAfterDeductions,
   };
 }
 
-function projectPayroll(plan: SalaryPlan, checks: number, priorChecks: number) {
-  const paycheck = calculatePaycheck(plan, priorChecks);
+function projectPayroll(
+  plan: SalaryPlan,
+  year: number,
+  checks: number,
+  priorChecks: number,
+  useYearToDate = true
+) {
+  const taxUnavailable = !!plan.usWithholding && !federalPayrollRules(year);
+  const paycheck = calculatePaycheck(plan, year, priorChecks, useYearToDate);
   const deductions = paycheck.deductions.map((line) => ({
     ...line,
     monthly: 0,
@@ -348,8 +412,8 @@ function projectPayroll(plan: SalaryPlan, checks: number, priorChecks: number) {
     const check =
       index === 0 || !plan.usWithholding
         ? paycheck
-        : calculatePaycheck(plan, priorChecks + index);
-    takeHome += check.takeHome;
+        : calculatePaycheck(plan, year, priorChecks + index, useYearToDate);
+    takeHome += check.takeHome ?? 0;
     check.deductions.forEach((line, i) => {
       deductions[i].monthly += line.perCheck;
     });
@@ -380,10 +444,12 @@ function projectPayroll(plan: SalaryPlan, checks: number, priorChecks: number) {
   }
   return {
     gross: round(paycheck.gross * checks),
-    takeHome: round(takeHome),
-    taxes: round(
-      Object.values(taxBreakdown).reduce((sum, amount) => sum + amount, 0)
-    ),
+    takeHome: taxUnavailable ? null : round(takeHome),
+    taxes: taxUnavailable
+      ? null
+      : round(
+          Object.values(taxBreakdown).reduce((sum, amount) => sum + amount, 0)
+        ),
     taxBreakdown,
     benefits: total("benefit"),
     invested: total("investment"),
@@ -407,12 +473,18 @@ function checksBeforeMonth(plan: SalaryPlan, year: number, month: number) {
   return checks;
 }
 
+export function previewPaycheck(plan: SalaryPlan, year: number, month: number) {
+  return calculatePaycheck(plan, year, checksBeforeMonth(plan, year, month));
+}
+
 export function projectAnnualPayroll(plan: SalaryPlan, year: number) {
   const checks = checksBeforeMonth(plan, year, 13);
   const { takeHome, taxes, taxBreakdown, invested } = projectPayroll(
     plan,
+    year,
     checks,
-    0
+    0,
+    false
   );
   return {
     checks,
@@ -434,11 +506,8 @@ export function salaryCashFlow(
   categoryGroups: CategoryGroupEntry[] = []
 ) {
   const checks = paychecksInMonth(plan, year, month);
-  const payroll = projectPayroll(
-    plan,
-    checks,
-    checksBeforeMonth(plan, year, month)
-  );
+  const priorChecks = checksBeforeMonth(plan, year, month);
+  const payroll = projectPayroll(plan, year, checks, priorChecks);
   let recordedPay = 0;
   const payDates = new Set<string>();
   const spendingByCategory = new Map<number, number>();
@@ -646,11 +715,21 @@ export function salaryCashFlow(
       : 0;
   const actualSavings =
     postedCash === null ? null : round(postedCash + recordedInvestment);
-  const plannedCash = hasBudget
-    ? round(payroll.takeHome - plannedSpending)
-    : null;
+  const plannedCash =
+    hasBudget && payroll.takeHome !== null
+      ? round(payroll.takeHome - plannedSpending)
+      : null;
   const plannedSavings =
     plannedCash === null ? null : round(plannedCash + payroll.invested);
+  const remainingTakeHome =
+    through && budget && hasBudget && postedPay !== null
+      ? projectPayroll(
+          plan,
+          year,
+          checks - recordedChecks,
+          priorChecks + recordedChecks
+        ).takeHome
+      : null;
   return {
     ...payroll,
     checks,
@@ -666,14 +745,8 @@ export function salaryCashFlow(
     actualSavings,
     plannedSavings,
     projectedCash:
-      through && budget && hasBudget && postedPay !== null
-        ? round(
-            postedPay +
-              (checks > 0
-                ? payroll.takeHome * (1 - recordedChecks / checks)
-                : 0) -
-              projectedSpending
-          )
+      remainingTakeHome !== null && postedPay !== null
+        ? round(postedPay + remainingTakeHome - projectedSpending)
         : null,
     recordedInvestment,
     spendingCategories,

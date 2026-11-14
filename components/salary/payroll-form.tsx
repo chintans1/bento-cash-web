@@ -36,7 +36,7 @@ import {
 } from "@/components/transactions/category-picker";
 import { formatCurrency } from "@/lib/format";
 import {
-  calculatePaycheck,
+  previewPaycheck,
   inferPaySchedule,
   isReplacedByAutomaticWithholding,
   PAY_SCHEDULES,
@@ -71,6 +71,8 @@ export function PayrollForm({
   categoryMap,
   recurringItems,
   currency,
+  year,
+  month,
   onSave,
   onCancel,
 }: {
@@ -79,6 +81,8 @@ export function PayrollForm({
   categoryMap: Map<number, CategoryInfo>;
   recurringItems: RecurringItem[];
   currency: string;
+  year: number;
+  month: number;
   onSave: (plan: SalaryPlan) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -92,7 +96,7 @@ export function PayrollForm({
   const [error, setError] = useState<string>();
   const savingRef = useRef(false);
   const titleId = useId();
-  const preview = calculatePaycheck(draft);
+  const preview = previewPaycheck(draft, year, month);
   const paycheckOptions = categories.filter(({ id }) => {
     const category = categoryMap.get(id);
     return (
@@ -141,6 +145,12 @@ export function PayrollForm({
     }
     if (draft.annualSalary <= 0) {
       setError("Enter a salary above zero.");
+      return;
+    }
+    if (preview.takeHome !== null && preview.takeHome < 0) {
+      setError(
+        "Estimated payroll deductions and withholding exceed gross pay."
+      );
       return;
     }
     savingRef.current = true;
@@ -261,6 +271,7 @@ export function PayrollForm({
 
               {canEstimateTax && (
                 <WithholdingFields
+                  year={year}
                   value={draft.usWithholding}
                   onChange={(usWithholding) =>
                     setDraft((current) => ({ ...current, usWithholding }))
@@ -272,7 +283,9 @@ export function PayrollForm({
                   Estimated take-home per paycheck
                 </span>
                 <strong className="text-base font-semibold tabular-nums">
-                  {formatCurrency(preview.takeHome, currency, true)}
+                  {preview.takeHome === null
+                    ? "—"
+                    : formatCurrency(preview.takeHome, currency, true)}
                 </strong>
               </div>
 
@@ -534,12 +547,18 @@ export function PayrollForm({
       >
         <PageSidebarHeading>Paycheck preview</PageSidebarHeading>
         <SummaryCard>
-          <SummaryAmount
-            label="Estimated take-home per paycheck"
-            amount={preview.takeHome}
-            primaryCurrency={currency}
-            emphasizePositive
-          />
+          {preview.takeHome === null ? (
+            <p className="text-sm text-bento-subtle">
+              Federal withholding tables are unavailable for {year}.
+            </p>
+          ) : (
+            <SummaryAmount
+              label="Estimated take-home per paycheck"
+              amount={preview.takeHome}
+              primaryCurrency={currency}
+              emphasizePositive
+            />
+          )}
           <dl className="mt-panel space-y-2 border-t border-bento-hairline pt-panel">
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-bento-subtle">Gross per paycheck</dt>

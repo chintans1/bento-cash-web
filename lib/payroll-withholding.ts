@@ -1,26 +1,10 @@
-export const US_PAYROLL_TAX_YEAR = 2026;
+import { federalPayrollRules, type FilingStatus } from "./payroll-tax-tables";
 
 export const FILING_STATUSES = {
   single: "Single or married filing separately",
   joint: "Married filing jointly",
   household: "Head of household",
-} as const;
-
-export type FilingStatus = keyof typeof FILING_STATUSES;
-
-// IRS Publication 15-T (2026), Worksheet 1A and annual percentage method
-// schedules. Each threshold starts the corresponding marginal rate.
-const rates = [0.1, 0.12, 0.22, 0.24, 0.32, 0.35, 0.37];
-const standard = {
-  single: [7500, 19900, 57900, 113200, 209275, 263725, 648100],
-  joint: [19300, 44100, 120100, 230700, 422850, 531750, 788000],
-  household: [15550, 33250, 83000, 121250, 217300, 271750, 656150],
-};
-const multipleJobs = {
-  single: [8050, 14250, 33250, 60900, 108938, 136163, 328350],
-  joint: [16100, 28500, 66500, 121800, 217875, 272325, 400450],
-  household: [12075, 20925, 45800, 64925, 112950, 140175, 332375],
-};
+} as const satisfies Record<FilingStatus, string>;
 
 export type WithholdingInputs = {
   status: FilingStatus;
@@ -29,49 +13,79 @@ export type WithholdingInputs = {
   otherIncome: number;
   deductions: number;
   extraPerCheck: number;
+  applyNonresidentWageAdjustment?: boolean;
+  exemptYear?: number;
+  taxableBenefitsPerCheck?: number;
+  ficaYearToDate?: {
+    year: number;
+    completedChecks: number;
+    socialSecurityWages: number;
+    medicareWages: number;
+  };
 };
 
+// IRS Pub. 15-T Worksheet 1A, for regular wages and a 2020-or-newer W-4.
 export function federalWithholding(
   taxablePay: number,
   checksPerYear: number,
-  inputs: WithholdingInputs
+  inputs: WithholdingInputs,
+  year: number
 ) {
+  const rules = federalPayrollRules(year);
+  if (!rules) return null;
+  if (inputs.exemptYear === year) return 0;
+
   const adjustment = inputs.multipleJobs
     ? 0
-    : inputs.status === "joint"
-      ? 12900
-      : 8600;
+    : rules.standardAdjustment[inputs.status];
+  const nonresidentAdjustment = inputs.applyNonresidentWageAdjustment
+    ? (rules.nonresidentWageAdjustment[checksPerYear] ?? 0)
+    : 0;
   const wages =
-    taxablePay * checksPerYear +
+    (taxablePay + nonresidentAdjustment) * checksPerYear +
     inputs.otherIncome -
     inputs.deductions -
     adjustment;
-  const thresholds = (inputs.multipleJobs ? multipleJobs : standard)[
+  const brackets = (inputs.multipleJobs ? rules.multipleJobs : rules.standard)[
     inputs.status
   ];
-  const annual = thresholds.reduce(
-    (sum, lower, index) =>
-      sum +
-      Math.max(0, Math.min(wages, thresholds[index + 1] ?? Infinity) - lower) *
-        rates[index],
-    0
-  );
+  const index = brackets.findLastIndex(([threshold]) => wages >= threshold);
+  const [threshold, base] = brackets[index] ?? [0, 0];
+  const annual =
+    index < 0 ? 0 : base + (wages - threshold) * rules.marginalRates[index];
   return (
     Math.max(0, annual - inputs.credits) / checksPerYear + inputs.extraPerCheck
   );
 }
 
-// IRS Publication 15 (2026). Apply the caps against projected wages at this employer.
-export function ficaWithholding(taxablePay: number, priorChecks: number) {
-  const priorWages = taxablePay * priorChecks;
+// IRS Pub. 15. Use employer-level wages before this check for each tax.
+export function ficaWithholding(
+  taxablePay: number,
+  priorSocialSecurityWages: number,
+  priorMedicareWages: number,
+  year: number
+) {
+  const rules = federalPayrollRules(year);
+  if (!rules) return null;
   const socialSecurity =
-    0.062 * Math.max(0, Math.min(taxablePay, 184500 - priorWages));
-  const additionalMedicare = Math.max(
-    0,
-    Math.min(taxablePay, priorWages + taxablePay - 200000)
+    rules.socialSecurityRate *
+    Math.max(
+      0,
+      Math.min(
+        taxablePay,
+        rules.socialSecurityWageLimit - priorSocialSecurityWages
+      )
+    );
+  const additionalMedicareWages = Math.min(
+    taxablePay,
+    Math.max(
+      0,
+      priorMedicareWages + taxablePay - rules.additionalMedicareThreshold
+    )
   );
   return {
     socialSecurity,
-    medicare: taxablePay * 0.0145 + additionalMedicare * 0.009,
+    medicare: taxablePay * rules.medicareRate,
+    additionalMedicare: additionalMedicareWages * rules.additionalMedicareRate,
   };
 }
