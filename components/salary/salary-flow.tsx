@@ -144,7 +144,10 @@ export function SalaryFlow({
 
   return (
     <PageSidebarLayout>
-      <PageSidebar aria-label="Savings summary" className="space-y-page-gap">
+      <PageSidebar
+        aria-label="Savings summary"
+        className="@page-sidebar/main:sticky @page-sidebar/main:top-page-gap"
+      >
         <section>
           <PageSidebarHeading>Month summary</PageSidebarHeading>
           <SummaryCard>
