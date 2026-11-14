@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
-import { Pencil } from "lucide-react";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { MonthSelector } from "@/components/dashboard/month-selector";
 import { PayrollForm } from "@/components/salary/payroll-form";
@@ -126,25 +125,10 @@ function SalaryWorkspace({
 
   return (
     <div>
-      <header className="mb-page-gap grid grid-cols-2 items-center gap-3 sm:flex sm:justify-between">
+      <header className="mb-page-gap flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <PageTitle>Salary</PageTitle>
         {configured && !editing && (
-          <>
-            <MonthSelector
-              {...month}
-              className="col-span-2 row-start-2 mb-0 justify-start sm:order-1 sm:ml-auto"
-              refreshing={waiting}
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              size="lg"
-              className="col-start-2 row-start-1 justify-self-end sm:order-2"
-              onClick={() => setEditing(true)}
-            >
-              <Pencil aria-hidden="true" /> Edit payroll
-            </Button>
-          </>
+          <MonthSelector {...month} className="mb-0" refreshing={waiting} />
         )}
       </header>
       {loadError ? (
@@ -224,14 +208,19 @@ function SalaryWorkspace({
                 ? "Couldn’t load Lunch Money categories."
                 : "Couldn’t load transactions for this month."}
             </p>
-            {!error && (
-              <Button
-                variant="secondary"
-                onClick={() => setLedgerAttempt((value) => value + 1)}
-              >
-                Retry transactions
+            <div className="flex flex-wrap gap-2">
+              {!error && (
+                <Button
+                  variant="secondary"
+                  onClick={() => setLedgerAttempt((value) => value + 1)}
+                >
+                  Retry transactions
+                </Button>
+              )}
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                Edit payroll
               </Button>
-            )}
+            </div>
           </CardContent>
         </Card>
       )}

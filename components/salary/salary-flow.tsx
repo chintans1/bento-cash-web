@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { Pencil } from "lucide-react";
 import Link from "next/link";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -294,6 +296,16 @@ export function SalaryFlow({
             <CardTitle>
               <h2>Payroll</h2>
             </CardTitle>
+            <CardAction>
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                onClick={editPayroll}
+              >
+                <Pencil aria-hidden="true" /> Edit payroll
+              </Button>
+            </CardAction>
             <CardDescription>
               {flow.checks} scheduled{" "}
               {flow.checks === 1 ? "paycheck" : "paychecks"}
