@@ -179,7 +179,127 @@ describe("salary cash flow", () => {
       checks: 24,
       takeHome: 68160,
       taxes: 25920,
+      taxBreakdown: {
+        federal: 0,
+        stateAndLocal: 0,
+        fica: 0,
+        unspecified: 25920,
+      },
       invested: 15120,
+    });
+  });
+
+  it("rolls up category groups without counting the shared budget or recurring bills twice", () => {
+    const home = { name: "Home", exclude_from_totals: false, is_income: false };
+    const groupedCategories = new Map(categories).set(11, home);
+    const groups = [
+      {
+        groupId: 11,
+        groupName: "Home",
+        items: [
+          { id: 9, name: "Rent" },
+          { id: 10, name: "Utilities" },
+        ],
+      },
+    ];
+    const summary: AlignedSummaryResponse = {
+      aligned: true,
+      categories: [
+        {
+          category_id: 11,
+          totals: {
+            budgeted: 3300,
+            recurring_expected: 3300,
+            recurring_remaining: 320,
+            recurring_activity: 2980,
+            other_activity: 0,
+          },
+        },
+        {
+          category_id: 9,
+          totals: {
+            budgeted: 2980,
+            recurring_expected: 2980,
+            recurring_remaining: 0,
+            recurring_activity: 2980,
+            other_activity: 0,
+          },
+        },
+        {
+          category_id: 10,
+          totals: {
+            budgeted: 320,
+            recurring_expected: 320,
+            recurring_remaining: 320,
+            recurring_activity: 0,
+            other_activity: 0,
+          },
+        },
+      ],
+    };
+    const plan = { ...DEMO_SALARY_PLAN, paycheckCategoryId: 5 };
+    const transactions = [
+      tx({ category_id: 9, to_base: 2980 }),
+      tx({ category_id: 5, to_base: -2800 }),
+    ];
+    const flow = salaryCashFlow(
+      plan,
+      2026,
+      11,
+      transactions,
+      groupedCategories,
+      summary,
+      "2026-11-14",
+      groups
+    );
+    expect(flow).toMatchObject({
+      spending: 2980,
+      plannedSpending: 3300,
+      plannedCash: 2380,
+      projectedCash: 2340,
+      recurring: 3300,
+      recurringRemaining: 320,
+      unplannedSpending: 0,
+      spendingCategories: [
+        {
+          id: 11,
+          label: "Home",
+          amount: 2980,
+          planned: 3300,
+          children: [
+            { id: 9, label: "Rent", amount: 2980, planned: 2980 },
+            { id: 10, label: "Utilities", amount: 0, planned: 320 },
+          ],
+        },
+      ],
+    });
+    const childOnly = salaryCashFlow(
+      plan,
+      2026,
+      11,
+      transactions,
+      groupedCategories,
+      { ...summary, categories: summary.categories.slice(1) },
+      "2026-11-14",
+      groups
+    );
+    expect(childOnly.spendingCategories).toEqual(flow.spendingCategories);
+    expect(childOnly.plannedSpending).toBe(3300);
+
+    const parentOnly = salaryCashFlow(
+      plan,
+      2026,
+      11,
+      transactions,
+      groupedCategories,
+      { ...summary, categories: summary.categories.slice(0, 1) },
+      "2026-11-14",
+      groups
+    );
+    expect(parentOnly).toMatchObject({
+      plannedSpending: 3300,
+      unplannedSpending: 0,
+      recurringRemaining: 320,
     });
   });
 
@@ -266,6 +386,15 @@ describe("salary cash flow", () => {
       ["Medicare", 119.38],
     ]);
     expect(paycheck.takeHome).toBe(6037.98);
+    expect(projectAnnualPayroll(plan, 2026)).toMatchObject({
+      taxes: 20344.2,
+      taxBreakdown: {
+        federal: 11586,
+        stateAndLocal: 1200,
+        fica: 7558.2,
+        unspecified: 0,
+      },
+    });
     expect(
       readSalaryPlan(
         JSON.stringify({
@@ -274,6 +403,36 @@ describe("salary cash flow", () => {
         })
       )
     ).toBeNull();
+  });
+
+  it("separates manually entered federal and state taxes without reclassifying older tax entries", () => {
+    expect(
+      projectAnnualPayroll(
+        {
+          ...DEMO_SALARY_PLAN,
+          deductions: [
+            {
+              label: "Federal",
+              type: "federal-tax",
+              amount: 200,
+              unit: "fixed",
+            },
+            { label: "State", type: "other-tax", amount: 50, unit: "fixed" },
+            { label: "Local", type: "other-tax", amount: 25, unit: "fixed" },
+            { label: "Legacy", type: "tax", amount: 100, unit: "fixed" },
+          ],
+        },
+        2026
+      )
+    ).toMatchObject({
+      taxes: 9000,
+      taxBreakdown: {
+        federal: 4800,
+        stateAndLocal: 1800,
+        fica: 0,
+        unspecified: 2400,
+      },
+    });
   });
 
   it("caps Social Security and starts Additional Medicare withholding across scheduled checks", () => {

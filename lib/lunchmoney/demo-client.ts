@@ -211,17 +211,37 @@ const DEMO_USER: User = {
 };
 
 const DEMO_CATEGORIES: Category[] = [
-  { id: 1, name: "Food & Dining" },
-  { id: 2, name: "Shopping" },
-  { id: 3, name: "Transportation" },
-  { id: 4, name: "Entertainment" },
-  { id: 5, name: "Health & Fitness" },
-  { id: 6, name: "Utilities" },
-  { id: 7, name: "Travel" },
-  { id: 8, name: "Personal Care" },
-  { id: 9, name: "Housing" },
-  { id: 10, name: "Paycheck" },
-].map(demoCategory);
+  ...[
+    { id: 1, name: "Food & Dining" },
+    { id: 2, name: "Shopping" },
+    { id: 3, name: "Transportation" },
+    { id: 4, name: "Entertainment" },
+    { id: 5, name: "Health & Fitness" },
+  ].map(demoCategory),
+  {
+    ...demoCategory({ id: 11, name: "Home" }),
+    is_group: true,
+    children: [
+      {
+        ...demoCategory({ id: 9, name: "Rent" }),
+        group_id: 11,
+        is_group: false,
+        collapsed: false,
+      },
+      {
+        ...demoCategory({ id: 6, name: "Utilities" }),
+        group_id: 11,
+        is_group: false,
+        collapsed: false,
+      },
+    ],
+  },
+  ...[
+    { id: 7, name: "Travel" },
+    { id: 8, name: "Personal Care" },
+    { id: 10, name: "Paycheck" },
+  ].map(demoCategory),
+];
 
 const DEMO_ACCOUNTS: ManualAccount[] = [
   {

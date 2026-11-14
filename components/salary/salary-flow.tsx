@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { Fragment, useRef, useState, type CSSProperties } from "react";
 import { Pencil } from "lucide-react";
 import Link from "next/link";
 import {
@@ -29,6 +29,7 @@ import { formatCurrency } from "@/lib/format";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { US_PAYROLL_TAX_YEAR } from "@/lib/payroll-withholding";
+import { cn } from "@/lib/utils";
 import type {
   projectAnnualPayroll,
   salaryCashFlow,
@@ -47,6 +48,62 @@ function Line({ label, value }: { label: string; value: string }) {
       <dt className="text-sm text-bento-subtle">{label}</dt>
       <dd className="text-right text-sm font-medium tabular-nums">{value}</dd>
     </div>
+  );
+}
+
+type SpendingCategory = Flow["spendingCategories"][number];
+
+function SpendingCategoryRow({
+  category,
+  monthKey,
+  money,
+  isChild,
+}: {
+  category: SpendingCategory;
+  monthKey: string;
+  money: (value: number | null) => string;
+  isChild?: boolean;
+}) {
+  const isGroup = category.children !== undefined;
+  return (
+    <TableRow className={cn(isGroup && "bg-bento-raised font-semibold")}>
+      <TableCell
+        className={cn("py-0 pl-0 whitespace-normal", isChild && "pl-5")}
+      >
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="grid size-6 shrink-0 place-items-center rounded-full bg-item-tint text-(--item-color)"
+            style={
+              {
+                "--item-color": categoryColor(category.label),
+              } as CSSProperties
+            }
+          >
+            <CategoryIcon name={category.label} className="size-3.5" />
+          </span>
+          {!isGroup && category.amount > 0 ? (
+            <Link
+              href={`/transactions?month=${monthKey}&category=${category.id}`}
+              className="inline-flex min-h-10 min-w-0 items-center rounded-sm font-medium wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {category.label}
+            </Link>
+          ) : (
+            <span className="inline-flex min-h-10 min-w-0 items-center wrap-anywhere">
+              {isGroup && <span className="sr-only">Category group: </span>}
+              {category.label}
+            </span>
+          )}
+        </div>
+      </TableCell>
+      <TableCell className="px-2 text-right tabular-nums">
+        {money(category.planned)}
+      </TableCell>
+      <TableCell className="pr-0 pl-2 text-right tabular-nums">
+        {money(category.amount)}
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -303,7 +360,19 @@ export function SalaryFlow({
             <dl className="space-y-2">
               <Line label="Scheduled paychecks" value={String(annual.checks)} />
               <Line label="Take-home pay" value={money(annual.takeHome)} />
-              <Line label="Tax withholding" value={money(annual.taxes)} />
+              <Line label="Total tax withholding" value={money(annual.taxes)} />
+              {(
+                [
+                  ["Federal income tax", annual.taxBreakdown.federal],
+                  ["State and local tax", annual.taxBreakdown.stateAndLocal],
+                  ["Social Security and Medicare", annual.taxBreakdown.fica],
+                  ["Uncategorized tax", annual.taxBreakdown.unspecified],
+                ] as const
+              )
+                .filter(([, amount]) => amount > 0)
+                .map(([label, amount]) => (
+                  <Line key={label} label={label} value={money(amount)} />
+                ))}
               <Line
                 label="Investments with employer match"
                 value={money(annual.invested)}
@@ -381,7 +450,7 @@ export function SalaryFlow({
                     ? "Your Lunch Money budget period doesn’t match this calendar month."
                     : flow.plannedSpending === null
                       ? "No Lunch Money category budget for this month."
-                      : "The plan includes category budgets and recurring bills."}
+                      : "The plan includes category budgets and recurring bills. Group totals include the categories listed below them."}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-panel">
@@ -437,46 +506,22 @@ export function SalaryFlow({
                     {flow.spendingCategories
                       .slice(0, visibleCount)
                       .map((category) => (
-                        <TableRow key={category.id}>
-                          <TableCell className="py-0 pl-0 whitespace-normal">
-                            <div className="flex items-center gap-2">
-                              <span
-                                aria-hidden="true"
-                                className="grid size-6 shrink-0 place-items-center rounded-full bg-item-tint text-(--item-color)"
-                                style={
-                                  {
-                                    "--item-color": categoryColor(
-                                      category.label
-                                    ),
-                                  } as CSSProperties
-                                }
-                              >
-                                <CategoryIcon
-                                  name={category.label}
-                                  className="size-3.5"
-                                />
-                              </span>
-                              {category.amount > 0 ? (
-                                <Link
-                                  href={`/transactions?month=${monthKey}&category=${category.id}`}
-                                  className="inline-flex min-h-10 min-w-0 items-center rounded-sm font-medium wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                >
-                                  {category.label}
-                                </Link>
-                              ) : (
-                                <span className="inline-flex min-h-10 min-w-0 items-center wrap-anywhere">
-                                  {category.label}
-                                </span>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="px-2 text-right tabular-nums">
-                            {money(category.planned)}
-                          </TableCell>
-                          <TableCell className="pr-0 pl-2 text-right tabular-nums">
-                            {money(category.amount)}
-                          </TableCell>
-                        </TableRow>
+                        <Fragment key={category.id}>
+                          <SpendingCategoryRow
+                            category={category}
+                            monthKey={monthKey}
+                            money={money}
+                          />
+                          {category.children?.map((child) => (
+                            <SpendingCategoryRow
+                              key={child.id}
+                              category={child}
+                              monthKey={monthKey}
+                              money={money}
+                              isChild
+                            />
+                          ))}
+                        </Fragment>
                       ))}
                   </TableBody>
                 </Table>

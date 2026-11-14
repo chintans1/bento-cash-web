@@ -101,7 +101,8 @@ function SalaryWorkspace({
             ledger.transactions,
             categoryMap,
             budget.summary,
-            through
+            through,
+            catGroups
           )
         : null,
     [
@@ -116,6 +117,7 @@ function SalaryWorkspace({
       categoryMap,
       budget.summary,
       through,
+      catGroups,
     ]
   );
   const annual = useMemo(
