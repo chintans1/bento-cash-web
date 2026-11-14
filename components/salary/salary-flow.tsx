@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Pencil } from "lucide-react";
 import Link from "next/link";
 import {
@@ -26,6 +26,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/format";
+import { categoryColor } from "@/lib/lunchmoney/category-colors";
+import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { US_PAYROLL_TAX_YEAR } from "@/lib/payroll-withholding";
 import type {
   projectAnnualPayroll,
@@ -422,18 +424,36 @@ export function SalaryFlow({
                       .map((category) => (
                         <TableRow key={category.id}>
                           <TableCell className="py-0 pl-0 whitespace-normal">
-                            {category.amount > 0 ? (
-                              <Link
-                                href={`/transactions?month=${monthKey}&category=${category.id}`}
-                                className="inline-flex min-h-10 items-center rounded-sm font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            <div className="flex items-center gap-2">
+                              <span
+                                aria-hidden="true"
+                                className="grid size-6 shrink-0 place-items-center rounded-full bg-item-tint text-(--item-color)"
+                                style={
+                                  {
+                                    "--item-color": categoryColor(
+                                      category.label
+                                    ),
+                                  } as CSSProperties
+                                }
                               >
-                                {category.label}
-                              </Link>
-                            ) : (
-                              <span className="inline-flex min-h-10 items-center">
-                                {category.label}
+                                <CategoryIcon
+                                  name={category.label}
+                                  className="size-3.5"
+                                />
                               </span>
-                            )}
+                              {category.amount > 0 ? (
+                                <Link
+                                  href={`/transactions?month=${monthKey}&category=${category.id}`}
+                                  className="inline-flex min-h-10 min-w-0 items-center rounded-sm font-medium wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >
+                                  {category.label}
+                                </Link>
+                              ) : (
+                                <span className="inline-flex min-h-10 min-w-0 items-center wrap-anywhere">
+                                  {category.label}
+                                </span>
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell className="px-2 text-right tabular-nums">
                             {money(category.planned)}
