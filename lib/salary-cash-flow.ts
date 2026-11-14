@@ -32,6 +32,51 @@ const deductionPerCheck = (
 ) => round(line.unit === "percent" ? (gross * line.amount) / 100 : line.amount);
 
 const money = z.number().min(0).max(1_000_000_000);
+export const MAX_RECORDED_PAYCHECKS = 120;
+
+export const paycheckSchema = z
+  .object({
+    date: z.iso.date(),
+    gross: money.positive(),
+    pretax: money,
+    federal: money,
+    stateAndLocal: money,
+    socialSecurity: money,
+    medicare: money,
+    posttax: money,
+    investments: money,
+  })
+  .refine(
+    (check) =>
+      paycheckNet(check) >= 0 &&
+      check.investments <= round(check.pretax + check.posttax),
+    {
+      message:
+        "Deductions must fit within gross pay, and investments must be included in those deductions.",
+    }
+  );
+export type RecordedPaycheck = z.infer<typeof paycheckSchema>;
+
+export function paycheckNet(check: {
+  gross: number;
+  pretax: number;
+  federal: number;
+  stateAndLocal: number;
+  socialSecurity: number;
+  medicare: number;
+  posttax: number;
+}) {
+  return round(
+    check.gross -
+      check.pretax -
+      check.federal -
+      check.stateAndLocal -
+      check.socialSecurity -
+      check.medicare -
+      check.posttax
+  );
+}
+
 const deduction = z
   .object({
     label: z.string().trim().min(1).max(40),
@@ -67,6 +112,7 @@ const salaryPlanFields = z.object({
   paycheckCategoryId: z.number().int().positive().nullable(),
   cashSavingsTarget: money,
   employerMatchPerPaycheck: money.default(0),
+  paychecks: z.array(paycheckSchema).max(MAX_RECORDED_PAYCHECKS).optional(),
   usWithholding: z
     .object({
       status: z.enum(["single", "joint", "household"]),
@@ -564,11 +610,40 @@ export function salaryCashFlow(
       ? 0
       : round(Math.max(0, spendingByCategory.get(plan.rentCategoryId) ?? 0));
   const recorded = payDates.size > 0 ? round(recordedPay) : null;
-  const postedCash = recorded === null ? null : round(recorded - spending);
-  const recordedChecks = Math.min(checks, payDates.size);
-  const recordedInvestment = round(payroll.perCheckInvestment * recordedChecks);
-  const recordedGross =
-    checks > 0 ? round((payroll.gross / checks) * recordedChecks) : 0;
+  const monthPrefix = `${year}-${String(month).padStart(2, "0")}-`;
+  const paycheckRecords = (plan.paychecks ?? [])
+    .filter(
+      ({ date }) =>
+        date.startsWith(monthPrefix) && (!through || date <= through)
+    )
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const stubTotals = paycheckRecords.reduce(
+    (sum, check) => ({
+      net: sum.net + paycheckNet(check),
+      gross: sum.gross + check.gross,
+      investments: sum.investments + check.investments,
+    }),
+    { net: 0, gross: 0, investments: 0 }
+  );
+  // A stub can cover several bank deposits. Use its gross and investments
+  // when the ledger has no deposits yet or the two sources reconcile.
+  const usesPaycheckRecords =
+    paycheckRecords.length > 0 &&
+    (recorded === null || recorded === round(stubTotals.net));
+  const postedPay = usesPaycheckRecords ? round(stubTotals.net) : recorded;
+  const postedCash = postedPay === null ? null : round(postedPay - spending);
+  const recordedChecks = Math.min(
+    checks,
+    usesPaycheckRecords ? paycheckRecords.length : payDates.size
+  );
+  const recordedInvestment = usesPaycheckRecords
+    ? round(stubTotals.investments)
+    : round(payroll.perCheckInvestment * recordedChecks);
+  const recordedGross = usesPaycheckRecords
+    ? round(stubTotals.gross)
+    : checks > 0
+      ? round((payroll.gross / checks) * recordedChecks)
+      : 0;
   const actualSavings =
     postedCash === null ? null : round(postedCash + recordedInvestment);
   const plannedCash = hasBudget
@@ -591,9 +666,9 @@ export function salaryCashFlow(
     actualSavings,
     plannedSavings,
     projectedCash:
-      through && budget && hasBudget && recorded !== null
+      through && budget && hasBudget && postedPay !== null
         ? round(
-            recorded +
+            postedPay +
               (checks > 0
                 ? payroll.takeHome * (1 - recordedChecks / checks)
                 : 0) -
@@ -611,10 +686,12 @@ export function salaryCashFlow(
         ? plannedSavings / payroll.gross
         : null,
     rentToTakeHome:
-      plan.rentCategoryId !== null && recorded !== null && recorded > 0
-        ? rent / recorded
+      plan.rentCategoryId !== null && postedPay !== null && postedPay > 0
+        ? rent / postedPay
         : null,
-    recordedPay: recorded,
+    recordedPay: postedPay,
+    paycheckRecords,
+    usesPaycheckRecords,
     cashAfterBills:
       postedCash !== null && through && budget
         ? round(postedCash - recurringRemaining)

@@ -25,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatShortDate } from "@/lib/format";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { US_PAYROLL_TAX_YEAR } from "@/lib/payroll-withholding";
@@ -34,6 +34,7 @@ import type {
   projectAnnualPayroll,
   salaryCashFlow,
 } from "@/lib/salary-cash-flow";
+import { paycheckNet } from "@/lib/salary-cash-flow";
 
 type Flow = ReturnType<typeof salaryCashFlow>;
 const pageSize = 8;
@@ -207,7 +208,9 @@ export function SalaryFlow({
     { label: "Spending", plan: flow.plannedSpending, posted: flow.spending },
     { label: "Cash left", plan: flow.plannedCash, posted: flow.postedCash },
     {
-      label: "Estimated payroll investments",
+      label: flow.usesPaycheckRecords
+        ? "Payroll investments"
+        : "Estimated payroll investments",
       plan: flow.invested,
       posted: flow.recordedPay === null ? null : flow.recordedInvestment,
     },
@@ -304,9 +307,9 @@ export function SalaryFlow({
             </Table>
             {flow.recordedPay !== null && (
               <p className="mt-3 text-xs text-pretty text-bento-subtle">
-                Total savings includes your payroll investments. Gross pay and
-                payroll investments use the number of days with a posted
-                paycheck, up to your scheduled count.
+                {flow.usesPaycheckRecords
+                  ? "Gross pay and payroll investments come from your saved paychecks."
+                  : "Gross pay and payroll investments are estimated from the days with a posted paycheck."}
               </p>
             )}
             {hasSummaryDetails && (
@@ -450,6 +453,54 @@ export function SalaryFlow({
           </CardContent>
         </Card>
 
+        {flow.paycheckRecords.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2>Recorded paychecks</h2>
+              </CardTitle>
+              {!flow.usesPaycheckRecords && (
+                <CardDescription>
+                  Saved paychecks and bank deposits differ for this month. The
+                  month summary uses bank deposits and estimated payroll
+                  investments.
+                </CardDescription>
+              )}
+            </CardHeader>
+            <CardContent>
+              <Table aria-label="Recorded paychecks">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col" className="h-9 pl-0">
+                      Paid
+                    </TableHead>
+                    <TableHead scope="col" className="h-9 text-right">
+                      Gross
+                    </TableHead>
+                    <TableHead scope="col" className="h-9 pr-0 text-right">
+                      Net
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {flow.paycheckRecords.map((check, index) => (
+                    <TableRow key={index}>
+                      <TableCell className="pl-0">
+                        {formatShortDate(check.date)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {money(check.gross)}
+                      </TableCell>
+                      <TableCell className="pr-0 text-right font-medium tabular-nums">
+                        {money(paycheckNet(check))}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        )}
         <Card aria-busy={budgetLoading}>
           <CardHeader>
             <CardTitle>
