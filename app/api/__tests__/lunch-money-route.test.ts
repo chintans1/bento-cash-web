@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LunchMoneyError } from "@lunch-money/lunch-money-js-v2";
 
 const mocks = vi.hoisted(() => ({
   getRequestUser: vi.fn(),
@@ -35,6 +36,7 @@ import {
 import { GET as getPlaidAccounts } from "@/app/api/lunch-money/accounts/plaid/route";
 import { GET as getAccountActivity } from "@/app/api/lunch-money/accounts/activity/route";
 import { PATCH as updateManualAccount } from "@/app/api/lunch-money/accounts/manual/[id]/route";
+import { createApiKeyClient } from "@/lib/lunchmoney/client";
 import { GET as getRecurringItems } from "@/app/api/lunch-money/recurring-items/route";
 import {
   GET as getBalanceHistory,
@@ -385,6 +387,77 @@ describe("authenticated Lunch Money routes", () => {
     expect(client.updateTransaction).toHaveBeenCalledWith(8, { payee: "Cafe" });
     expect(client.updateManualAccount).toHaveBeenCalledWith(7, {
       balance: "12",
+    });
+  });
+
+  it("rejects an invalid calendar date before calling Lunch Money", async () => {
+    const response = await updateTransaction(
+      request("transactions/8", "PATCH", { patch: { date: "2026-02-30" } }),
+      { params: Promise.resolve({ id: "8" }) }
+    );
+
+    expect(response.status).toBe(400);
+    expect(client.getTransaction).not.toHaveBeenCalled();
+    expect(client.updateTransaction).not.toHaveBeenCalled();
+  });
+
+  it("sends a date-only edit for a Plaid transaction as a v2 PUT", async () => {
+    const fetchMock = vi.fn(async (outbound: Request) => {
+      if (outbound.method === "GET") {
+        return Response.json({
+          id: 8,
+          source: "plaid",
+          plaid_account_id: 4,
+          date: "2026-02-27",
+        });
+      }
+      return Response.json({ id: 8, date: "2026-02-28" }, { status: 201 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      mocks.resolveLunchMoneyClient.mockReturnValueOnce({
+        status: "ready",
+        client: createApiKeyClient("test-token"),
+      });
+      const response = await updateTransaction(
+        request("transactions/8", "PATCH", { patch: { date: "2026-02-28" } }),
+        { params: Promise.resolve({ id: "8" }) }
+      );
+
+      expect(response.status).toBe(200);
+      expect(fetchMock.mock.calls.map(([outbound]) => outbound.method)).toEqual(
+        ["GET", "PUT"]
+      );
+      const [put] = fetchMock.mock.calls[1];
+      expect(put.url).toBe("https://api.lunchmoney.dev/v2/transactions/8");
+      await expect(put.json()).resolves.toEqual({ date: "2026-02-28" });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("identifies the rejected update field without forwarding provider details", async () => {
+    client.getTransaction.mockResolvedValueOnce({
+      id: 8,
+      split_parent_id: null,
+    });
+    client.updateTransaction.mockRejectedValueOnce(
+      new LunchMoneyError("Request Validation Failure", 400, undefined, [
+        { instancePath: "/body/date", errMsg: "Provider debug payload" },
+      ])
+    );
+
+    const response = await updateTransaction(
+      request("transactions/8", "PATCH", { patch: { date: "2026-02-28" } }),
+      { params: Promise.resolve({ id: "8" }) }
+    );
+
+    expect(client.updateTransaction).toHaveBeenCalledWith(8, {
+      date: "2026-02-28",
+    });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: "Lunch Money rejected the update to: date.",
     });
   });
 
