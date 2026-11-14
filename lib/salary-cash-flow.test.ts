@@ -13,6 +13,8 @@ import {
   inferPaySchedule,
   inferSalaryCategories,
   paychecksInMonth,
+  paycheckNet,
+  paycheckSchema,
   projectAnnualPayroll,
   readSalaryPlan,
   salaryCashFlow,
@@ -37,6 +39,56 @@ const categories = new Map<number, CategoryInfo>([
 ]);
 
 describe("salary cash flow", () => {
+  it("uses a saved check's actual gross and investment for split deposits", () => {
+    const check = {
+      date: "2026-11-06",
+      gross: 7200,
+      pretax: 800,
+      federal: 1100,
+      stateAndLocal: 315,
+      socialSecurity: 0,
+      medicare: 155,
+      posttax: 130,
+      investments: 500,
+    };
+    const plan = {
+      ...DEMO_SALARY_PLAN,
+      paycheckCategoryId: 5,
+      paychecks: [check, { ...check, date: "2026-11-27" }],
+    };
+    expect(paycheckSchema.safeParse(check).success).toBe(true);
+    expect(
+      paycheckSchema.safeParse({ ...check, investments: 1000 }).success
+    ).toBe(false);
+    expect(paycheckNet(check)).toBe(4700);
+    const deposits = [
+      tx({ date: "2026-11-06", category_id: 5, to_base: -3500 }),
+      tx({ date: "2026-11-09", category_id: 5, to_base: -1200 }),
+      tx({ category_id: 9, to_base: 2300 }),
+    ];
+    const flow = salaryCashFlow(
+      plan,
+      2026,
+      11,
+      deposits,
+      categories,
+      undefined,
+      "2026-11-10"
+    );
+    expect(flow).toMatchObject({
+      recordedPay: 4700,
+      recordedInvestment: 500,
+      actualSavings: 2900,
+      usesPaycheckRecords: true,
+      paycheckRecords: [check],
+    });
+    expect(flow.actualSavingsRate).toBeCloseTo(2900 / 7200);
+    const unmatched = salaryCashFlow(plan, 2026, 11, deposits, categories);
+    expect(unmatched).toMatchObject({
+      recordedPay: 4700,
+      usesPaycheckRecords: false,
+    });
+  });
   it("counts three biweekly paydays in a month when the schedule calls for it", () => {
     const plan = {
       ...EMPTY_SALARY_PLAN,

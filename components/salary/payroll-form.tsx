@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { PaycheckRecords } from "@/components/salary/paycheck-records";
 import { WithholdingFields } from "@/components/salary/withholding-fields";
 import { SummaryAmount, SummaryCard } from "@/components/ui/summary-card";
 import {
@@ -82,6 +83,7 @@ export function PayrollForm({
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(plan);
+  const [editingPaycheck, setEditingPaycheck] = useState(false);
   const [rowIds, setRowIds] = useState(() =>
     plan.deductions.map((_, index) => index)
   );
@@ -128,7 +130,7 @@ export function PayrollForm({
   }
 
   async function save() {
-    if (savingRef.current) return;
+    if (savingRef.current || editingPaycheck) return;
     const result = salaryPlanSchema.safeParse(draft);
     if (!result.success) {
       setError(
@@ -496,6 +498,14 @@ export function PayrollForm({
                   />
                 </Field>
               </div>
+              <PaycheckRecords
+                records={draft.paychecks ?? []}
+                currency={currency}
+                onChange={(paychecks) =>
+                  setDraft((current) => ({ ...current, paychecks }))
+                }
+                onEditingChange={setEditingPaycheck}
+              />
             </fieldset>
             {error && (
               <p role="alert" className="text-sm text-bento-negative">
@@ -511,7 +521,7 @@ export function PayrollForm({
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={saving}>
+              <Button type="submit" disabled={saving || editingPaycheck}>
                 {saving ? "Saving…" : "Save plan"}
               </Button>
             </div>

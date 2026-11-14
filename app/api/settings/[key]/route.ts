@@ -45,10 +45,11 @@ export async function PUT(request: Request, { params }: RouteContext) {
   const body = (await request.json().catch(() => null)) as {
     value?: unknown;
   } | null;
-  if (!id || typeof body?.value !== "string" || body.value.length > 4096) {
+  const { key } = await params;
+  const maxLength = key === SALARY_PLAN_KEY ? 32768 : 4096;
+  if (!id || typeof body?.value !== "string" || body.value.length > maxLength) {
     return Response.json({ error: "Invalid setting" }, { status: 400 });
   }
-  const { key } = await params;
   if (!validKey(key)) {
     return Response.json({ error: "Invalid setting key" }, { status: 400 });
   }
