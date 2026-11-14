@@ -69,9 +69,7 @@ function SpendingCategoryRow({
     <TableRow
       className={cn(
         "border-0",
-        isGroup
-          ? "font-semibold hover:bg-transparent [&>td]:bg-bento-raised"
-          : "[&:not(:last-child)>td]:border-b"
+        isGroup && "font-semibold hover:bg-transparent [&>td]:bg-bento-raised"
       )}
     >
       <TableCell
