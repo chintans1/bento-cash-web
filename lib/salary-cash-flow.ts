@@ -1,7 +1,12 @@
 import { z } from "zod";
-import type { Transaction } from "@/lib/lunchmoney/client";
+import type {
+  AlignedSummaryResponse,
+  RecurringItem,
+  Transaction,
+} from "@/lib/lunchmoney/client";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import { UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
+import { federalWithholding, ficaWithholding } from "@/lib/payroll-withholding";
 
 export const SALARY_PLAN_KEY = "salary_cash_flow";
 
@@ -29,46 +34,62 @@ const money = z.number().min(0).max(1_000_000_000);
 const deduction = z
   .object({
     label: z.string().trim().min(1).max(40),
-    type: z.enum(["tax", "benefit", "pretax-investment", "posttax-investment"]),
+    type: z.enum([
+      "tax",
+      "other-tax",
+      "benefit",
+      "pretax-benefit",
+      "pretax-investment",
+      "posttax-investment",
+    ]),
     unit: z.enum(["fixed", "percent"]),
     amount: money,
   })
   .refine((line) => line.unit !== "percent" || line.amount <= 100);
 
-export const salaryPlanSchema = z
-  .object({
-    annualSalary: money,
-    schedule: z.enum(["monthly", "semimonthly", "biweekly", "weekly"]),
-    payday: z.iso.date().nullable(),
-    deductions: z.array(deduction).max(20),
-    rentCategoryId: z.number().int().positive().nullable(),
-    paycheckCategoryId: z.number().int().positive().nullable(),
-    cashSavingsTarget: money,
-    employerMatchPerPaycheck: money.default(0),
-  })
+export const DEFAULT_US_WITHHOLDING = {
+  status: "single",
+  multipleJobs: false,
+  credits: 0,
+  otherIncome: 0,
+  deductions: 0,
+  extraPerCheck: 0,
+} as const;
+
+const salaryPlanFields = z.object({
+  annualSalary: money,
+  schedule: z.enum(["monthly", "semimonthly", "biweekly", "weekly"]),
+  payday: z.iso.date().nullable(),
+  deductions: z.array(deduction).max(20),
+  rentCategoryId: z.number().int().positive().nullable(),
+  paycheckCategoryId: z.number().int().positive().nullable(),
+  cashSavingsTarget: money,
+  employerMatchPerPaycheck: money.default(0),
+  usWithholding: z
+    .object({
+      status: z.enum(["single", "joint", "household"]),
+      multipleJobs: z.boolean(),
+      credits: money,
+      otherIncome: money,
+      deductions: money,
+      extraPerCheck: money,
+    })
+    .optional(),
+});
+
+export type SalaryPlan = z.infer<typeof salaryPlanFields>;
+export type PayrollDeduction = SalaryPlan["deductions"][number];
+
+export const salaryPlanSchema = salaryPlanFields
   .refine(
     (plan) =>
       (plan.schedule !== "weekly" && plan.schedule !== "biweekly") ||
       plan.payday !== null,
     { message: "Enter a known payday for this pay schedule." }
   )
-  .refine(
-    (plan) => {
-      const gross = round(plan.annualSalary / checksPerYear[plan.schedule]);
-      return (
-        round(
-          plan.deductions.reduce(
-            (total, line) => total + deductionPerCheck(line, gross),
-            0
-          )
-        ) <= gross
-      );
-    },
-    { message: "Payroll deductions must fit within gross pay." }
-  );
-
-export type SalaryPlan = z.infer<typeof salaryPlanSchema>;
-export type PayrollDeduction = SalaryPlan["deductions"][number];
+  .refine((plan) => calculatePaycheck(plan).takeHome >= 0, {
+    message: "Payroll deductions and withholding must fit within gross pay.",
+  });
 
 export const EMPTY_SALARY_PLAN: SalaryPlan = {
   annualSalary: 0,
@@ -119,6 +140,57 @@ export function readSalaryPlan(value: string) {
   }
 }
 
+export function inferSalaryCategories(categories: Map<number, CategoryInfo>) {
+  const paychecks: number[] = [];
+  const rent: number[] = [];
+  for (const [id, category] of categories) {
+    if (id <= 0 || category.exclude_from_totals) continue;
+    const name = category.name.trim().toLowerCase();
+    if (category.is_income && /^(salary|paychecks?|payroll|wages)$/.test(name))
+      paychecks.push(id);
+    if (!category.is_income && /^(rent|rent payment)$/.test(name))
+      rent.push(id);
+  }
+  return {
+    paycheckCategoryId: paychecks.length === 1 ? paychecks[0] : null,
+    rentCategoryId: rent.length === 1 ? rent[0] : null,
+  };
+}
+
+export function inferPaySchedule(
+  items: RecurringItem[],
+  categoryId: number | null,
+  today = new Date()
+) {
+  if (categoryId === null) return null;
+  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const matches = items.filter(
+    ({ status, overrides, transaction_criteria: criteria }) =>
+      status === "reviewed" &&
+      overrides.category_id === categoryId &&
+      criteria.to_base < 0 &&
+      (!criteria.start_date || criteria.start_date <= date) &&
+      (!criteria.end_date || criteria.end_date >= date)
+  );
+  if (matches.length !== 1) return null;
+  const { granularity, quantity, anchor_date } =
+    matches[0].transaction_criteria;
+  if (granularity === "month" && quantity === 1) {
+    return { schedule: "monthly", payday: null } as const;
+  }
+  if (
+    granularity === "week" &&
+    (quantity === 1 || quantity === 2) &&
+    z.iso.date().safeParse(anchor_date).success
+  ) {
+    return {
+      schedule: quantity === 1 ? "weekly" : "biweekly",
+      payday: anchor_date,
+    } as const;
+  }
+  return null;
+}
+
 const dayMs = 86_400_000;
 
 export function paychecksInMonth(
@@ -137,12 +209,45 @@ export function paychecksInMonth(
   return Math.ceil((end - first) / step);
 }
 
-export function calculatePaycheck(plan: SalaryPlan) {
-  const gross = round(plan.annualSalary / checksPerYear[plan.schedule]);
-  const deductions = plan.deductions.map((line) => ({
-    ...line,
-    perCheck: deductionPerCheck(line, gross),
-  }));
+export function calculatePaycheck(plan: SalaryPlan, priorChecks = 0) {
+  const periods = checksPerYear[plan.schedule];
+  const gross = round(plan.annualSalary / periods);
+  const deductions = plan.deductions.flatMap((line) =>
+    plan.usWithholding && line.type === "tax"
+      ? []
+      : [{ ...line, perCheck: deductionPerCheck(line, gross) }]
+  );
+  if (plan.usWithholding) {
+    let federalWages = gross;
+    let ficaWages = gross;
+    for (const line of deductions) {
+      if (line.type === "pretax-benefit") ficaWages -= line.perCheck;
+      if (line.type === "pretax-benefit" || line.type === "pretax-investment")
+        federalWages -= line.perCheck;
+    }
+    const federal = federalWithholding(
+      Math.max(0, federalWages),
+      periods,
+      plan.usWithholding
+    );
+    const { socialSecurity, medicare } = ficaWithholding(
+      Math.max(0, ficaWages),
+      priorChecks
+    );
+    for (const [label, amount] of [
+      ["Federal income tax", federal],
+      ["Social Security", socialSecurity],
+      ["Medicare", medicare],
+    ] as const) {
+      deductions.push({
+        label,
+        type: "tax",
+        unit: "fixed",
+        amount,
+        perCheck: round(amount),
+      });
+    }
+  }
   return {
     gross,
     deductions,
@@ -152,25 +257,64 @@ export function calculatePaycheck(plan: SalaryPlan) {
   };
 }
 
-export function projectAnnualPayroll(plan: SalaryPlan, year: number) {
-  const checks = Array.from({ length: 12 }, (_, index) =>
-    paychecksInMonth(plan, year, index + 1)
-  ).reduce((total, count) => total + count, 0);
-  const paycheck = calculatePaycheck(plan);
-  const sum = (kind: "tax" | "investment") =>
+function projectPayroll(plan: SalaryPlan, checks: number, priorChecks: number) {
+  const paycheck = calculatePaycheck(plan, priorChecks);
+  const deductions = paycheck.deductions.map((line) => ({
+    ...line,
+    monthly: 0,
+  }));
+  let takeHome = 0;
+  for (let index = 0; index < checks; index++) {
+    const check =
+      index === 0 || !plan.usWithholding
+        ? paycheck
+        : calculatePaycheck(plan, priorChecks + index);
+    takeHome += check.takeHome;
+    check.deductions.forEach((line, i) => {
+      deductions[i].monthly += line.perCheck;
+    });
+  }
+  const total = (suffix: string) =>
     round(
-      checks *
-        paycheck.deductions.reduce(
-          (total, line) =>
-            total + (line.type.endsWith(kind) ? line.perCheck : 0),
-          0
-        )
+      deductions.reduce(
+        (sum, line) => sum + (line.type.endsWith(suffix) ? line.monthly : 0),
+        0
+      )
     );
   return {
+    gross: round(paycheck.gross * checks),
+    takeHome: round(takeHome),
+    taxes: total("tax"),
+    benefits: total("benefit"),
+    invested: total("investment"),
+    perCheckInvestment: round(
+      paycheck.deductions.reduce(
+        (sum, line) =>
+          sum + (line.type.endsWith("investment") ? line.perCheck : 0),
+        0
+      )
+    ),
+    deductions: deductions.map((line) => ({
+      ...line,
+      monthly: round(line.monthly),
+    })),
+  };
+}
+
+function checksBeforeMonth(plan: SalaryPlan, year: number, month: number) {
+  let checks = 0;
+  for (let m = 1; m < month; m++) checks += paychecksInMonth(plan, year, m);
+  return checks;
+}
+
+export function projectAnnualPayroll(plan: SalaryPlan, year: number) {
+  const checks = checksBeforeMonth(plan, year, 13);
+  const { takeHome, taxes, invested } = projectPayroll(plan, checks, 0);
+  return {
     checks,
-    takeHome: round(paycheck.takeHome * checks),
-    taxes: sum("tax"),
-    invested: round(sum("investment") + plan.employerMatchPerPaycheck * checks),
+    takeHome,
+    taxes,
+    invested: round(invested + plan.employerMatchPerPaycheck * checks),
   };
 }
 
@@ -180,46 +324,26 @@ export function salaryCashFlow(
   month: number,
   transactions: Transaction[],
   categories: Map<number, CategoryInfo>,
-  useRecordedPay = false
+  budget?: AlignedSummaryResponse,
+  through?: string
 ) {
   const checks = paychecksInMonth(plan, year, month);
-  const paycheck = calculatePaycheck(plan);
-  const gross = round(paycheck.gross * checks);
-  const takeHome = round(paycheck.takeHome * checks);
-  const deductions = paycheck.deductions.map((line) => ({
-    ...line,
-    monthly: round(line.perCheck * checks),
-  }));
-  const taxes = round(
-    deductions.reduce(
-      (total, line) => total + (line.type === "tax" ? line.monthly : 0),
-      0
-    )
+  const payroll = projectPayroll(
+    plan,
+    checks,
+    checksBeforeMonth(plan, year, month)
   );
-  const benefits = round(
-    deductions.reduce(
-      (total, line) => total + (line.type === "benefit" ? line.monthly : 0),
-      0
-    )
-  );
-  const invested = round(
-    deductions.reduce(
-      (total, line) =>
-        total + (line.type.endsWith("investment") ? line.monthly : 0),
-      0
-    )
-  );
-  let spending = 0;
-  let rent = 0;
   let recordedPay = 0;
-  let paycheckDeposits = 0;
+  const payDates = new Set<string>();
   const spendingByCategory = new Map<number, number>();
   for (const tx of transactions) {
     if (
       tx.is_pending ||
       tx.status === "delete_pending" ||
       tx.is_split_parent ||
-      tx.group_parent_id != null
+      tx.group_parent_id != null ||
+      (through && tx.date > through) ||
+      !Number.isFinite(tx.to_base)
     )
       continue;
     if (
@@ -228,58 +352,143 @@ export function salaryCashFlow(
       tx.to_base < 0
     ) {
       recordedPay -= tx.to_base;
-      paycheckDeposits++;
+      payDates.add(tx.date);
       continue;
     }
     const category =
       tx.category_id == null ? undefined : categories.get(tx.category_id);
-    if (category?.exclude_from_totals || category?.is_income || tx.to_base <= 0)
+    if (
+      category?.exclude_from_totals ||
+      category?.is_income ||
+      (tx.to_base <= 0 && !category)
+    )
       continue;
-    spending += tx.to_base;
     const categoryId = tx.category_id ?? UNCATEGORIZED_ID;
     spendingByCategory.set(
       categoryId,
       (spendingByCategory.get(categoryId) ?? 0) + tx.to_base
     );
-    if (tx.category_id === plan.rentCategoryId && plan.rentCategoryId !== null)
-      rent += tx.to_base;
   }
-  spending = round(spending);
-  rent = round(rent);
-  const recorded = paycheckDeposits ? round(recordedPay) : null;
-  const netPay = useRecordedPay && recorded !== null ? recorded : takeHome;
-  const cashRemaining = round(netPay - spending);
-  const employerMatch = round(plan.employerMatchPerPaycheck * checks);
-  const savings = round(cashRemaining + invested);
+
+  const budgetByCategory = new Map<
+    number,
+    { budgeted: number | null; recurring: number; remaining: number }
+  >();
+  for (const { category_id: id, totals } of budget?.categories ?? []) {
+    const category = categories.get(id);
+    if (
+      category?.is_income ||
+      category?.exclude_from_totals ||
+      id === plan.paycheckCategoryId
+    )
+      continue;
+    const budgeted = budget?.aligned ? (totals.budgeted ?? null) : null;
+    const recurring = Math.max(0, totals.recurring_expected);
+    const remaining = through ? Math.max(0, totals.recurring_remaining) : 0;
+    if (budgeted !== null || recurring > 0 || remaining > 0) {
+      budgetByCategory.set(id, { budgeted, recurring, remaining });
+      if (!spendingByCategory.has(id)) spendingByCategory.set(id, 0);
+    }
+  }
+  let spending = 0;
+  let plannedSpending = 0;
+  let projectedSpending = 0;
+  let recurring = 0;
+  let recurringRemaining = 0;
+  let unplannedSpending = 0;
+  let hasBudget = false;
   const spendingCategories = [...spendingByCategory]
-    .map(([id, amount]) => ({
-      id,
-      amount: round(amount),
-      label:
-        categories.get(id)?.name ??
-        (id === UNCATEGORIZED_ID ? "Uncategorized" : "Unknown category"),
-    }))
-    .sort((a, b) => b.amount - a.amount);
+    .flatMap(([id, net]) => {
+      const amount = round(Math.max(0, net));
+      const allocation = budgetByCategory.get(id);
+      if (!amount && !allocation) return [];
+      const planned = allocation
+        ? Math.max(allocation.budgeted ?? 0, allocation.recurring)
+        : null;
+      if (planned === null) unplannedSpending += amount;
+      spending += amount;
+      plannedSpending += planned ?? 0;
+      projectedSpending += Math.max(
+        planned ?? 0,
+        amount + (allocation?.remaining ?? 0)
+      );
+      recurring += allocation?.recurring ?? 0;
+      recurringRemaining += allocation?.remaining ?? 0;
+      hasBudget ||= allocation?.budgeted != null;
+      return [
+        {
+          id,
+          amount,
+          planned,
+          label:
+            categories.get(id)?.name ??
+            (id === UNCATEGORIZED_ID ? "Uncategorized" : "Unknown category"),
+        },
+      ];
+    })
+    .sort(
+      (a, b) =>
+        Math.max(b.amount, b.planned ?? 0) - Math.max(a.amount, a.planned ?? 0)
+    );
+  const rent =
+    plan.rentCategoryId === null
+      ? 0
+      : round(Math.max(0, spendingByCategory.get(plan.rentCategoryId) ?? 0));
+  const recorded = payDates.size > 0 ? round(recordedPay) : null;
+  const postedCash = recorded === null ? null : round(recorded - spending);
+  const recordedChecks = Math.min(checks, payDates.size);
+  const recordedInvestment = round(payroll.perCheckInvestment * recordedChecks);
+  const recordedGross =
+    checks > 0 ? round((payroll.gross / checks) * recordedChecks) : 0;
+  const actualSavings =
+    postedCash === null ? null : round(postedCash + recordedInvestment);
+  const plannedCash = hasBudget
+    ? round(payroll.takeHome - plannedSpending)
+    : null;
+  const plannedSavings =
+    plannedCash === null ? null : round(plannedCash + payroll.invested);
   return {
+    ...payroll,
     checks,
-    gross,
-    takeHome,
-    netPay,
-    deductions,
-    taxes,
-    benefits,
-    invested,
-    employerMatch,
-    spending,
+    employerMatch: round(plan.employerMatchPerPaycheck * checks),
+    spending: round(spending),
     rent,
-    cashRemaining,
-    savings,
+    plannedSpending: hasBudget ? round(plannedSpending) : null,
+    recurring: round(recurring),
+    recurringRemaining: round(recurringRemaining),
+    unplannedSpending: round(unplannedSpending),
+    postedCash,
+    plannedCash,
+    actualSavings,
+    plannedSavings,
+    projectedCash:
+      through && budget && hasBudget && recorded !== null
+        ? round(
+            recorded +
+              (checks > 0
+                ? payroll.takeHome * (1 - recordedChecks / checks)
+                : 0) -
+              projectedSpending
+          )
+        : null,
+    recordedInvestment,
     spendingCategories,
-    savingsRate: gross > 0 ? savings / gross : null,
-    rentToGross:
-      plan.rentCategoryId !== null && gross > 0 ? rent / gross : null,
+    actualSavingsRate:
+      actualSavings !== null && recordedGross > 0
+        ? actualSavings / recordedGross
+        : null,
+    plannedSavingsRate:
+      plannedSavings !== null && payroll.gross > 0
+        ? plannedSavings / payroll.gross
+        : null,
     rentToTakeHome:
-      plan.rentCategoryId !== null && netPay > 0 ? rent / netPay : null,
+      plan.rentCategoryId !== null && recorded !== null && recorded > 0
+        ? rent / recorded
+        : null,
     recordedPay: recorded,
+    cashAfterBills:
+      postedCash !== null && through && budget
+        ? round(postedCash - recurringRemaining)
+        : null,
   };
 }

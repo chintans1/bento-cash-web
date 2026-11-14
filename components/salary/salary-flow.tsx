@@ -1,74 +1,41 @@
-import {
-  ArrowDown,
-  Banknote,
-  CircleDollarSign,
-  PiggyBank,
-  Wallet,
-} from "lucide-react";
+import { useState } from "react";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Card } from "@/components/ui/card";
-import { CompositionBar } from "@/components/ui/composition-bar";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { CompositionBreakdown } from "@/components/ui/composition-breakdown";
+import {
+  PageSidebar,
+  PageSidebarHeading,
+  PageSidebarLayout,
+} from "@/components/ui/page-sidebar-layout";
 import { SummaryAmount, SummaryCard } from "@/components/ui/summary-card";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { formatCurrency } from "@/lib/format";
+import { US_PAYROLL_TAX_YEAR } from "@/lib/payroll-withholding";
 import type {
   projectAnnualPayroll,
   salaryCashFlow,
 } from "@/lib/salary-cash-flow";
-import { cn } from "@/lib/utils";
 
 type Flow = ReturnType<typeof salaryCashFlow>;
-
+const pageSize = 8;
 const percent = new Intl.NumberFormat("en-US", {
   style: "percent",
   maximumFractionDigits: 1,
 });
-
-function Step({
-  title,
-  amount,
-  currency,
-  icon,
-  footer,
-  children,
-}: {
-  title: string;
-  amount: number;
-  currency: string;
-  icon: ReactNode;
-  footer?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <li className="relative">
-      <Card className="gap-0 px-(--card-spacing)">
-        <div className="flex items-center gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-bento-raised text-bento-subtle">
-            {icon}
-          </span>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold">{title}</h3>
-          </div>
-          <strong
-            className={cn(
-              "text-lg tabular-nums",
-              amount < 0 && "text-bento-negative"
-            )}
-          >
-            {formatCurrency(amount, currency, true)}
-          </strong>
-        </div>
-        {children && (
-          <dl className="mt-4 space-y-2 border-t border-bento-hairline pt-3">
-            {children}
-          </dl>
-        )}
-        {footer && <div className="mt-3">{footer}</div>}
-      </Card>
-    </li>
-  );
-}
 
 function Line({ label, value }: { label: string; value: string }) {
   return (
@@ -79,257 +46,424 @@ function Line({ label, value }: { label: string; value: string }) {
   );
 }
 
-const connector = (
-  <li
-    aria-hidden="true"
-    className="flex h-7 items-center justify-center text-bento-subtle"
-  >
-    <ArrowDown className="size-4" />
-  </li>
-);
-
 export function SalaryFlow({
   flow,
   currency,
   cashSavingsTarget,
   rentSelected,
   paycheckCategorySelected,
-  payBasis,
-  onPayBasisChange,
+  editPayroll,
   monthKey,
   year,
   annual,
+  automaticTax,
+  budgetLoading,
+  budgetError,
+  budgetAligned,
+  retryBudget,
+  isCurrentMonth,
 }: {
   flow: Flow;
   currency: string;
   cashSavingsTarget: number;
   rentSelected: boolean;
   paycheckCategorySelected: boolean;
-  payBasis: "scheduled" | "recorded";
-  onPayBasisChange: (value: "scheduled" | "recorded") => void;
+  editPayroll: () => void;
   monthKey: string;
   year: number;
   annual: ReturnType<typeof projectAnnualPayroll>;
+  automaticTax: boolean;
+  budgetLoading: boolean;
+  budgetError: boolean;
+  budgetAligned?: boolean;
+  retryBudget: () => void;
+  isCurrentMonth: boolean;
 }) {
-  const money = (value: number) => formatCurrency(value, currency, true);
+  const [visibleCount, setVisibleCount] = useState(pageSize);
+  const money = (value: number | null) =>
+    value === null ? "—" : formatCurrency(value, currency, true);
   const ratio = (value: number | null) =>
     value === null ? "—" : percent.format(value);
-  const recorded = payBasis === "recorded" && flow.recordedPay !== null;
-  const savingsGap = flow.cashRemaining - cashSavingsTarget;
-  const progress =
-    cashSavingsTarget > 0
-      ? Math.min(
-          100,
-          Math.max(0, (flow.cashRemaining / cashSavingsTarget) * 100)
-        )
-      : 0;
   const grossBreakdown = [
-    { id: "pay", amount: flow.takeHome, color: "var(--bento-positive)" },
-    { id: "tax", amount: flow.taxes, color: "var(--cat-2)" },
-    { id: "benefits", amount: flow.benefits, color: "var(--cat-5)" },
-    { id: "investment", amount: flow.invested, color: "var(--cat-4)" },
-  ].filter(({ amount }) => amount > 0);
+    {
+      id: "pay",
+      label: "Take-home pay",
+      amount: flow.takeHome,
+      color: "var(--bento-positive)",
+    },
+    {
+      id: "tax",
+      label: "Tax withholding",
+      amount: flow.taxes,
+      color: "var(--cat-2)",
+    },
+    {
+      id: "benefits",
+      label: "Benefits and other costs",
+      amount: flow.benefits,
+      color: "var(--cat-5)",
+    },
+    {
+      id: "investment",
+      label: "Payroll investments",
+      amount: flow.invested,
+      color: "var(--cat-6)",
+    },
+  ]
+    .filter(({ amount }) => amount > 0)
+    .map((item) => ({
+      ...item,
+      percent: flow.gross > 0 ? (item.amount / flow.gross) * 100 : 0,
+    }));
+  const targetCash = isCurrentMonth
+    ? (flow.projectedCash ?? flow.plannedCash)
+    : flow.postedCash;
+  const hasSummaryDetails =
+    rentSelected ||
+    flow.employerMatch > 0 ||
+    cashSavingsTarget > 0 ||
+    (flow.cashAfterBills !== null && flow.recurringRemaining > 0) ||
+    flow.projectedCash !== null;
+  const savingsRows = [
+    { label: "Take-home pay", plan: flow.takeHome, posted: flow.recordedPay },
+    { label: "Spending", plan: flow.plannedSpending, posted: flow.spending },
+    { label: "Cash left", plan: flow.plannedCash, posted: flow.postedCash },
+    {
+      label: "Estimated payroll investments",
+      plan: flow.invested,
+      posted: flow.recordedPay === null ? null : flow.recordedInvestment,
+    },
+    {
+      label: "Total savings",
+      plan: flow.plannedSavings,
+      posted: flow.actualSavings,
+    },
+  ];
+
   return (
-    <div className="grid items-start gap-page-gap lg:grid-cols-3">
-      <ol aria-label="Salary cash flow" className="min-w-0 lg:col-span-2">
-        <Step
-          title="Gross salary"
-          amount={flow.gross}
-          currency={currency}
-          icon={<Banknote className="size-4" aria-hidden="true" />}
-          footer={
-            flow.gross > 0 && (
-              <CompositionBar
-                segments={grossBreakdown.map(({ id, amount, color }) => ({
-                  id,
-                  color,
-                  percent: (amount / flow.gross) * 100,
-                }))}
-              />
-            )
-          }
-        >
-          <Line label="Scheduled paychecks" value={String(flow.checks)} />
-          {flow.taxes > 0 && (
-            <Line label="Tax withholding" value={money(-flow.taxes)} />
-          )}
-          {flow.benefits > 0 && (
-            <Line
-              label="Benefits and other costs"
-              value={money(-flow.benefits)}
-            />
-          )}
-          {flow.invested > 0 && (
-            <Line label="Payroll investments" value={money(-flow.invested)} />
-          )}
-        </Step>
-        {connector}
-        <Step
-          title={
-            recorded ? "Recorded take-home pay" : "Estimated take-home pay"
-          }
-          amount={flow.netPay}
-          currency={currency}
-          icon={<Wallet className="size-4" aria-hidden="true" />}
-          footer={
-            flow.recordedPay !== null ? (
-              <SegmentedControl
-                label="Take-home pay source"
-                options={[
-                  { value: "scheduled", label: "Estimated" },
-                  { value: "recorded", label: "Recorded" },
-                ]}
-                value={payBasis}
-                onChange={onPayBasisChange}
-              />
-            ) : paycheckCategorySelected ? (
-              <p className="text-xs text-bento-subtle">
-                No matching paycheck deposits this month.
-              </p>
-            ) : null
-          }
-        >
-          {flow.recordedPay !== null && (
-            <Line
-              label={
-                recorded
-                  ? "Estimated take-home pay"
-                  : "Recorded paycheck deposits"
-              }
-              value={money(recorded ? flow.takeHome : flow.recordedPay)}
-            />
-          )}
-        </Step>
-        {connector}
-        <Step
-          title="Expenses after payday"
-          amount={flow.spending}
-          currency={currency}
-          icon={<CircleDollarSign className="size-4" aria-hidden="true" />}
-        >
-          {rentSelected && (
-            <Line label="Rent included in spending" value={money(flow.rent)} />
-          )}
-        </Step>
-        {connector}
-        <Step
-          title="Total savings"
-          amount={flow.savings}
-          currency={currency}
-          icon={<PiggyBank className="size-4" aria-hidden="true" />}
-        >
-          <Line
-            label="Cash remaining after expenses"
-            value={money(flow.cashRemaining)}
-          />
-          <Line label="Invested through payroll" value={money(flow.invested)} />
-          {flow.employerMatch > 0 && (
-            <Line
-              label="Employer contribution (additional)"
-              value={money(flow.employerMatch)}
-            />
-          )}
-        </Step>
-      </ol>
-      <div className="space-y-page-gap">
-        <SummaryCard>
-          <SummaryAmount
-            label="Monthly savings"
-            amount={flow.savings}
-            primaryCurrency={currency}
-            emphasizePositive
-          />
-          <dl className="mt-4 space-y-3 border-t border-bento-hairline pt-4">
-            <Line
-              label="Savings rate of gross pay"
-              value={ratio(flow.savingsRate)}
-            />
-            {rentSelected && (
-              <>
-                <Line
-                  label="Rent as a share of gross pay"
-                  value={ratio(flow.rentToGross)}
-                />
-                <Line
-                  label="Rent as a share of take-home pay"
-                  value={ratio(flow.rentToTakeHome)}
-                />
-              </>
-            )}
-          </dl>
-          {cashSavingsTarget > 0 && (
-            <div className="mt-4 space-y-2 border-t border-bento-hairline pt-4">
-              <div className="flex justify-between gap-2 text-xs">
-                <h3 className="font-medium">Cash savings target</h3>
-                <span className="tabular-nums">{money(cashSavingsTarget)}</span>
-              </div>
-              <progress
-                aria-label="Cash savings target progress"
-                value={progress}
-                max={100}
-                className="block h-2 w-full overflow-hidden rounded-full bg-bento-raised accent-primary [&::-webkit-progress-bar]:bg-bento-raised [&::-webkit-progress-value]:bg-primary"
-              />
-              <p className="text-xs text-bento-subtle">
-                {savingsGap >= 0
-                  ? `${money(savingsGap)} above target`
-                  : `${money(-savingsGap)} short of target`}
-              </p>
-            </div>
-          )}
-        </SummaryCard>
-        {flow.deductions.length > 0 && (
-          <Card className="gap-3 px-(--card-spacing)">
-            <h3 className="font-semibold">Payroll deductions</h3>
-            <dl className="space-y-2">
-              {flow.deductions.map((line, index) => (
-                <Line
-                  key={index}
-                  label={line.label}
-                  value={money(line.monthly)}
-                />
-              ))}
-            </dl>
-          </Card>
-        )}
-        {flow.spendingCategories.length > 0 && (
-          <Card className="gap-3 px-(--card-spacing)">
-            <h3 className="font-semibold">Spending by category</h3>
-            <ul className="max-h-56 space-y-1 overflow-y-auto">
-              {flow.spendingCategories.map((category) => (
-                <li key={category.id}>
-                  <Link
-                    href={`/transactions?month=${monthKey}&category=${category.id}`}
-                    className="flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-xs hover:bg-bento-raised focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    <PageSidebarLayout>
+      <PageSidebar aria-label="Savings summary" className="space-y-page-gap">
+        <section>
+          <PageSidebarHeading>Month summary</PageSidebarHeading>
+          <SummaryCard>
+            {flow.postedCash === null ? (
+              <div className="space-y-2">
+                <p className="text-sm text-bento-subtle">
+                  {paycheckCategorySelected
+                    ? "No paycheck deposits posted this month."
+                    : "Link a paycheck category to calculate savings from posted deposits."}
+                </p>
+                {!paycheckCategorySelected && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={editPayroll}
                   >
-                    <span className="min-w-0 wrap-anywhere">
-                      {category.label}
-                    </span>
-                    <span className="shrink-0 font-medium tabular-nums">
-                      {money(category.amount)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-        <Card className="gap-3 px-(--card-spacing)">
-          <details className="group">
-            <summary className="cursor-pointer rounded-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                    Link paycheck category
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <SummaryAmount
+                label="Cash left from posted pay"
+                amount={flow.postedCash}
+                primaryCurrency={currency}
+                emphasizePositive
+              />
+            )}
+            <Table
+              aria-label="Planned and posted cash flow"
+              className="mt-panel"
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col" className="h-9 pl-0">
+                    <span className="sr-only">Measure</span>
+                  </TableHead>
+                  <TableHead scope="col" className="h-9 px-1.5 text-right">
+                    Plan
+                  </TableHead>
+                  <TableHead scope="col" className="h-9 pr-0 pl-1.5 text-right">
+                    Posted
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {savingsRows.map(({ label, plan, posted }) => (
+                  <TableRow key={label}>
+                    <TableHead
+                      scope="row"
+                      className="h-auto py-2 pr-1.5 pl-0 text-xs whitespace-normal"
+                    >
+                      {label}
+                    </TableHead>
+                    <TableCell className="px-1.5 py-2 text-right text-xs tabular-nums">
+                      {money(plan)}
+                    </TableCell>
+                    <TableCell className="py-2 pr-0 pl-1.5 text-right text-xs tabular-nums">
+                      {money(posted)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                <TableRow>
+                  <TableHead
+                    scope="row"
+                    className="h-auto py-2 pr-1.5 pl-0 text-xs whitespace-normal"
+                  >
+                    Savings rate of gross
+                  </TableHead>
+                  <TableCell className="px-1.5 py-2 text-right text-xs font-semibold tabular-nums">
+                    {ratio(flow.plannedSavingsRate)}
+                  </TableCell>
+                  <TableCell className="py-2 pr-0 pl-1.5 text-right text-xs font-semibold tabular-nums">
+                    {ratio(flow.actualSavingsRate)}
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+            {flow.recordedPay !== null && (
+              <p className="mt-3 text-xs text-pretty text-bento-subtle">
+                Total savings includes your payroll investments. Gross pay and
+                payroll investments use the number of days with a posted
+                paycheck, up to your scheduled count.
+              </p>
+            )}
+            {hasSummaryDetails && (
+              <dl className="mt-panel space-y-2 border-t border-bento-hairline pt-panel">
+                {flow.cashAfterBills !== null &&
+                  flow.recurringRemaining > 0 && (
+                    <Line
+                      label="Posted cash after remaining bills"
+                      value={money(flow.cashAfterBills)}
+                    />
+                  )}
+                {flow.projectedCash !== null && (
+                  <Line
+                    label="Estimated cash at month end"
+                    value={money(flow.projectedCash)}
+                  />
+                )}
+                {rentSelected && (
+                  <Line label="Rent paid" value={money(flow.rent)} />
+                )}
+                {rentSelected && flow.rentToTakeHome !== null && (
+                  <Line
+                    label="Rent share of posted pay"
+                    value={ratio(flow.rentToTakeHome)}
+                  />
+                )}
+                {flow.employerMatch > 0 && (
+                  <Line
+                    label="Planned employer match (separate)"
+                    value={money(flow.employerMatch)}
+                  />
+                )}
+                {cashSavingsTarget > 0 && (
+                  <Line
+                    label="Monthly cash savings target"
+                    value={money(cashSavingsTarget)}
+                  />
+                )}
+                {cashSavingsTarget > 0 && targetCash !== null && (
+                  <Line
+                    label={
+                      isCurrentMonth
+                        ? flow.projectedCash !== null
+                          ? "Estimated difference from target"
+                          : "Planned difference from target"
+                        : "Posted difference from target"
+                    }
+                    value={money(targetCash - cashSavingsTarget)}
+                  />
+                )}
+              </dl>
+            )}
+            {flow.projectedCash !== null && (
+              <p className="mt-3 text-xs text-bento-subtle">
+                The month-end estimate includes posted spending, remaining bills
+                and unused category budgets. It doesn’t forecast future spending
+                in unbudgeted categories.
+              </p>
+            )}
+          </SummaryCard>
+        </section>
+      </PageSidebar>
+      <div className="min-w-0 space-y-page-gap @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1">
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Payroll</h2>
+            </CardTitle>
+            <CardDescription>
+              {flow.checks} scheduled{" "}
+              {flow.checks === 1 ? "paycheck" : "paychecks"}
+              {automaticTax
+                ? ` · ${US_PAYROLL_TAX_YEAR} U.S. federal tax rates`
+                : ""}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SummaryAmount
+              label="Gross pay"
+              amount={flow.gross}
+              primaryCurrency={currency}
+            />
+            <CompositionBreakdown
+              title="Paycheck breakdown"
+              entries={grossBreakdown}
+              primaryCurrency={currency}
+              emptyMessage="No pay scheduled this month."
+            />
+            {flow.deductions.some((line) => line.monthly > 0) && (
+              <details className="mt-panel border-t border-bento-hairline pt-panel">
+                <summary className="pointer-press min-h-10 cursor-pointer font-medium">
+                  Deduction details
+                </summary>
+                <dl className="space-y-2">
+                  {flow.deductions
+                    .filter((line) => line.monthly > 0)
+                    .map((line, index) => (
+                      <Line
+                        key={index}
+                        label={line.label}
+                        value={money(line.monthly)}
+                      />
+                    ))}
+                </dl>
+              </details>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card aria-busy={budgetLoading}>
+          <CardHeader>
+            <CardTitle>
+              <h2>Budget and spending</h2>
+            </CardTitle>
+            <CardDescription>
+              {budgetLoading
+                ? "Loading Lunch Money budget…"
+                : budgetError
+                  ? "Couldn’t load the Lunch Money budget."
+                  : budgetAligned === false
+                    ? "Your Lunch Money budget period doesn’t match this calendar month."
+                    : flow.plannedSpending === null
+                      ? "No Lunch Money category budget for this month."
+                      : "The plan includes category budgets and recurring bills."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-panel">
+            {budgetError && (
+              <Button variant="secondary" size="sm" onClick={retryBudget}>
+                Retry budget
+              </Button>
+            )}
+            {!budgetError &&
+              !budgetLoading &&
+              (flow.recurring > 0 || flow.recurringRemaining > 0) && (
+                <dl className="space-y-2">
+                  <Line
+                    label="Expected recurring bills"
+                    value={money(flow.recurring)}
+                  />
+                  {isCurrentMonth && (
+                    <Line
+                      label="Recurring bills still expected"
+                      value={money(flow.recurringRemaining)}
+                    />
+                  )}
+                </dl>
+              )}
+            {flow.plannedSpending !== null && flow.unplannedSpending > 0 && (
+              <dl>
+                <Line
+                  label="Posted in categories with no plan"
+                  value={money(flow.unplannedSpending)}
+                />
+              </dl>
+            )}
+            {flow.spendingCategories.length > 0 ? (
+              <>
+                <Table aria-label="Spending by category">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead scope="col" className="h-9 pl-0">
+                        Category
+                      </TableHead>
+                      <TableHead scope="col" className="h-9 px-2 text-right">
+                        Plan
+                      </TableHead>
+                      <TableHead
+                        scope="col"
+                        className="h-9 pr-0 pl-2 text-right"
+                      >
+                        Posted
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {flow.spendingCategories
+                      .slice(0, visibleCount)
+                      .map((category) => (
+                        <TableRow key={category.id}>
+                          <TableCell className="py-0 pl-0 whitespace-normal">
+                            {category.amount > 0 ? (
+                              <Link
+                                href={`/transactions?month=${monthKey}&category=${category.id}`}
+                                className="inline-flex min-h-10 items-center rounded-sm font-medium hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                              >
+                                {category.label}
+                              </Link>
+                            ) : (
+                              <span className="inline-flex min-h-10 items-center">
+                                {category.label}
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="px-2 text-right tabular-nums">
+                            {money(category.planned)}
+                          </TableCell>
+                          <TableCell className="pr-0 pl-2 text-right tabular-nums">
+                            {money(category.amount)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                  </TableBody>
+                </Table>
+                {visibleCount < flow.spendingCategories.length && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setVisibleCount((value) => value + pageSize)}
+                  >
+                    Show more categories
+                  </Button>
+                )}
+              </>
+            ) : (
+              <p className="text-bento-subtle">
+                No spending posted this month.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        <SummaryCard>
+          <details>
+            <summary className="pointer-press min-h-10 cursor-pointer font-medium">
               {year} payroll projection
             </summary>
-            <dl className="mt-3 space-y-2">
+            <dl className="space-y-2">
               <Line label="Scheduled paychecks" value={String(annual.checks)} />
               <Line label="Take-home pay" value={money(annual.takeHome)} />
               <Line label="Tax withholding" value={money(annual.taxes)} />
               <Line
-                label="Investments including employer contributions"
+                label="Investments with employer match"
                 value={money(annual.invested)}
               />
             </dl>
           </details>
-        </Card>
+        </SummaryCard>
       </div>
-    </div>
+    </PageSidebarLayout>
   );
 }

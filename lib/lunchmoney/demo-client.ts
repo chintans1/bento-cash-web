@@ -331,52 +331,15 @@ const DEMO_TAG_IDS_BY_PAYEE = new Map<string, number[]>([
   ["Spotify", [3004]],
 ]);
 
-// Budget amounts: [budgeted, other_activity]. Food and Shopping are over budget.
-const DEMO_BUDGET_SUMMARY: AlignedSummaryResponse = {
-  aligned: true,
-  categories: [
-    {
-      category_id: 1,
-      totals: {
-        budgeted: 600,
-        other_activity: 654.11,
-        recurring_activity: 0,
-        recurring_expected: 0,
-        recurring_remaining: 0,
-      },
-    },
-    {
-      category_id: 2,
-      totals: {
-        budgeted: 350,
-        other_activity: 773.43,
-        recurring_activity: 0,
-        recurring_expected: 0,
-        recurring_remaining: 0,
-      },
-    },
-    {
-      category_id: 4,
-      totals: {
-        budgeted: 40,
-        other_activity: 35.97,
-        recurring_activity: 0,
-        recurring_expected: 0,
-        recurring_remaining: 0,
-      },
-    },
-    {
-      category_id: 6,
-      totals: {
-        budgeted: 200,
-        other_activity: 156.0,
-        recurring_activity: 89.0,
-        recurring_expected: 89.0,
-        recurring_remaining: 0,
-      },
-    },
-  ],
-};
+const DEMO_CATEGORY_BUDGETS = new Map([
+  [1, 600],
+  [2, 350],
+  [3, 200],
+  [4, 85],
+  [5, 280],
+  [6, 200],
+  [9, 2100],
+]);
 
 // Deterministic per-(year, month, index) so navigation is consistent.
 function seededRandom(year: number, month: number, index: number): number {
@@ -911,7 +874,59 @@ export function createDemoClient(): LMClient {
 
     getBalanceHistory: () => Promise.resolve(demoBalanceHistory()),
 
-    getBudgetSummary: () => Promise.resolve(DEMO_BUDGET_SUMMARY),
+    async getBudgetSummary(year, month): Promise<AlignedSummaryResponse> {
+      const now = new Date();
+      const isCurrent =
+        now.getFullYear() === year && now.getMonth() + 1 === month;
+      const through = isCurrent ? now.getDate() : 31;
+      const categories = new Map(
+        [...DEMO_CATEGORY_BUDGETS].map(([id, budgeted]) => [
+          id,
+          {
+            budgeted,
+            other_activity: 0,
+            recurring_activity: 0,
+            recurring_expected: 0,
+            recurring_remaining: 0,
+          },
+        ])
+      );
+      const recurring = new Map(
+        DEMO_RECURRING.filter((item) => item.status === "reviewed").map(
+          (item) => [item.id, item.transaction_criteria.to_base]
+        )
+      );
+      const matched = new Set<number>();
+      for (const transaction of transactionsForMonth(year, month)
+        .transactions) {
+        const { category_id: id, recurring_id: recurringId } = transaction;
+        if (id == null || transaction.status === "delete_pending") continue;
+        const totals = categories.get(id);
+        if (!totals) continue;
+        const posted =
+          !transaction.is_pending &&
+          Number(transaction.date.slice(8)) <= through;
+        const expected =
+          recurringId == null || matched.has(recurringId)
+            ? undefined
+            : recurring.get(recurringId);
+        if (expected !== undefined && recurringId != null) {
+          matched.add(recurringId);
+          totals.recurring_expected += expected;
+          if (posted) totals.recurring_activity += transaction.to_base;
+          else totals.recurring_remaining += expected;
+        } else if (posted) {
+          totals.other_activity += transaction.to_base;
+        }
+      }
+      return {
+        aligned: true,
+        categories: [...categories].map(([category_id, totals]) => ({
+          category_id,
+          totals,
+        })),
+      };
+    },
 
     createManualAccount: () =>
       Promise.reject(
