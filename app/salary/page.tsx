@@ -146,6 +146,8 @@ function SalaryWorkspace({
         <PayrollForm
           plan={configured ? plan : { ...plan, ...suggestedCategories }}
           currency={primaryCurrency}
+          year={month.year}
+          month={month.month}
           categories={categories}
           categoryMap={categoryMap}
           recurringItems={recurringItems}

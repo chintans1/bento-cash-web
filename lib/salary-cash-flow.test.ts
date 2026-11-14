@@ -426,7 +426,7 @@ describe("salary cash flow", () => {
         },
       ],
     };
-    const paycheck = calculatePaycheck(plan);
+    const paycheck = calculatePaycheck(plan, 2026);
     expect(
       paycheck.deductions.map(({ label, perCheck }) => [label, perCheck])
     ).toEqual([
@@ -502,5 +502,75 @@ describe("salary cash flow", () => {
     expect(november.deductions.map(({ monthly }) => monthly).slice(1)).toEqual([
       0, 470,
     ]);
+  });
+
+  it("uses taxable noncash benefits and same-employer YTD wages for later checks", () => {
+    const plan = {
+      ...EMPTY_SALARY_PLAN,
+      annualSalary: 120_000,
+      schedule: "monthly" as const,
+      usWithholding: {
+        ...DEFAULT_US_WITHHOLDING,
+        taxableBenefitsPerCheck: 50,
+        ficaYearToDate: {
+          year: 2026,
+          completedChecks: 6,
+          socialSecurityWages: 184_000,
+          medicareWages: 198_000,
+        },
+      },
+    };
+    const amount = (
+      check: ReturnType<typeof calculatePaycheck>,
+      label: string
+    ) => check.deductions.find((line) => line.label === label)?.perCheck;
+    const july = calculatePaycheck(plan, 2026, 6);
+    expect(july.gross).toBe(10_000);
+    expect(amount(july, "Social Security")).toBe(31);
+    expect(amount(july, "Medicare")).toBe(218.18);
+    expect(amount(july, "Federal income tax")).toBe(1475.17);
+    expect(amount(calculatePaycheck(plan, 2026, 7), "Social Security")).toBe(0);
+    expect(amount(calculatePaycheck(plan, 2026, 5), "Social Security")).toBe(
+      623.1
+    );
+    expect(amount(calculatePaycheck(plan, 2025, 6), "Social Security")).toBe(
+      623.1
+    );
+    expect(projectAnnualPayroll(plan, 2026)).toEqual(
+      projectAnnualPayroll(
+        {
+          ...plan,
+          usWithholding: { ...plan.usWithholding, ficaYearToDate: undefined },
+        },
+        2026
+      )
+    );
+  });
+
+  it("keeps recorded pay visible when the selected year lacks automatic tax tables", () => {
+    const plan = {
+      ...DEMO_SALARY_PLAN,
+      paycheckCategoryId: 5,
+      usWithholding: DEFAULT_US_WITHHOLDING,
+    };
+    expect(
+      salaryCashFlow(
+        plan,
+        2024,
+        1,
+        [tx({ date: "2024-01-10", category_id: 5, to_base: -3100 })],
+        categories
+      )
+    ).toMatchObject({
+      gross: 9000,
+      taxes: null,
+      takeHome: null,
+      projectedCash: null,
+      recordedPay: 3100,
+    });
+    expect(projectAnnualPayroll(plan, 2024)).toMatchObject({
+      takeHome: null,
+      taxes: null,
+    });
   });
 });
