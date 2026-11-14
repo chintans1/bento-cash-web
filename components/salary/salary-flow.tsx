@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { Pencil } from "lucide-react";
 import Link from "next/link";
 import {
@@ -84,6 +84,9 @@ export function SalaryFlow({
   isCurrentMonth: boolean;
 }) {
   const [visibleCount, setVisibleCount] = useState(pageSize);
+  const categoryControl = useRef<HTMLButtonElement>(null);
+  const categoryCount = flow.spendingCategories.length;
+  const hasMoreCategories = visibleCount < categoryCount;
   const money = (value: number | null) =>
     value === null ? "—" : formatCurrency(value, currency, true);
   const ratio = (value: number | null) =>
@@ -148,7 +151,7 @@ export function SalaryFlow({
     <PageSidebarLayout>
       <PageSidebar
         aria-label="Savings summary"
-        className="@page-sidebar/main:sticky @page-sidebar/main:top-page-gap"
+        className="space-y-page-gap @page-sidebar/main:sticky @page-sidebar/main:top-page-gap"
       >
         <section>
           <PageSidebarHeading>Month summary</PageSidebarHeading>
@@ -294,6 +297,20 @@ export function SalaryFlow({
             )}
           </SummaryCard>
         </section>
+        <section>
+          <PageSidebarHeading>{year} payroll projection</PageSidebarHeading>
+          <SummaryCard>
+            <dl className="space-y-2">
+              <Line label="Scheduled paychecks" value={String(annual.checks)} />
+              <Line label="Take-home pay" value={money(annual.takeHome)} />
+              <Line label="Tax withholding" value={money(annual.taxes)} />
+              <Line
+                label="Investments with employer match"
+                value={money(annual.invested)}
+              />
+            </dl>
+          </SummaryCard>
+        </section>
       </PageSidebar>
       <div className="min-w-0 space-y-page-gap @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1">
         <Card>
@@ -332,11 +349,9 @@ export function SalaryFlow({
               emptyMessage="No pay scheduled this month."
             />
             {flow.deductions.some((line) => line.monthly > 0) && (
-              <details className="mt-panel border-t border-bento-hairline pt-panel">
-                <summary className="pointer-press min-h-10 cursor-pointer font-medium">
-                  Deduction details
-                </summary>
-                <dl className="space-y-2">
+              <section className="mt-panel border-t border-bento-hairline pt-panel">
+                <h3 className="text-sm font-semibold">Deduction details</h3>
+                <dl className="mt-3 space-y-2">
                   {flow.deductions
                     .filter((line) => line.monthly > 0)
                     .map((line, index) => (
@@ -347,7 +362,7 @@ export function SalaryFlow({
                       />
                     ))}
                 </dl>
-              </details>
+              </section>
             )}
           </CardContent>
         </Card>
@@ -465,14 +480,37 @@ export function SalaryFlow({
                       ))}
                   </TableBody>
                 </Table>
-                {visibleCount < flow.spendingCategories.length && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setVisibleCount((value) => value + pageSize)}
-                  >
-                    Show more categories
-                  </Button>
+                {categoryCount > pageSize && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      ref={categoryControl}
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        setVisibleCount((count) =>
+                          hasMoreCategories ? count + pageSize : pageSize
+                        )
+                      }
+                    >
+                      {hasMoreCategories
+                        ? "Show more categories"
+                        : "Show fewer categories"}
+                    </Button>
+                    {visibleCount > pageSize && hasMoreCategories && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setVisibleCount(pageSize);
+                          categoryControl.current?.focus();
+                        }}
+                      >
+                        Show fewer categories
+                      </Button>
+                    )}
+                  </div>
                 )}
               </>
             ) : (
@@ -482,22 +520,6 @@ export function SalaryFlow({
             )}
           </CardContent>
         </Card>
-        <SummaryCard>
-          <details>
-            <summary className="pointer-press min-h-10 cursor-pointer font-medium">
-              {year} payroll projection
-            </summary>
-            <dl className="space-y-2">
-              <Line label="Scheduled paychecks" value={String(annual.checks)} />
-              <Line label="Take-home pay" value={money(annual.takeHome)} />
-              <Line label="Tax withholding" value={money(annual.taxes)} />
-              <Line
-                label="Investments with employer match"
-                value={money(annual.invested)}
-              />
-            </dl>
-          </details>
-        </SummaryCard>
       </div>
     </PageSidebarLayout>
   );
