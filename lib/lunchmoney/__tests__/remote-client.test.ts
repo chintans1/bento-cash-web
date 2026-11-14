@@ -4,6 +4,27 @@ import { createRemoteClient } from "@/lib/lunchmoney/client";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("remote Lunch Money client", () => {
+  it("shows the provider message from a transaction validation error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json(
+          {
+            message: "Request Validation Failure",
+            errors: [{ errMsg: "must be integer", instancePath: "/path/id" }],
+          },
+          { status: 400 }
+        )
+      )
+    );
+
+    await expect(
+      createRemoteClient("connection-1").updateTransaction(8, {
+        date: "2026-02-28",
+      })
+    ).rejects.toThrow("Request Validation Failure");
+  });
+
   it("uses resource routes for reads", async () => {
     const fetchMock = vi
       .fn()

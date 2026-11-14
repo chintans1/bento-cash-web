@@ -492,9 +492,13 @@ async function remoteRequest<T>(
   const payload = (await response.json().catch(() => null)) as {
     data?: T;
     error?: string;
+    message?: string;
   } | null;
   if (!response.ok) {
-    throw new Error(payload?.error ?? "Lunch Money request failed");
+    const message = [payload?.error, payload?.message].find(
+      (value) => typeof value === "string" && value.trim()
+    );
+    throw new Error(message ?? "Lunch Money request failed");
   }
   return payload?.data as T;
 }
