@@ -1,5 +1,5 @@
 import { Fragment, useRef, useState, type CSSProperties } from "react";
-import { Pencil } from "lucide-react";
+import { ChevronDown, Pencil } from "lucide-react";
 import Link from "next/link";
 import {
   Card,
@@ -10,6 +10,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import {
+  BudgetPreview,
+  type BudgetEditor,
+} from "@/components/salary/budget-preview";
+import { PaycheckComparison } from "@/components/salary/paycheck-comparison";
 import { CompositionBreakdown } from "@/components/ui/composition-breakdown";
 import {
   PageSidebar,
@@ -25,7 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCurrency, formatShortDate } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { cn } from "@/lib/utils";
@@ -33,7 +38,6 @@ import type {
   projectAnnualPayroll,
   salaryCashFlow,
 } from "@/lib/salary-cash-flow";
-import { paycheckNet } from "@/lib/salary-cash-flow";
 
 type Flow = ReturnType<typeof salaryCashFlow>;
 const pageSize = 8;
@@ -58,11 +62,13 @@ function SpendingCategoryRow({
   monthKey,
   money,
   isChild,
+  editBudget,
 }: {
   category: SpendingCategory;
   monthKey: string;
   money: (value: number | null) => string;
   isChild?: boolean;
+  editBudget?: React.MouseEventHandler<HTMLButtonElement>;
 }) {
   const isGroup = category.children !== undefined;
   return (
@@ -107,7 +113,21 @@ function SpendingCategoryRow({
         </div>
       </TableCell>
       <TableCell className="px-1.5 text-right text-xs tabular-nums sm:px-2 sm:text-sm">
-        {money(category.planned)}
+        {editBudget ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="gap-1 px-1.5 tabular-nums"
+            aria-label={`Preview ${category.label} budget, plan ${money(category.planned)}`}
+            onClick={editBudget}
+          >
+            {money(category.planned)}{" "}
+            <Pencil aria-hidden="true" className="size-3 text-bento-subtle" />
+          </Button>
+        ) : (
+          money(category.planned)
+        )}
       </TableCell>
       <TableCell
         className={cn(
@@ -137,6 +157,7 @@ export function SalaryFlow({
   budgetAligned,
   retryBudget,
   isCurrentMonth,
+  budgetEditor,
 }: {
   flow: Flow;
   currency: string;
@@ -153,8 +174,11 @@ export function SalaryFlow({
   budgetAligned?: boolean;
   retryBudget: () => void;
   isCurrentMonth: boolean;
+  budgetEditor?: BudgetEditor;
 }) {
   const [visibleCount, setVisibleCount] = useState(pageSize);
+  const [budgetCategory, setBudgetCategory] = useState<number>();
+  const budgetTrigger = useRef<HTMLButtonElement>(null);
   const categoryControl = useRef<HTMLButtonElement>(null);
   const categoryCount = flow.spendingCategories.length;
   const hasMoreCategories = visibleCount < categoryCount;
@@ -199,6 +223,10 @@ export function SalaryFlow({
   const targetCash = isCurrentMonth
     ? (flow.projectedCash ?? flow.plannedCash)
     : flow.postedCash;
+  const available =
+    flow.projectedCash === null
+      ? null
+      : Math.round((flow.projectedCash - cashSavingsTarget) * 100) / 100;
   const hasSummaryDetails =
     rentSelected ||
     flow.employerMatch > 0 ||
@@ -223,6 +251,26 @@ export function SalaryFlow({
     },
   ];
 
+  function openBudget(
+    categoryId: number,
+    event: React.MouseEvent<HTMLButtonElement>
+  ) {
+    budgetTrigger.current = event.currentTarget;
+    setBudgetCategory(categoryId);
+  }
+
+  function closeBudget() {
+    setBudgetCategory(undefined);
+    requestAnimationFrame(() => budgetTrigger.current?.focus());
+  }
+
+  function budgetAction(categoryId: number) {
+    return budgetEditor?.amounts.has(categoryId)
+      ? (event: React.MouseEvent<HTMLButtonElement>) =>
+          openBudget(categoryId, event)
+      : undefined;
+  }
+
   return (
     <PageSidebarLayout>
       <PageSidebar
@@ -232,7 +280,51 @@ export function SalaryFlow({
         <section>
           <PageSidebarHeading>Month summary</PageSidebarHeading>
           <SummaryCard>
-            {flow.postedCash === null ? (
+            {available !== null ? (
+              <>
+                <SummaryAmount
+                  label={
+                    available < 0
+                      ? "Shortfall after savings target"
+                      : "Left to spend this month"
+                  }
+                  amount={Math.abs(available)}
+                  primaryCurrency={currency}
+                  emphasizePositive={available >= 0}
+                />
+                <details className="group mt-2">
+                  <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm text-bento-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                    How it’s calculated{" "}
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="size-3.5 group-open:rotate-180"
+                    />
+                  </summary>
+                  <dl className="space-y-2 pb-2">
+                    <Line
+                      label="Cash left from posted pay"
+                      value={money(flow.postedCash ?? -flow.spending)}
+                    />
+                    <Line
+                      label="Expected remaining take-home"
+                      value={money(flow.remainingTakeHome)}
+                    />
+                    <Line
+                      label="Bills and planned spending left"
+                      value={money(0 - flow.remainingSpending)}
+                    />
+                    <Line
+                      label="Cash savings target"
+                      value={money(0 - cashSavingsTarget)}
+                    />
+                  </dl>
+                  <p className="pb-2 text-xs text-bento-subtle">
+                    Future spending in categories without a budget can reduce
+                    this amount.
+                  </p>
+                </details>
+              </>
+            ) : flow.postedCash === null ? (
               <div className="space-y-2">
                 <p className="text-sm text-bento-subtle">
                   {paycheckCategorySelected
@@ -350,26 +442,21 @@ export function SalaryFlow({
                     value={money(cashSavingsTarget)}
                   />
                 )}
-                {cashSavingsTarget > 0 && targetCash !== null && (
-                  <Line
-                    label={
-                      isCurrentMonth
-                        ? flow.projectedCash !== null
-                          ? "Estimated difference from target"
-                          : "Planned difference from target"
-                        : "Posted difference from target"
-                    }
-                    value={money(targetCash - cashSavingsTarget)}
-                  />
-                )}
+                {available === null &&
+                  cashSavingsTarget > 0 &&
+                  targetCash !== null && (
+                    <Line
+                      label={
+                        isCurrentMonth
+                          ? flow.projectedCash !== null
+                            ? "Estimated difference from target"
+                            : "Planned difference from target"
+                          : "Posted difference from target"
+                      }
+                      value={money(targetCash - cashSavingsTarget)}
+                    />
+                  )}
               </dl>
-            )}
-            {flow.projectedCash !== null && (
-              <p className="mt-3 text-xs text-bento-subtle">
-                The month-end estimate includes posted spending, remaining bills
-                and unused category budgets. It doesn’t forecast future spending
-                in unbudgeted categories.
-              </p>
             )}
           </SummaryCard>
         </section>
@@ -468,6 +555,9 @@ export function SalaryFlow({
               <CardTitle>
                 <h2>Recorded paychecks</h2>
               </CardTitle>
+              <CardDescription>
+                Compare each check with your current regular-pay forecast.
+              </CardDescription>
               {!flow.usesPaycheckRecords && (
                 <CardDescription>
                   Saved paychecks and bank deposits differ for this month. The
@@ -477,36 +567,14 @@ export function SalaryFlow({
               )}
             </CardHeader>
             <CardContent>
-              <Table aria-label="Recorded paychecks">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col" className="h-9 pl-0">
-                      Paid
-                    </TableHead>
-                    <TableHead scope="col" className="h-9 text-right">
-                      Gross
-                    </TableHead>
-                    <TableHead scope="col" className="h-9 pr-0 text-right">
-                      Net
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {flow.paycheckRecords.map((check, index) => (
-                    <TableRow key={index}>
-                      <TableCell className="pl-0">
-                        {formatShortDate(check.date)}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {money(check.gross)}
-                      </TableCell>
-                      <TableCell className="pr-0 text-right font-medium tabular-nums">
-                        {money(paycheckNet(check))}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              {flow.paycheckRecords.map((check, index) => (
+                <PaycheckComparison
+                  key={index}
+                  check={check}
+                  comparison={flow.paycheckComparisons[index]}
+                  currency={currency}
+                />
+              ))}
             </CardContent>
           </Card>
         )}
@@ -515,6 +583,19 @@ export function SalaryFlow({
             <CardTitle>
               <h2>Budget and spending</h2>
             </CardTitle>
+            {budgetEditor && (
+              <CardAction>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={(event) =>
+                    openBudget(budgetEditor.categories[0].id, event)
+                  }
+                >
+                  Preview budget change
+                </Button>
+              </CardAction>
+            )}
             <CardDescription>
               {budgetLoading
                 ? "Loading Lunch Money budget…"
@@ -591,6 +672,7 @@ export function SalaryFlow({
                             category={category}
                             monthKey={monthKey}
                             money={money}
+                            editBudget={budgetAction(category.id)}
                           />
                           {category.children?.map((child) => (
                             <SpendingCategoryRow
@@ -598,6 +680,7 @@ export function SalaryFlow({
                               category={child}
                               monthKey={monthKey}
                               money={money}
+                              editBudget={budgetAction(child.id)}
                               isChild
                             />
                           ))}
@@ -646,6 +729,21 @@ export function SalaryFlow({
           </CardContent>
         </Card>
       </div>
+      {budgetEditor && budgetCategory !== undefined && (
+        <BudgetPreview
+          editor={budgetEditor}
+          initialCategory={budgetCategory}
+          monthKey={monthKey}
+          currency={currency}
+          currentCash={flow.projectedCash ?? flow.plannedCash}
+          gross={flow.gross}
+          onClose={closeBudget}
+          onSaved={() => {
+            closeBudget();
+            retryBudget();
+          }}
+        />
+      )}
     </PageSidebarLayout>
   );
 }

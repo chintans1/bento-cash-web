@@ -9,7 +9,8 @@ import type { Category } from "./client";
 export type CategoryInfo = Pick<
   Category,
   "name" | "is_income" | "exclude_from_totals"
->;
+> &
+  Partial<Pick<Category, "exclude_from_budget">>;
 
 /** Lunch Money category order: explicit positions first, then unnamed positions alphabetically. */
 export function compareCategoriesByOrder(

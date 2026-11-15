@@ -477,6 +477,68 @@ export function previewPaycheck(plan: SalaryPlan, year: number, month: number) {
   return calculatePaycheck(plan, year, checksBeforeMonth(plan, year, month));
 }
 
+function regularCheckIndex(plan: SalaryPlan, date: string, checks: number) {
+  if (plan.schedule === "semimonthly") return Number(date.slice(8) > "15");
+  if (plan.schedule === "monthly" || !plan.payday) return 0;
+  const step = (plan.schedule === "weekly" ? 7 : 14) * dayMs;
+  const anchor = Date.parse(plan.payday);
+  const start = Date.parse(`${date.slice(0, 7)}-01`);
+  const first = anchor + Math.ceil((start - anchor) / step) * step;
+  const nearest = Math.round((Date.parse(date) - first) / step);
+  return Math.max(0, Math.min(nearest, checks - 1));
+}
+
+function comparePaycheck(
+  actual: RecordedPaycheck,
+  forecast: ReturnType<typeof calculatePaycheck>
+) {
+  if (forecast.takeHome === null) return null;
+
+  const tax = { federal: 0, stateAndLocal: 0, fica: 0, unspecified: 0 };
+  let benefits = 0;
+  let investments = 0;
+  for (const line of forecast.deductions) {
+    if (line.taxKind) tax[line.taxKind] += line.perCheck;
+    else if (line.type.endsWith("investment")) investments += line.perCheck;
+    else benefits += line.perCheck;
+  }
+  const payrollTaxes = actual.socialSecurity + actual.medicare;
+  const taxLines =
+    tax.unspecified > 0
+      ? [
+          [
+            "Tax withholding",
+            actual.federal + actual.stateAndLocal + payrollTaxes,
+            tax.federal + tax.stateAndLocal + tax.fica + tax.unspecified,
+          ] as const,
+        ]
+      : ([
+          ["Federal income tax", actual.federal, tax.federal],
+          ["State and local tax", actual.stateAndLocal, tax.stateAndLocal],
+          ["Social Security and Medicare", payrollTaxes, tax.fica],
+        ] as const);
+
+  return {
+    forecastNet: forecast.takeHome,
+    netDifference: round(paycheckNet(actual) - forecast.takeHome),
+    lines: [
+      ["Gross pay", actual.gross, forecast.gross] as const,
+      ...taxLines,
+      ["Payroll investments", actual.investments, investments] as const,
+      [
+        "Other deductions",
+        actual.pretax + actual.posttax - actual.investments,
+        benefits,
+      ] as const,
+    ].map(([label, posted, planned]) => ({
+      label,
+      posted: round(posted),
+      planned: round(planned),
+      difference: round(posted - planned),
+    })),
+  };
+}
+
 export function projectAnnualPayroll(plan: SalaryPlan, year: number) {
   const checks = checksBeforeMonth(plan, year, 13);
   const { takeHome, taxes, taxBreakdown, invested } = projectPayroll(
@@ -722,13 +784,17 @@ export function salaryCashFlow(
   const plannedSavings =
     plannedCash === null ? null : round(plannedCash + payroll.invested);
   const remainingTakeHome =
-    through && budget && hasBudget && postedPay !== null
-      ? projectPayroll(
-          plan,
-          year,
-          checks - recordedChecks,
-          priorChecks + recordedChecks
-        ).takeHome
+    through &&
+    hasBudget &&
+    (postedPay !== null || plan.paycheckCategoryId !== null)
+      ? recordedChecks >= checks
+        ? 0
+        : projectPayroll(
+            plan,
+            year,
+            checks - recordedChecks,
+            priorChecks + recordedChecks
+          ).takeHome
       : null;
   return {
     ...payroll,
@@ -744,9 +810,11 @@ export function salaryCashFlow(
     plannedCash,
     actualSavings,
     plannedSavings,
+    remainingTakeHome,
+    remainingSpending: round(projectedSpending - spending),
     projectedCash:
-      remainingTakeHome !== null && postedPay !== null
-        ? round(postedPay + remainingTakeHome - projectedSpending)
+      remainingTakeHome !== null
+        ? round((postedPay ?? 0) + remainingTakeHome - projectedSpending)
         : null,
     recordedInvestment,
     spendingCategories,
@@ -764,6 +832,18 @@ export function salaryCashFlow(
         : null,
     recordedPay: postedPay,
     paycheckRecords,
+    paycheckComparisons: paycheckRecords.map((check) =>
+      checks > 0
+        ? comparePaycheck(
+            check,
+            calculatePaycheck(
+              plan,
+              year,
+              priorChecks + regularCheckIndex(plan, check.date, checks)
+            )
+          )
+        : null
+    ),
     usesPaycheckRecords,
     cashAfterBills:
       postedCash !== null && through && budget
