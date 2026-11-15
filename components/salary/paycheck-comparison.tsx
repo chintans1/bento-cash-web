@@ -32,24 +32,29 @@ export function PaycheckComparison({
   }
 
   return (
-    <details className="group border-t border-bento-hairline">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-sm py-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+    <details className="group border-b border-bento-hairline/50 last:border-0">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-(--card-spacing) py-2 transition-colors duration-150 hover:bg-bento-raised/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/40 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1 text-sm font-medium">{date}</span>
         <span className="text-right text-sm tabular-nums">
           {money(net)} net
         </span>
         {comparison && (
           <span className="text-right text-xs text-bento-subtle tabular-nums">
-            {signed(comparison.netDifference)} vs forecast
+            {comparison.netDifference === 0
+              ? "Matches forecast"
+              : `${signed(comparison.netDifference)} vs forecast`}
           </span>
         )}
         <ChevronDown
           aria-hidden="true"
-          className="size-4 shrink-0 text-bento-subtle group-open:rotate-180"
+          className="size-4 shrink-0 text-bento-subtle transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
         />
       </summary>
       {comparison ? (
-        <Table aria-label={`${date} paycheck comparison`} className="mb-3">
+        <Table
+          aria-label={`${date} paycheck comparison`}
+          containerClassName="px-(--card-spacing) pb-panel-row"
+        >
           <TableHeader>
             <TableRow>
               <TableHead scope="col" className="pl-0">
@@ -97,7 +102,7 @@ export function PaycheckComparison({
           </TableBody>
         </Table>
       ) : (
-        <p className="pb-3 text-sm text-bento-subtle">
+        <p className="px-(--card-spacing) pb-panel-row text-sm text-bento-subtle">
           {money(check.gross)} gross. No regular-pay forecast for this check.
         </p>
       )}

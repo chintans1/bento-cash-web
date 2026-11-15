@@ -1,20 +1,21 @@
-import { Fragment, useRef, useState, type CSSProperties } from "react";
-import { ChevronDown, Pencil } from "lucide-react";
-import Link from "next/link";
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  Fragment,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { ChevronDown, Pencil, Plus } from "lucide-react";
+import Link from "next/link";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
   BudgetPreview,
   type BudgetEditor,
 } from "@/components/salary/budget-preview";
 import { PaycheckComparison } from "@/components/salary/paycheck-comparison";
+import { RecordPaycheckSheet } from "@/components/salary/record-paycheck-sheet";
 import { CompositionBreakdown } from "@/components/ui/composition-breakdown";
 import {
   PageSidebar,
@@ -36,6 +37,7 @@ import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { cn } from "@/lib/utils";
 import type {
   projectAnnualPayroll,
+  RecordedPaycheck,
   salaryCashFlow,
 } from "@/lib/salary-cash-flow";
 
@@ -45,6 +47,21 @@ const percent = new Intl.NumberFormat("en-US", {
   style: "percent",
   maximumFractionDigits: 1,
 });
+
+function SectionHeading({
+  title,
+  action,
+}: {
+  title: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="mb-panel-row flex min-h-8 flex-wrap items-center justify-between gap-2">
+      <h2 className="text-sm font-semibold">{title}</h2>
+      {action}
+    </div>
+  );
+}
 
 function Line({ label, value }: { label: string; value: string }) {
   return (
@@ -74,18 +91,12 @@ function SpendingCategoryRow({
   return (
     <TableRow
       className={cn(
-        "border-0",
-        isGroup && "font-semibold hover:bg-transparent [&>td]:bg-bento-raised"
+        "group/budget-row border-0 focus-within:bg-bento-raised/40 hover:bg-bento-raised/40",
+        isGroup && "bg-bento-raised/50 font-semibold hover:bg-bento-raised/50"
       )}
     >
-      <TableCell
-        className={cn(
-          "py-0 pr-1.5 pl-2 whitespace-normal sm:pr-3 sm:pl-3",
-          isChild && "pl-6 sm:pl-8",
-          isGroup && "rounded-l-xl"
-        )}
-      >
-        <div className="flex items-center gap-2">
+      <TableCell className="py-0 pr-1.5 pl-(--card-spacing) whitespace-normal">
+        <div className={cn("flex items-center gap-2", isChild && "pl-4")}>
           <span
             aria-hidden="true"
             className="grid size-6 shrink-0 place-items-center rounded-full bg-item-tint text-(--item-color)"
@@ -100,7 +111,7 @@ function SpendingCategoryRow({
           {!isGroup && category.amount > 0 ? (
             <Link
               href={`/transactions?month=${monthKey}&category=${category.id}`}
-              className="inline-flex min-h-10 min-w-0 items-center rounded-sm font-medium wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex min-h-10 min-w-0 items-center rounded-sm font-medium wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
             >
               {category.label}
             </Link>
@@ -112,29 +123,28 @@ function SpendingCategoryRow({
           )}
         </div>
       </TableCell>
-      <TableCell className="px-1.5 text-right text-xs tabular-nums sm:px-2 sm:text-sm">
+      <TableCell className="py-0 pr-2 pl-1.5 text-right text-xs tabular-nums sm:text-sm">
         {editBudget ? (
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="gap-1 px-1.5 tabular-nums"
+            className="-mr-1.5 gap-1.5 rounded-lg px-1.5 text-xs tabular-nums sm:text-sm"
             aria-label={`Preview ${category.label} budget, plan ${money(category.planned)}`}
             onClick={editBudget}
           >
-            {money(category.planned)}{" "}
-            <Pencil aria-hidden="true" className="size-3 text-bento-subtle" />
+            <Pencil
+              aria-hidden="true"
+              strokeWidth={1.5}
+              className="size-3 text-bento-subtle transition-opacity group-focus-within/budget-row:opacity-100 group-hover/budget-row:opacity-100 pointer-fine:opacity-0"
+            />
+            {money(category.planned)}
           </Button>
         ) : (
           money(category.planned)
         )}
       </TableCell>
-      <TableCell
-        className={cn(
-          "pr-2 pl-1.5 text-right text-xs tabular-nums sm:pr-3 sm:pl-2 sm:text-sm",
-          isGroup && "rounded-r-xl"
-        )}
-      >
+      <TableCell className="py-0 pr-(--card-spacing) pl-1.5 text-right text-xs tabular-nums sm:text-sm">
         {money(category.amount)}
       </TableCell>
     </TableRow>
@@ -148,6 +158,7 @@ export function SalaryFlow({
   rentSelected,
   paycheckCategorySelected,
   editPayroll,
+  savePaycheck,
   monthKey,
   year,
   annual,
@@ -165,6 +176,7 @@ export function SalaryFlow({
   rentSelected: boolean;
   paycheckCategorySelected: boolean;
   editPayroll: () => void;
+  savePaycheck: (check: RecordedPaycheck) => Promise<void>;
   monthKey: string;
   year: number;
   annual: ReturnType<typeof projectAnnualPayroll>;
@@ -177,8 +189,14 @@ export function SalaryFlow({
   budgetEditor?: BudgetEditor;
 }) {
   const [visibleCount, setVisibleCount] = useState(pageSize);
+  const summaryDetailsId = useId();
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [budgetCategory, setBudgetCategory] = useState<number>();
   const budgetTrigger = useRef<HTMLButtonElement>(null);
+  const budgetToolbar = useRef<HTMLButtonElement>(null);
+  const paycheckTrigger = useRef<HTMLButtonElement>(null);
+  const [recordingPaycheck, setRecordingPaycheck] = useState(false);
+  const [paycheckSaved, setPaycheckSaved] = useState(false);
   const categoryControl = useRef<HTMLButtonElement>(null);
   const categoryCount = flow.spendingCategories.length;
   const hasMoreCategories = visibleCount < categoryCount;
@@ -261,7 +279,6 @@ export function SalaryFlow({
 
   function closeBudget() {
     setBudgetCategory(undefined);
-    requestAnimationFrame(() => budgetTrigger.current?.focus());
   }
 
   function budgetAction(categoryId: number) {
@@ -274,11 +291,16 @@ export function SalaryFlow({
   return (
     <PageSidebarLayout>
       <PageSidebar
-        aria-label="Savings summary"
-        className="space-y-page-gap @page-sidebar/main:sticky @page-sidebar/main:top-page-gap"
+        aria-labelledby="salary-month-summary"
+        className="contents @page-sidebar/main:sticky @page-sidebar/main:top-page-gap @page-sidebar/main:-m-1 @page-sidebar/main:block @page-sidebar/main:max-h-transaction-summary @page-sidebar/main:space-y-page-gap @page-sidebar/main:overflow-y-auto @page-sidebar/main:overscroll-contain @page-sidebar/main:p-1"
       >
-        <section>
-          <PageSidebarHeading>Month summary</PageSidebarHeading>
+        <section className="order-first min-w-0">
+          <PageSidebarHeading
+            id="salary-month-summary"
+            className="@page-sidebar/main:min-h-8"
+          >
+            Month summary
+          </PageSidebarHeading>
           <SummaryCard>
             {available !== null ? (
               <>
@@ -293,11 +315,11 @@ export function SalaryFlow({
                   emphasizePositive={available >= 0}
                 />
                 <details className="group mt-2">
-                  <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm text-bento-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-xs font-medium text-bento-subtle hover:text-bento-default focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                     How it’s calculated{" "}
                     <ChevronDown
                       aria-hidden="true"
-                      className="size-3.5 group-open:rotate-180"
+                      className="size-4 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
                     />
                   </summary>
                   <dl className="space-y-2 pb-2">
@@ -349,118 +371,141 @@ export function SalaryFlow({
                 emphasizePositive
               />
             )}
-            <Table
-              aria-label="Planned and posted cash flow"
-              className="mt-panel"
+            <button
+              type="button"
+              aria-expanded={summaryExpanded}
+              aria-controls={summaryDetailsId}
+              onClick={() => setSummaryExpanded((expanded) => !expanded)}
+              className="group flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border-t border-bento-hairline text-left text-xs font-medium text-bento-subtle hover:text-bento-default focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none @page-sidebar/main:hidden"
             >
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope="col" className="h-9 pl-0">
-                    <span className="sr-only">Measure</span>
-                  </TableHead>
-                  <TableHead scope="col" className="h-9 px-1.5 text-right">
-                    Plan
-                  </TableHead>
-                  <TableHead scope="col" className="h-9 pr-0 pl-1.5 text-right">
-                    Posted
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {savingsRows.map(({ label, plan, posted }) => (
-                  <TableRow key={label}>
+              Planned and posted cash flow
+              <ChevronDown
+                aria-hidden="true"
+                className="size-4 transition-transform duration-150 group-aria-expanded:rotate-180 motion-reduce:transition-none"
+              />
+            </button>
+            <div
+              id={summaryDetailsId}
+              className={cn(
+                !summaryExpanded && "hidden @page-sidebar/main:block"
+              )}
+            >
+              <Table
+                aria-label="Planned and posted cash flow"
+                className="mt-panel"
+              >
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col" className="h-9 pl-0">
+                      <span className="sr-only">Measure</span>
+                    </TableHead>
+                    <TableHead scope="col" className="h-9 px-1.5 text-right">
+                      Plan
+                    </TableHead>
+                    <TableHead
+                      scope="col"
+                      className="h-9 pr-0 pl-1.5 text-right"
+                    >
+                      Posted
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {savingsRows.map(({ label, plan, posted }) => (
+                    <TableRow key={label}>
+                      <TableHead
+                        scope="row"
+                        className="h-auto py-2 pr-1.5 pl-0 text-xs whitespace-normal"
+                      >
+                        {label}
+                      </TableHead>
+                      <TableCell className="px-1.5 py-2 text-right text-xs tabular-nums">
+                        {money(plan)}
+                      </TableCell>
+                      <TableCell className="py-2 pr-0 pl-1.5 text-right text-xs tabular-nums">
+                        {money(posted)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  <TableRow>
                     <TableHead
                       scope="row"
                       className="h-auto py-2 pr-1.5 pl-0 text-xs whitespace-normal"
                     >
-                      {label}
+                      Savings rate of gross
                     </TableHead>
-                    <TableCell className="px-1.5 py-2 text-right text-xs tabular-nums">
-                      {money(plan)}
+                    <TableCell className="px-1.5 py-2 text-right text-xs font-semibold tabular-nums">
+                      {ratio(flow.plannedSavingsRate)}
                     </TableCell>
-                    <TableCell className="py-2 pr-0 pl-1.5 text-right text-xs tabular-nums">
-                      {money(posted)}
+                    <TableCell className="py-2 pr-0 pl-1.5 text-right text-xs font-semibold tabular-nums">
+                      {ratio(flow.actualSavingsRate)}
                     </TableCell>
                   </TableRow>
-                ))}
-                <TableRow>
-                  <TableHead
-                    scope="row"
-                    className="h-auto py-2 pr-1.5 pl-0 text-xs whitespace-normal"
-                  >
-                    Savings rate of gross
-                  </TableHead>
-                  <TableCell className="px-1.5 py-2 text-right text-xs font-semibold tabular-nums">
-                    {ratio(flow.plannedSavingsRate)}
-                  </TableCell>
-                  <TableCell className="py-2 pr-0 pl-1.5 text-right text-xs font-semibold tabular-nums">
-                    {ratio(flow.actualSavingsRate)}
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-            {flow.recordedPay !== null && (
-              <p className="mt-3 text-xs text-pretty text-bento-subtle">
-                {flow.usesPaycheckRecords
-                  ? "Gross pay and payroll investments come from your saved paychecks."
-                  : "Gross pay and payroll investments are estimated from the days with a posted paycheck."}
-              </p>
-            )}
-            {hasSummaryDetails && (
-              <dl className="mt-panel space-y-2 border-t border-bento-hairline pt-panel">
-                {flow.cashAfterBills !== null &&
-                  flow.recurringRemaining > 0 && (
+                </TableBody>
+              </Table>
+              {flow.recordedPay !== null && (
+                <p className="mt-3 text-xs text-pretty text-bento-subtle">
+                  {flow.usesPaycheckRecords
+                    ? "Gross pay and payroll investments come from your saved paychecks."
+                    : "Gross pay and payroll investments are estimated from the days with a posted paycheck."}
+                </p>
+              )}
+              {hasSummaryDetails && (
+                <dl className="mt-panel space-y-2 border-t border-bento-hairline pt-panel">
+                  {flow.cashAfterBills !== null &&
+                    flow.recurringRemaining > 0 && (
+                      <Line
+                        label="Posted cash after remaining bills"
+                        value={money(flow.cashAfterBills)}
+                      />
+                    )}
+                  {flow.projectedCash !== null && (
                     <Line
-                      label="Posted cash after remaining bills"
-                      value={money(flow.cashAfterBills)}
+                      label="Estimated cash at month end"
+                      value={money(flow.projectedCash)}
                     />
                   )}
-                {flow.projectedCash !== null && (
-                  <Line
-                    label="Estimated cash at month end"
-                    value={money(flow.projectedCash)}
-                  />
-                )}
-                {rentSelected && (
-                  <Line label="Rent paid" value={money(flow.rent)} />
-                )}
-                {rentSelected && flow.rentToTakeHome !== null && (
-                  <Line
-                    label="Rent share of posted pay"
-                    value={ratio(flow.rentToTakeHome)}
-                  />
-                )}
-                {flow.employerMatch > 0 && (
-                  <Line
-                    label="Planned employer match (separate)"
-                    value={money(flow.employerMatch)}
-                  />
-                )}
-                {cashSavingsTarget > 0 && (
-                  <Line
-                    label="Monthly cash savings target"
-                    value={money(cashSavingsTarget)}
-                  />
-                )}
-                {available === null &&
-                  cashSavingsTarget > 0 &&
-                  targetCash !== null && (
+                  {rentSelected && (
+                    <Line label="Rent paid" value={money(flow.rent)} />
+                  )}
+                  {rentSelected && flow.rentToTakeHome !== null && (
                     <Line
-                      label={
-                        isCurrentMonth
-                          ? flow.projectedCash !== null
-                            ? "Estimated difference from target"
-                            : "Planned difference from target"
-                          : "Posted difference from target"
-                      }
-                      value={money(targetCash - cashSavingsTarget)}
+                      label="Rent share of posted pay"
+                      value={ratio(flow.rentToTakeHome)}
                     />
                   )}
-              </dl>
-            )}
+                  {flow.employerMatch > 0 && (
+                    <Line
+                      label="Planned employer match (separate)"
+                      value={money(flow.employerMatch)}
+                    />
+                  )}
+                  {cashSavingsTarget > 0 && (
+                    <Line
+                      label="Monthly cash savings target"
+                      value={money(cashSavingsTarget)}
+                    />
+                  )}
+                  {available === null &&
+                    cashSavingsTarget > 0 &&
+                    targetCash !== null && (
+                      <Line
+                        label={
+                          isCurrentMonth
+                            ? flow.projectedCash !== null
+                              ? "Estimated difference from target"
+                              : "Planned difference from target"
+                            : "Posted difference from target"
+                        }
+                        value={money(targetCash - cashSavingsTarget)}
+                      />
+                    )}
+                </dl>
+              )}
+            </div>
           </SummaryCard>
         </section>
-        <section>
+        <section className="order-2 min-w-0">
           <PageSidebarHeading>{year} payroll projection</PageSidebarHeading>
           <SummaryCard>
             <dl className="space-y-2">
@@ -487,157 +532,87 @@ export function SalaryFlow({
           </SummaryCard>
         </section>
       </PageSidebar>
-      <div className="min-w-0 space-y-page-gap @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1">
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Payroll</h2>
-            </CardTitle>
-            <CardAction>
-              <Button
-                type="button"
-                variant="secondary"
-                size="lg"
-                onClick={editPayroll}
-              >
-                <Pencil aria-hidden="true" /> Edit payroll
-              </Button>
-            </CardAction>
-            <CardDescription>
-              {flow.checks} scheduled{" "}
-              {flow.checks === 1 ? "paycheck" : "paychecks"}
-              {automaticTax && flow.taxes !== null
-                ? ` · ${year} U.S. federal tax rates`
-                : ""}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SummaryAmount
-              label="Gross pay"
-              amount={flow.gross}
-              primaryCurrency={currency}
-            />
-            {flow.taxes === null ? (
-              <p className="mt-3 text-sm text-bento-subtle">
-                Federal tables are unavailable for {year}. Enter withholding
-                manually in payroll settings to estimate take-home pay.
-              </p>
-            ) : (
-              <CompositionBreakdown
-                title="Paycheck breakdown"
-                entries={grossBreakdown}
-                primaryCurrency={currency}
-                emptyMessage="No pay scheduled this month."
-              />
-            )}
-            {flow.deductions.some((line) => line.monthly > 0) && (
-              <section className="mt-panel border-t border-bento-hairline pt-panel">
-                <h3 className="text-sm font-semibold">Deduction details</h3>
-                <dl className="mt-3 space-y-2">
-                  {flow.deductions
-                    .filter((line) => line.monthly > 0)
-                    .map((line, index) => (
-                      <Line
-                        key={index}
-                        label={line.label}
-                        value={money(line.monthly)}
-                      />
-                    ))}
-                </dl>
-              </section>
-            )}
-          </CardContent>
-        </Card>
-
-        {flow.paycheckRecords.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                <h2>Recorded paychecks</h2>
-              </CardTitle>
-              <CardDescription>
-                Compare each check with your current regular-pay forecast.
-              </CardDescription>
-              {!flow.usesPaycheckRecords && (
-                <CardDescription>
-                  Saved paychecks and bank deposits differ for this month. The
-                  month summary uses bank deposits and estimated payroll
-                  investments.
-                </CardDescription>
-              )}
-            </CardHeader>
-            <CardContent>
-              {flow.paycheckRecords.map((check, index) => (
-                <PaycheckComparison
-                  key={index}
-                  check={check}
-                  comparison={flow.paycheckComparisons[index]}
-                  currency={currency}
-                />
-              ))}
-            </CardContent>
-          </Card>
-        )}
-        <Card aria-busy={budgetLoading}>
-          <CardHeader>
-            <CardTitle>
-              <h2>Budget and spending</h2>
-            </CardTitle>
-            {budgetEditor && (
-              <CardAction>
+      <div className="contents min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1 @page-sidebar/main:block @page-sidebar/main:space-y-page-gap">
+        <section aria-label="Budget and spending" className="min-w-0">
+          <SectionHeading
+            title="Budget and spending"
+            action={
+              budgetEditor && (
                 <Button
-                  variant="secondary"
+                  ref={budgetToolbar}
+                  variant="ghost"
                   size="sm"
+                  className="rounded-lg"
                   onClick={(event) =>
                     openBudget(budgetEditor.categories[0].id, event)
                   }
                 >
-                  Preview budget change
+                  <Pencil aria-hidden="true" strokeWidth={1.5} /> Edit budget
                 </Button>
-              </CardAction>
+              )
+            }
+          />
+          <Card aria-busy={budgetLoading} className="gap-0 py-0">
+            {(budgetLoading ||
+              budgetError ||
+              budgetAligned === false ||
+              flow.plannedSpending === null) && (
+              <p
+                className="border-b border-bento-hairline px-(--card-spacing) py-panel-row text-xs text-bento-subtle"
+                role="status"
+              >
+                {budgetLoading
+                  ? "Loading Lunch Money budget…"
+                  : budgetError
+                    ? "Couldn’t load the Lunch Money budget."
+                    : budgetAligned === false
+                      ? "The Lunch Money budget period differs from this calendar month."
+                      : "No category budgets for this month."}
+              </p>
             )}
-            <CardDescription>
-              {budgetLoading
-                ? "Loading Lunch Money budget…"
-                : budgetError
-                  ? "Couldn’t load the Lunch Money budget."
-                  : budgetAligned === false
-                    ? "Your Lunch Money budget period doesn’t match this calendar month."
-                    : flow.plannedSpending === null
-                      ? "No Lunch Money category budget for this month."
-                      : "The plan includes category budgets and recurring bills. Group totals include the categories listed below them."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-panel">
             {budgetError && (
-              <Button variant="secondary" size="sm" onClick={retryBudget}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={retryBudget}
+                className="mx-(--card-spacing) my-panel-row"
+              >
                 Retry budget
               </Button>
             )}
             {!budgetError &&
               !budgetLoading &&
-              (flow.recurring > 0 || flow.recurringRemaining > 0) && (
-                <dl className="space-y-2">
-                  <Line
-                    label="Expected recurring bills"
-                    value={money(flow.recurring)}
-                  />
-                  {isCurrentMonth && (
-                    <Line
-                      label="Recurring bills still expected"
-                      value={money(flow.recurringRemaining)}
-                    />
+              (flow.recurring > 0 || flow.unplannedSpending > 0) && (
+                <dl className="flex flex-wrap gap-x-5 gap-y-1 border-b border-bento-hairline px-(--card-spacing) py-panel-row text-xs">
+                  {flow.recurring > 0 && (
+                    <div className="flex items-baseline gap-2">
+                      <dt className="text-bento-subtle">Recurring bills</dt>
+                      <dd className="font-medium tabular-nums">
+                        {money(flow.recurring)}
+                      </dd>
+                    </div>
                   )}
+                  {isCurrentMonth && flow.recurringRemaining > 0 && (
+                    <div className="flex items-baseline gap-2">
+                      <dt className="text-bento-subtle">Still expected</dt>
+                      <dd className="font-medium tabular-nums">
+                        {money(flow.recurringRemaining)}
+                      </dd>
+                    </div>
+                  )}
+                  {flow.plannedSpending !== null &&
+                    flow.unplannedSpending > 0 && (
+                      <div className="flex items-baseline gap-2">
+                        <dt className="text-bento-subtle">
+                          Posted without a plan
+                        </dt>
+                        <dd className="font-medium tabular-nums">
+                          {money(flow.unplannedSpending)}
+                        </dd>
+                      </div>
+                    )}
                 </dl>
               )}
-            {flow.plannedSpending !== null && flow.unplannedSpending > 0 && (
-              <dl>
-                <Line
-                  label="Posted in categories with no plan"
-                  value={money(flow.unplannedSpending)}
-                />
-              </dl>
-            )}
             {flow.spendingCategories.length > 0 ? (
               <>
                 <Table
@@ -645,19 +620,22 @@ export function SalaryFlow({
                   className="border-separate border-spacing-0"
                 >
                   <TableHeader>
-                    <TableRow className="[&>th]:border-b">
-                      <TableHead scope="col" className="h-9 pl-2 sm:pl-3">
+                    <TableRow className="hover:bg-transparent [&>th]:border-b [&>th]:border-bento-hairline [&>th]:text-xs [&>th]:text-bento-subtle">
+                      <TableHead
+                        scope="col"
+                        className="h-9 pl-(--card-spacing)"
+                      >
                         Category
                       </TableHead>
                       <TableHead
                         scope="col"
-                        className="h-9 px-1.5 text-right sm:px-2"
+                        className="h-9 pr-2 pl-1.5 text-right"
                       >
                         Plan
                       </TableHead>
                       <TableHead
                         scope="col"
-                        className="h-9 pr-2 pl-1.5 text-right sm:pr-3 sm:pl-2"
+                        className="h-9 pr-(--card-spacing) pl-1.5 text-right"
                       >
                         Posted
                       </TableHead>
@@ -689,12 +667,13 @@ export function SalaryFlow({
                   </TableBody>
                 </Table>
                 {categoryCount > pageSize && (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-bento-hairline px-(--card-spacing) py-1.5">
                     <Button
                       ref={categoryControl}
                       type="button"
-                      variant="secondary"
+                      variant="ghost"
                       size="sm"
+                      className="rounded-lg"
                       onClick={() =>
                         setVisibleCount((count) =>
                           hasMoreCategories ? count + pageSize : pageSize
@@ -722,12 +701,124 @@ export function SalaryFlow({
                 )}
               </>
             ) : (
-              <p className="text-bento-subtle">
+              <p className="px-(--card-spacing) py-panel text-sm text-bento-subtle">
                 No spending posted this month.
               </p>
             )}
-          </CardContent>
-        </Card>
+          </Card>
+        </section>
+
+        <section aria-label="Recorded paychecks" className="order-1 min-w-0">
+          <SectionHeading
+            title="Recorded paychecks"
+            action={
+              <Button
+                ref={paycheckTrigger}
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="rounded-lg"
+                onClick={() => {
+                  setPaycheckSaved(false);
+                  setRecordingPaycheck(true);
+                }}
+              >
+                <Plus aria-hidden="true" strokeWidth={1.5} /> Record paycheck
+              </Button>
+            }
+          />
+          {paycheckSaved && (
+            <p role="status" className="mb-2 text-xs text-bento-subtle">
+              Paycheck saved.
+            </p>
+          )}
+          <Card className="gap-0 py-0">
+            {flow.paycheckRecords.length === 0 ? (
+              <p className="px-(--card-spacing) py-panel text-sm text-bento-subtle">
+                No paychecks recorded this month.
+              </p>
+            ) : (
+              <>
+                <p className="border-b border-bento-hairline px-(--card-spacing) py-panel-row text-xs text-bento-subtle">
+                  {flow.usesPaycheckRecords
+                    ? "Compared with your current regular pay forecast."
+                    : "Recorded checks and bank deposits differ. The month summary uses bank deposits."}
+                </p>
+                {flow.paycheckRecords.map((check, index) => (
+                  <PaycheckComparison
+                    key={index}
+                    check={check}
+                    comparison={flow.paycheckComparisons[index]}
+                    currency={currency}
+                  />
+                ))}
+              </>
+            )}
+          </Card>
+        </section>
+
+        <section aria-label="Payroll" className="order-3 min-w-0">
+          <SectionHeading
+            title="Payroll"
+            action={
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="rounded-lg"
+                onClick={editPayroll}
+              >
+                <Pencil aria-hidden="true" strokeWidth={1.5} /> Edit payroll
+              </Button>
+            }
+          />
+          <Card>
+            <CardContent>
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <p className="text-xs text-bento-subtle">Gross pay</p>
+                <p className="font-heading text-lg font-semibold tabular-nums">
+                  {money(flow.gross)}
+                </p>
+              </div>
+              <p className="mt-1 text-xs text-bento-subtle">
+                {flow.checks} scheduled{" "}
+                {flow.checks === 1 ? "paycheck" : "paychecks"}
+                {automaticTax && flow.taxes !== null
+                  ? ` · ${year} U.S. federal tax rates`
+                  : ""}
+              </p>
+              {flow.taxes === null ? (
+                <p className="mt-3 text-sm text-bento-subtle">
+                  Federal tables are unavailable for {year}. Enter withholding
+                  manually in payroll settings to estimate take-home pay.
+                </p>
+              ) : (
+                <CompositionBreakdown
+                  title="Paycheck breakdown"
+                  entries={grossBreakdown}
+                  primaryCurrency={currency}
+                  emptyMessage="No pay scheduled this month."
+                />
+              )}
+              {flow.deductions.some((line) => line.monthly > 0) && (
+                <section className="mt-panel border-t border-bento-hairline pt-panel">
+                  <h3 className="text-sm font-semibold">Deduction details</h3>
+                  <dl className="mt-3 space-y-2">
+                    {flow.deductions
+                      .filter((line) => line.monthly > 0)
+                      .map((line, index) => (
+                        <Line
+                          key={index}
+                          label={line.label}
+                          value={money(line.monthly)}
+                        />
+                      ))}
+                  </dl>
+                </section>
+              )}
+            </CardContent>
+          </Card>
+        </section>
       </div>
       {budgetEditor && budgetCategory !== undefined && (
         <BudgetPreview
@@ -737,11 +828,27 @@ export function SalaryFlow({
           currency={currency}
           currentCash={flow.projectedCash ?? flow.plannedCash}
           gross={flow.gross}
+          finalFocus={() =>
+            budgetTrigger.current?.isConnected
+              ? budgetTrigger.current
+              : budgetToolbar.current
+          }
           onClose={closeBudget}
           onSaved={() => {
             closeBudget();
             retryBudget();
           }}
+        />
+      )}
+      {recordingPaycheck && (
+        <RecordPaycheckSheet
+          currency={currency}
+          onSave={async (check) => {
+            await savePaycheck(check);
+            setPaycheckSaved(true);
+          }}
+          onClose={() => setRecordingPaycheck(false)}
+          finalFocus={() => paycheckTrigger.current}
         />
       )}
     </PageSidebarLayout>

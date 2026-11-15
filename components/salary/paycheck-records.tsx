@@ -1,7 +1,11 @@
 import { useId, useState } from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import {
+  blankCheck,
+  PaycheckFields,
+  paycheckValidationError,
+} from "./paycheck-fields";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import {
   MAX_RECORDED_PAYCHECKS,
@@ -9,29 +13,6 @@ import {
   paycheckSchema,
   type RecordedPaycheck,
 } from "@/lib/salary-cash-flow";
-
-const fields = [
-  ["gross", "Gross pay"],
-  ["pretax", "Total pre-tax deductions"],
-  ["federal", "Federal income tax"],
-  ["stateAndLocal", "State and local tax"],
-  ["socialSecurity", "Social Security"],
-  ["medicare", "Medicare"],
-  ["posttax", "Total post-tax deductions"],
-  ["investments", "Employee investments included in deductions"],
-] as const;
-
-const blankCheck: RecordedPaycheck = {
-  date: "",
-  gross: 0,
-  pretax: 0,
-  federal: 0,
-  stateAndLocal: 0,
-  socialSecurity: 0,
-  medicare: 0,
-  posttax: 0,
-  investments: 0,
-};
 
 export function PaycheckRecords({
   records,
@@ -88,44 +69,10 @@ export function PaycheckRecords({
       </p>
       {editor && (
         <div className="space-y-3 rounded-2xl bg-bento-raised p-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1 text-sm font-medium">
-              <span>Check date</span>
-              <Input
-                type="text"
-                placeholder="YYYY-MM-DD"
-                maxLength={10}
-                value={editor.check.date}
-                onChange={(event) =>
-                  setEditor({
-                    ...editor,
-                    check: { ...editor.check, date: event.target.value },
-                  })
-                }
-              />
-            </label>
-            {fields.map(([key, label]) => (
-              <label key={key} className="space-y-1 text-sm font-medium">
-                <span>{label}</span>
-                <Input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  placeholder="0.00"
-                  value={editor.check[key] || ""}
-                  onChange={(event) =>
-                    setEditor({
-                      ...editor,
-                      check: {
-                        ...editor.check,
-                        [key]: Number(event.target.value),
-                      },
-                    })
-                  }
-                />
-              </label>
-            ))}
-          </div>
+          <PaycheckFields
+            check={editor.check}
+            onChange={(check) => setEditor({ ...editor, check })}
+          />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm">
               Calculated net pay{" "}
@@ -142,12 +89,7 @@ export function PaycheckRecords({
                 onClick={() => {
                   const result = paycheckSchema.safeParse(editor.check);
                   if (!result.success) {
-                    setError(
-                      result.error.issues.find(
-                        (issue) => issue.path.length === 0
-                      )?.message ??
-                        "Enter a valid check date, gross pay, and deduction amounts."
-                    );
+                    setError(paycheckValidationError(result.error.issues));
                     return;
                   }
                   const next = [...records];
