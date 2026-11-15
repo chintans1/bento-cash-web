@@ -173,7 +173,7 @@ function SalaryWorkspace({
   return (
     <div>
       <header className="mb-page-gap flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-        <PageTitle>Salary</PageTitle>
+        <PageTitle>Budget</PageTitle>
         {configured && !editing && (
           <MonthSelector
             {...month}
@@ -207,7 +207,7 @@ function SalaryWorkspace({
           }}
         />
       ) : !plan || (configured && waiting && !error) ? (
-        <PageSidebarLayout aria-label="Loading salary" role="status">
+        <PageSidebarLayout aria-label="Loading budget" role="status">
           <Skeleton className="h-72 rounded-4xl" />
           <Skeleton className="h-48 rounded-4xl" />
         </PageSidebarLayout>
