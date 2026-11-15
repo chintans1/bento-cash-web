@@ -42,7 +42,10 @@ import {
   GET as getBalanceHistory,
   PUT as upsertBalanceHistory,
 } from "@/app/api/lunch-money/balance-history/route";
-import { GET as getBudgetSummary } from "@/app/api/lunch-money/budget-summary/route";
+import {
+  GET as getBudgetSummary,
+  PUT as saveBudget,
+} from "@/app/api/lunch-money/budget-summary/route";
 
 const client = {
   getMe: vi.fn(),
@@ -55,6 +58,7 @@ const client = {
   getRecurringItems: vi.fn(),
   getBalanceHistory: vi.fn(),
   getBudgetSummary: vi.fn(),
+  upsertBudget: vi.fn(),
   createManualAccount: vi.fn(),
   createTransactions: vi.fn(),
   upsertBalanceHistory: vi.fn(),
@@ -92,6 +96,70 @@ beforeEach(() => {
 });
 
 describe("authenticated Lunch Money routes", () => {
+  const budgetUpdate = { year: 2026, month: 9, categoryId: 7, amount: 125.5 };
+  const budgetPeriod = {
+    in_range: true,
+    start_date: "2026-09-01",
+    end_date: "2026-09-30",
+    budgeted_currency: "usd",
+    notes: "Keep this note",
+  };
+
+  function mockBudgetPeriod(occurrences: object[]) {
+    client.getCategories.mockResolvedValueOnce({ categories: [{ id: 7 }] });
+    client.getBudgetSummary.mockResolvedValueOnce({
+      aligned: true,
+      categories: [{ category_id: 7, occurrences }],
+    });
+  }
+
+  it("saves the amount only to the verified category and month and keeps its existing metadata", async () => {
+    mockBudgetPeriod([budgetPeriod]);
+    client.getMe.mockResolvedValueOnce({ primary_currency: "usd" });
+    const response = await saveBudget(
+      request("budget-summary", "PUT", budgetUpdate)
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(mocks.resolveLunchMoneyClient).toHaveBeenCalledWith(
+      "user-1",
+      "connection-1"
+    );
+    expect(client.upsertBudget).toHaveBeenCalledExactlyOnceWith({
+      start_date: "2026-09-01",
+      category_id: 7,
+      amount: 125.5,
+      currency: "usd",
+      notes: "Keep this note",
+    });
+  });
+
+  it("does not save when a category budget spans multiple periods or a different calendar range", async () => {
+    mockBudgetPeriod([
+      { ...budgetPeriod, end_date: "2026-09-15" },
+      { ...budgetPeriod, start_date: "2026-09-16" },
+    ]);
+    const response = await saveBudget(
+      request("budget-summary", "PUT", budgetUpdate)
+    );
+    expect(response.status).toBe(400);
+    expect(client.upsertBudget).not.toHaveBeenCalled();
+  });
+
+  it("does not expose upstream failures from budget writes", async () => {
+    mockBudgetPeriod([budgetPeriod]);
+    client.getMe.mockResolvedValueOnce({ primary_currency: "usd" });
+    client.upsertBudget.mockRejectedValueOnce(
+      new Error("Provider debug payload")
+    );
+    const response = await saveBudget(
+      request("budget-summary", "PUT", budgetUpdate)
+    );
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({
+      error: "Couldn’t save this budget in Lunch Money.",
+    });
+  });
   it("rejects an incomplete recurring schedule month", async () => {
     const response = await getRecurringItems(
       request(`recurring-items?${query}&year=2026`)

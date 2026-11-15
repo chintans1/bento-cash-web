@@ -29,6 +29,10 @@ import {
   salaryCashFlow,
 } from "@/lib/salary-cash-flow";
 import { monthKeyOf } from "@/lib/date-utils";
+import {
+  monthlyBudgetOccurrence,
+  previewBudgetAmount,
+} from "@/lib/lunchmoney/monthly-budget";
 
 function SalaryPage() {
   const { hasDataSource, dataScopeKey, activeConnection, isDemo } = useAuth();
@@ -124,6 +128,45 @@ function SalaryWorkspace({
     () => plan && projectAnnualPayroll(plan, month.year),
     [plan, month.year]
   );
+  const budgetSummary = budget.summary;
+  const budgetAmounts = useMemo(() => {
+    const amounts = new Map<number, number | null>();
+    if (!budgetSummary?.aligned) return amounts;
+    const leafIds = new Set(categories.map(({ id }) => id));
+    for (const category of budgetSummary.categories) {
+      const id = category.category_id;
+      const info = categoryMap.get(id);
+      if (
+        id <= 0 ||
+        !leafIds.has(id) ||
+        !info ||
+        info.is_income ||
+        info.exclude_from_totals ||
+        info.exclude_from_budget
+      )
+        continue;
+      const occurrence = monthlyBudgetOccurrence(
+        category,
+        month.year,
+        month.month
+      );
+      if (
+        occurrence &&
+        (!occurrence.budgeted_currency ||
+          occurrence.budgeted_currency === primaryCurrency)
+      )
+        amounts.set(id, occurrence.budgeted);
+    }
+    return amounts;
+  }, [
+    budgetSummary,
+    categories,
+    categoryMap,
+    month.year,
+    month.month,
+    primaryCurrency,
+  ]);
+  const budgetCategories = categories.filter(({ id }) => budgetAmounts.has(id));
 
   return (
     <div>
@@ -203,6 +246,28 @@ function SalaryWorkspace({
           budgetAligned={budget.summary?.aligned}
           retryBudget={budget.retry}
           isCurrentMonth={!!through}
+          budgetEditor={
+            budgetSummary && budgetCategories.length > 0
+              ? {
+                  categories: budgetCategories,
+                  amounts: budgetAmounts,
+                  isDemo,
+                  preview(categoryId, amount) {
+                    const preview = salaryCashFlow(
+                      plan,
+                      month.year,
+                      month.month,
+                      ledger.transactions,
+                      categoryMap,
+                      previewBudgetAmount(budgetSummary, categoryId, amount),
+                      through,
+                      catGroups
+                    );
+                    return preview.projectedCash ?? preview.plannedCash;
+                  },
+                }
+              : undefined
+          }
         />
       ) : (
         <Card>

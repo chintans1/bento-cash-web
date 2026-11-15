@@ -42,6 +42,7 @@ export function buildCategoryData(res: CategoriesResponse): {
       name: cat.name,
       is_income: cat.is_income,
       exclude_from_totals: cat.exclude_from_totals,
+      ...(cat.exclude_from_budget && { exclude_from_budget: true }),
     });
 
     if (cat.children && cat.children.length > 0) {
@@ -56,6 +57,7 @@ export function buildCategoryData(res: CategoriesResponse): {
           name: child.name,
           is_income: child.is_income,
           exclude_from_totals: child.exclude_from_totals,
+          ...(child.exclude_from_budget && { exclude_from_budget: true }),
         });
       }
     } else {

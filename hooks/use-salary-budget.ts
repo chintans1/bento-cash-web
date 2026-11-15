@@ -38,7 +38,7 @@ export function useSalaryBudget(
   const current =
     result?.key === key && result.attempt === attempt ? result : undefined;
   return {
-    summary: current?.summary,
+    summary: result?.key === key ? result.summary : undefined,
     loading: key !== null && !current,
     error: !!current && !current.summary,
     retry: () => setAttempt((value) => value + 1),

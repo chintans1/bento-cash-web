@@ -20,6 +20,7 @@ import type {
   InsertTransactionsResponse,
   SplitTransactionBody,
   GroupTransactionsBody,
+  UpsertBudgetBody,
   components,
 } from "@lunch-money/lunch-money-js-v2";
 export type {
@@ -55,6 +56,10 @@ export type AccountActivityQuery = {
   offset: number;
 };
 type RecurringMonth = { year: number; month: number };
+export type MonthlyBudgetUpdate = RecurringMonth & {
+  categoryId: number;
+  amount: number;
+};
 
 function monthDateRange(year: number, month: number) {
   const prefix = `${year}-${String(month).padStart(2, "0")}`;
@@ -105,6 +110,7 @@ export interface LMClient {
     year: number,
     month: number
   ): Promise<AlignedSummaryResponse>;
+  updateMonthlyBudget(input: MonthlyBudgetUpdate): Promise<void>;
   createManualAccount(data: CreateManualAccountBody): Promise<ManualAccount>;
   createTransactions(
     data: CreateTransactionsBody
@@ -143,7 +149,8 @@ export interface LMClient {
   ungroupTransaction(id: number): Promise<void>;
 }
 
-export interface ServerLMClient extends LMClient {
+export interface ServerLMClient extends Omit<LMClient, "updateMonthlyBudget"> {
+  upsertBudget(input: UpsertBudgetBody): Promise<void>;
   triggerPlaidFetch(): Promise<
     { queued: true } | { queued: false; retryAt: number | null }
   >;
@@ -407,7 +414,15 @@ function createTokenClient(
       const start = `${year}-${String(month).padStart(2, "0")}-01`;
       const lastDay = new Date(year, month, 0).getDate();
       const end = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
-      return sdk.summary.get({ start_date: start, end_date: end });
+      return sdk.summary.get({
+        start_date: start,
+        end_date: end,
+        include_occurrences: true,
+      });
+    },
+
+    upsertBudget: async (input) => {
+      await sdk.budgets.upsert(input);
     },
 
     createManualAccount: (data) => sdk.manualAccounts.create(data),
@@ -543,6 +558,8 @@ export function createRemoteClient(connectionId: string): LMClient {
     getBalanceHistory: () => remoteRequest(connectionId, "balance-history"),
     getBudgetSummary: (year, month) =>
       remoteRequest(connectionId, `budget-summary?year=${year}&month=${month}`),
+    updateMonthlyBudget: (input) =>
+      remoteRequest(connectionId, "budget-summary", "PUT", input),
     createManualAccount: (data) =>
       remoteRequest(connectionId, "accounts/manual", "POST", { data }),
     createTransactions: (data) =>
@@ -670,6 +687,12 @@ export const getBudgetSummary = (
   cached(KEY.budget(year, month), () =>
     activeClient().getBudgetSummary(year, month)
   );
+
+export async function updateMonthlyBudget(input: MonthlyBudgetUpdate) {
+  const client = activeClient();
+  await client.updateMonthlyBudget(input);
+  if (client === _activeClient) invalidate(KEY.allBudgets);
+}
 
 export const updateManualAccount = async (
   id: number,

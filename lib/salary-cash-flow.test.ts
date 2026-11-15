@@ -5,6 +5,7 @@ import type {
   Transaction,
 } from "@/lib/lunchmoney/client";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
+import { previewBudgetAmount } from "@/lib/lunchmoney/monthly-budget";
 import {
   calculatePaycheck,
   DEFAULT_US_WITHHOLDING,
@@ -83,6 +84,24 @@ describe("salary cash flow", () => {
       paycheckRecords: [check],
     });
     expect(flow.actualSavingsRate).toBeCloseTo(2900 / 7200);
+    expect(flow.paycheckComparisons[0]).toMatchObject({
+      forecastNet: 2840,
+      netDifference: 1860,
+      lines: expect.arrayContaining([
+        {
+          label: "Tax withholding",
+          posted: 1570,
+          planned: 1080,
+          difference: 490,
+        },
+        {
+          label: "Payroll investments",
+          posted: 500,
+          planned: 495,
+          difference: 5,
+        },
+      ]),
+    });
     const unmatched = salaryCashFlow(plan, 2026, 11, deposits, categories);
     expect(unmatched).toMatchObject({
       recordedPay: 4700,
@@ -200,7 +219,30 @@ describe("salary cash flow", () => {
       postedCash: 550,
       cashAfterBills: 450,
       projectedCash: 3290,
+      remainingTakeHome: 2840,
+      remainingSpending: 100,
       employerMatch: 270,
+    });
+    function preview(categoryId: number, amount: number, hasPostedPay = true) {
+      return salaryCashFlow(
+        plan,
+        2026,
+        11,
+        hasPostedPay ? transactions : transactions.slice(1),
+        categories,
+        previewBudgetAmount(summary, categoryId, amount),
+        "2026-11-14"
+      );
+    }
+    expect(preview(10, 400)).toMatchObject({
+      projectedCash: 3140,
+      remainingSpending: 250,
+    });
+    expect(preview(9, 1000).projectedCash).toBe(3290);
+    expect(preview(10, 400, false)).toMatchObject({
+      postedCash: null,
+      remainingTakeHome: 5680,
+      projectedCash: 3180,
     });
     const nonAligned = salaryCashFlow(
       plan,
@@ -502,6 +544,35 @@ describe("salary cash flow", () => {
     expect(november.deductions.map(({ monthly }) => monthly).slice(1)).toEqual([
       0, 470,
     ]);
+    const laterCheck = salaryCashFlow(
+      {
+        ...plan,
+        schedule: "semimonthly",
+        paychecks: [
+          {
+            date: "2026-10-30",
+            gross: 10000,
+            pretax: 0,
+            federal: 0,
+            stateAndLocal: 0,
+            socialSecurity: 0,
+            medicare: 145,
+            posttax: 0,
+            investments: 0,
+          },
+        ],
+      },
+      2026,
+      10,
+      [],
+      new Map()
+    );
+    expect(laterCheck.paycheckComparisons[0]?.lines).toContainEqual({
+      label: "Social Security and Medicare",
+      posted: 145,
+      planned: 145,
+      difference: 0,
+    });
   });
 
   it("uses taxable noncash benefits and same-employer YTD wages for later checks", () => {
