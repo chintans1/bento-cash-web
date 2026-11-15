@@ -25,6 +25,8 @@ import { useSalaryBudget } from "@/hooks/use-salary-budget";
 import { useSalaryPlan } from "@/hooks/use-salary-plan";
 import {
   inferSalaryCategories,
+  MAX_RECORDED_PAYCHECKS,
+  type RecordedPaycheck,
   projectAnnualPayroll,
   salaryCashFlow,
 } from "@/lib/salary-cash-flow";
@@ -87,7 +89,7 @@ function SalaryWorkspace({
     () => inferSalaryCategories(categoryMap),
     [categoryMap]
   );
-  const waiting = !plan || loading || ledger.loading || month.pending;
+  const waiting = !plan || loading || ledger.loading;
   const monthKey = monthKeyOf(month.year, month.month);
   const now = new Date();
   const todayKey = monthKeyOf(now.getFullYear(), now.getMonth() + 1);
@@ -173,7 +175,11 @@ function SalaryWorkspace({
       <header className="mb-page-gap flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <PageTitle>Salary</PageTitle>
         {configured && !editing && (
-          <MonthSelector {...month} className="mb-0" refreshing={waiting} />
+          <MonthSelector
+            {...month}
+            className="mb-0"
+            refreshing={waiting || month.pending}
+          />
         )}
       </header>
       {loadError ? (
@@ -237,11 +243,19 @@ function SalaryWorkspace({
           rentSelected={plan.rentCategoryId !== null}
           paycheckCategorySelected={plan.paycheckCategoryId !== null}
           editPayroll={() => setEditing(true)}
+          savePaycheck={async (check: RecordedPaycheck) => {
+            const paychecks = plan.paychecks ?? [];
+            if (paychecks.length >= MAX_RECORDED_PAYCHECKS)
+              throw new Error(
+                "Remove an older paycheck in payroll settings before adding another."
+              );
+            await save({ ...plan, paychecks: [...paychecks, check] });
+          }}
           monthKey={monthKey}
           year={month.year}
           annual={annual}
           automaticTax={!!plan.usWithholding}
-          budgetLoading={budget.loading}
+          budgetLoading={budget.loading && !budget.summary}
           budgetError={budget.error}
           budgetAligned={budget.summary?.aligned}
           retryBudget={budget.retry}

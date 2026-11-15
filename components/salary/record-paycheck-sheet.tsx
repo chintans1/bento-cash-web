@@ -1,0 +1,126 @@
+import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetFooter,
+} from "@/components/ui/sheet";
+import { formatCurrency } from "@/lib/format";
+import {
+  paycheckNet,
+  paycheckSchema,
+  type RecordedPaycheck,
+} from "@/lib/salary-cash-flow";
+import {
+  blankCheck,
+  PaycheckFields,
+  paycheckValidationError,
+} from "./paycheck-fields";
+
+export function RecordPaycheckSheet({
+  currency,
+  onSave,
+  onClose,
+  finalFocus,
+}: {
+  currency: string;
+  onSave: (check: RecordedPaycheck) => Promise<void>;
+  onClose: () => void;
+  finalFocus: () => HTMLButtonElement | null;
+}) {
+  const [open, setOpen] = useState(true);
+  const [draft, setDraft] = useState(blankCheck);
+  const [error, setError] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+
+  async function save() {
+    if (savingRef.current) return;
+    const result = paycheckSchema.safeParse(draft);
+    if (!result.success) {
+      setError(paycheckValidationError(result.error.issues));
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    setError(undefined);
+    try {
+      await onSave(result.data);
+      setOpen(false);
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Couldn’t save this paycheck."
+      );
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (!savingRef.current) setOpen(next);
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <SheetContent
+        finalFocus={finalFocus}
+        className="bg-card text-card-foreground data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
+      >
+        <SheetHeader className="shrink-0 border-b border-bento-hairline px-panel py-panel pr-14">
+          <SheetTitle>Record paycheck</SheetTitle>
+          <SheetDescription>
+            Enter the current amounts from your pay stub.
+          </SheetDescription>
+        </SheetHeader>
+        <form
+          className="flex min-h-0 flex-1 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <fieldset
+            disabled={saving}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-panel"
+          >
+            <PaycheckFields check={draft} onChange={setDraft} />
+            {error && (
+              <p role="alert" className="mt-3 text-sm text-bento-negative">
+                {error}
+              </p>
+            )}
+          </fieldset>
+          <SheetFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t border-bento-hairline px-panel py-panel-row">
+            <p className="text-xs text-bento-subtle">
+              Net pay{" "}
+              <strong className="ml-1 text-bento-default tabular-nums">
+                {formatCurrency(paycheckNet(draft), currency, true)}
+              </strong>
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setOpen(false)}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "Saving…" : "Save paycheck"}
+              </Button>
+            </div>
+          </SheetFooter>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}
