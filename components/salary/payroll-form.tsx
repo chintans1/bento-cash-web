@@ -73,6 +73,7 @@ export function PayrollForm({
   currency,
   year,
   month,
+  referenceDate,
   onSave,
   onCancel,
 }: {
@@ -83,6 +84,7 @@ export function PayrollForm({
   currency: string;
   year: number;
   month: number;
+  referenceDate: string;
   onSave: (plan: SalaryPlan) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -512,7 +514,8 @@ export function PayrollForm({
                 </Field>
               </div>
               <PaycheckRecords
-                records={draft.paychecks ?? []}
+                plan={draft}
+                referenceDate={referenceDate}
                 currency={currency}
                 onChange={(paychecks) =>
                   setDraft((current) => ({ ...current, paychecks }))

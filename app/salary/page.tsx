@@ -97,6 +97,8 @@ function SalaryWorkspace({
     monthKey === todayKey
       ? `${todayKey}-${String(now.getDate()).padStart(2, "0")}`
       : undefined;
+  const referenceDate =
+    through ?? `${monthKey}-${new Date(month.year, month.month, 0).getDate()}`;
   const flow = useMemo(
     () =>
       plan && configured && !waiting && !ledger.error && !error
@@ -197,6 +199,7 @@ function SalaryWorkspace({
           currency={primaryCurrency}
           year={month.year}
           month={month.month}
+          referenceDate={referenceDate}
           categories={categories}
           categoryMap={categoryMap}
           recurringItems={recurringItems}
@@ -238,6 +241,8 @@ function SalaryWorkspace({
         <SalaryFlow
           key={monthKey}
           flow={flow}
+          plan={plan}
+          referenceDate={referenceDate}
           currency={primaryCurrency}
           cashSavingsTarget={plan.cashSavingsTarget}
           rentSelected={plan.rentCategoryId !== null}

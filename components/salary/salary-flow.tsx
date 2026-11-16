@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
 import type {
   projectAnnualPayroll,
   RecordedPaycheck,
+  SalaryPlan,
   salaryCashFlow,
 } from "@/lib/salary-cash-flow";
 
@@ -159,6 +160,8 @@ export function SalaryFlow({
   paycheckCategorySelected,
   editPayroll,
   savePaycheck,
+  plan,
+  referenceDate,
   monthKey,
   year,
   annual,
@@ -177,6 +180,8 @@ export function SalaryFlow({
   paycheckCategorySelected: boolean;
   editPayroll: () => void;
   savePaycheck: (check: RecordedPaycheck) => Promise<void>;
+  plan: SalaryPlan;
+  referenceDate: string;
   monthKey: string;
   year: number;
   annual: ReturnType<typeof projectAnnualPayroll>;
@@ -843,6 +848,8 @@ export function SalaryFlow({
       {recordingPaycheck && (
         <RecordPaycheckSheet
           currency={currency}
+          plan={plan}
+          referenceDate={referenceDate}
           onSave={async (check) => {
             await savePaycheck(check);
             setPaycheckSaved(true);

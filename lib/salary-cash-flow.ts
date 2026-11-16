@@ -488,6 +488,60 @@ function regularCheckIndex(plan: SalaryPlan, date: string, checks: number) {
   return Math.max(0, Math.min(nearest, checks - 1));
 }
 
+export function paycheckSuggestions(
+  plan: SalaryPlan,
+  date: string,
+  dateSelected: boolean
+) {
+  let previous: RecordedPaycheck | undefined;
+  for (const check of plan.paychecks ?? []) {
+    if (
+      (dateSelected ? check.date >= date : check.date > date) ||
+      (previous && check.date < previous.date)
+    )
+      continue;
+    previous = check;
+  }
+
+  const [year, month] = date.split("-").map(Number);
+  const checks = paychecksInMonth(plan, year, month);
+  if (checks === 0 || plan.annualSalary <= 0)
+    return { previous, estimate: null };
+  const forecast = calculatePaycheck(
+    plan,
+    year,
+    checksBeforeMonth(plan, year, month) + regularCheckIndex(plan, date, checks)
+  );
+  const estimate: Omit<RecordedPaycheck, "date"> = {
+    gross: forecast.gross,
+    pretax: 0,
+    federal: 0,
+    stateAndLocal: 0,
+    socialSecurity: 0,
+    medicare: 0,
+    posttax: 0,
+    investments: 0,
+  };
+  let missingTaxBreakdown = forecast.takeHome === null;
+  for (const { type, taxKind, label, perCheck } of forecast.deductions) {
+    if (taxKind === "federal") estimate.federal += perCheck;
+    else if (taxKind === "stateAndLocal") estimate.stateAndLocal += perCheck;
+    else if (taxKind === "fica") {
+      if (label === "Social Security") estimate.socialSecurity += perCheck;
+      else if (label === "Medicare") estimate.medicare += perCheck;
+    } else if (taxKind === "unspecified") {
+      missingTaxBreakdown ||= perCheck > 0;
+    } else {
+      if (type.startsWith("pretax-")) estimate.pretax += perCheck;
+      else estimate.posttax += perCheck;
+      if (type.endsWith("investment")) estimate.investments += perCheck;
+    }
+  }
+  for (const key of Object.keys(estimate) as (keyof typeof estimate)[])
+    estimate[key] = round(estimate[key]);
+  return { previous, estimate, missingTaxBreakdown };
+}
+
 function comparePaycheck(
   actual: RecordedPaycheck,
   forecast: ReturnType<typeof calculatePaycheck>
