@@ -1,5 +1,13 @@
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
-import type { RecordedPaycheck } from "@/lib/salary-cash-flow";
+import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
+import { formatShortDate } from "@/lib/format";
+import {
+  paycheckSuggestions,
+  type RecordedPaycheck,
+  type SalaryPlan,
+} from "@/lib/salary-cash-flow";
 
 const fields = [
   ["gross", "Gross pay"],
@@ -27,22 +35,80 @@ export const blankCheck: RecordedPaycheck = {
 export function PaycheckFields({
   check,
   onChange,
+  referenceDate,
+  plan,
+  disabled,
 }: {
   check: RecordedPaycheck;
   onChange: (check: RecordedPaycheck) => void;
+  referenceDate: string;
+  plan?: SalaryPlan;
+  disabled?: boolean;
 }) {
+  const suggestions =
+    plan &&
+    paycheckSuggestions(plan, check.date || referenceDate, !!check.date);
+  const [source, setSource] = useState<string>();
+  const defaultMonth = new Date(`${referenceDate}T12:00:00`);
+
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="space-y-1 text-xs font-medium">
-        <span>Check date</span>
-        <Input
-          type="text"
-          placeholder="YYYY-MM-DD"
-          maxLength={10}
+      <div className="space-y-1 text-xs font-medium sm:col-span-2">
+        <p>Check date</p>
+        <DatePicker
+          label="Check date"
           value={check.date}
-          onChange={(event) => onChange({ ...check, date: event.target.value })}
+          defaultMonth={defaultMonth}
+          disabled={disabled}
+          onChange={(date) => onChange({ ...check, date })}
         />
-      </label>
+      </div>
+      {suggestions && (suggestions.previous || suggestions.estimate) && (
+        <div className="space-y-2 border-b border-bento-hairline pb-panel-row sm:col-span-2">
+          <div className="flex flex-wrap gap-2">
+            {suggestions.previous && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => {
+                  if (!suggestions.previous) return;
+                  onChange({ ...suggestions.previous, date: check.date });
+                  setSource(
+                    `Copied amounts from ${formatShortDate(suggestions.previous.date)}, ${suggestions.previous.date.slice(0, 4)}.`
+                  );
+                }}
+              >
+                Use {formatShortDate(suggestions.previous.date)} paycheck
+              </Button>
+            )}
+            {suggestions.estimate && (
+              <Button
+                type="button"
+                size="sm"
+                variant={suggestions.previous ? "ghost" : "secondary"}
+                disabled={disabled}
+                onClick={() => {
+                  if (!suggestions.estimate) return;
+                  onChange({ ...suggestions.estimate, date: check.date });
+                  setSource(
+                    suggestions.missingTaxBreakdown
+                      ? "Applied the payroll estimate. Fill in any missing withholding from your stub."
+                      : "Applied the payroll estimate. Check the amounts against your stub."
+                  );
+                }}
+              >
+                Use payroll estimate
+              </Button>
+            )}
+          </div>
+          <p role="status" className="text-xs text-bento-subtle">
+            {source ??
+              "Fill in amounts from a suggestion, then check them against your stub."}
+          </p>
+        </div>
+      )}
       {fields.map(([key, label]) => (
         <label key={key} className="space-y-1 text-xs font-medium">
           <span>{label}</span>

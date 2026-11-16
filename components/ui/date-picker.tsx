@@ -17,17 +17,19 @@ export function DatePicker({
   onChange,
   disabled,
   label,
+  defaultMonth,
 }: {
   value: string;
   onChange: (date: string) => void;
   disabled?: boolean;
   label: string;
+  defaultMonth?: Date;
 }) {
   const [open, setOpen] = useState(false);
   const date = parseISO(value);
   const selected = Number.isNaN(date.getTime()) ? undefined : date;
   const currentYear = new Date().getFullYear();
-  const selectedYear = selected?.getFullYear() ?? currentYear;
+  const selectedYear = (selected ?? defaultMonth)?.getFullYear() ?? currentYear;
   const displayDate = selected
     ? format(selected, "MMM d, yyyy")
     : "Choose date";
@@ -55,7 +57,7 @@ export function DatePicker({
           required
           autoFocus
           selected={selected}
-          defaultMonth={selected}
+          defaultMonth={selected ?? defaultMonth}
           captionLayout="dropdown"
           startMonth={new Date(Math.min(currentYear - 100, selectedYear), 0)}
           endMonth={new Date(Math.max(currentYear + 10, selectedYear), 11)}

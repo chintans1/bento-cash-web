@@ -16,6 +16,7 @@ import {
   paychecksInMonth,
   paycheckNet,
   paycheckSchema,
+  paycheckSuggestions,
   projectAnnualPayroll,
   readSalaryPlan,
   salaryCashFlow,
@@ -40,6 +41,30 @@ const categories = new Map<number, CategoryInfo>([
 ]);
 
 describe("salary cash flow", () => {
+  it("suggests the latest earlier check and keeps combined withholding out of the estimated tax fields", () => {
+    const estimate = paycheckSuggestions(DEMO_SALARY_PLAN, "2026-11-15", false);
+    expect(estimate).toMatchObject({
+      missingTaxBreakdown: true,
+      estimate: {
+        gross: 4500,
+        pretax: 360,
+        posttax: 220,
+        investments: 495,
+        federal: 0,
+      },
+    });
+    const check = { ...estimate.estimate!, date: "2026-11-13", federal: 900 };
+    const older = { ...check, date: "2026-10-30" };
+    const future = { ...check, date: "2026-11-25" };
+    const plan = { ...DEMO_SALARY_PLAN, paychecks: [check, future, older] };
+    expect(paycheckSuggestions(plan, check.date, false).previous).toEqual(
+      check
+    );
+    expect(paycheckSuggestions(plan, check.date, true).previous).toEqual(older);
+    expect(
+      paycheckSuggestions(plan, "2026-10-01", true).previous
+    ).toBeUndefined();
+  });
   it("uses a saved check's actual gross and investment for split deposits", () => {
     const check = {
       date: "2026-11-06",

@@ -12,19 +12,23 @@ import {
   paycheckNet,
   paycheckSchema,
   type RecordedPaycheck,
+  type SalaryPlan,
 } from "@/lib/salary-cash-flow";
 
 export function PaycheckRecords({
-  records,
+  plan,
+  referenceDate,
   currency,
   onChange,
   onEditingChange,
 }: {
-  records: RecordedPaycheck[];
+  plan: SalaryPlan;
+  referenceDate: string;
   currency: string;
   onChange: (records: RecordedPaycheck[]) => void;
   onEditingChange: (editing: boolean) => void;
 }) {
+  const records = plan.paychecks ?? [];
   const titleId = useId();
   const [editor, setEditor] = useState<{
     index: number;
@@ -70,8 +74,11 @@ export function PaycheckRecords({
       {editor && (
         <div className="space-y-3 rounded-2xl bg-bento-raised p-3">
           <PaycheckFields
+            key={editor.index}
             check={editor.check}
             onChange={(check) => setEditor({ ...editor, check })}
+            referenceDate={referenceDate}
+            plan={editor.index === records.length ? plan : undefined}
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm">

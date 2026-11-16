@@ -13,6 +13,7 @@ import {
   paycheckNet,
   paycheckSchema,
   type RecordedPaycheck,
+  type SalaryPlan,
 } from "@/lib/salary-cash-flow";
 import {
   blankCheck,
@@ -25,11 +26,15 @@ export function RecordPaycheckSheet({
   onSave,
   onClose,
   finalFocus,
+  plan,
+  referenceDate,
 }: {
   currency: string;
   onSave: (check: RecordedPaycheck) => Promise<void>;
   onClose: () => void;
   finalFocus: () => HTMLButtonElement | null;
+  plan: SalaryPlan;
+  referenceDate: string;
 }) {
   const [open, setOpen] = useState(true);
   const [draft, setDraft] = useState(blankCheck);
@@ -91,7 +96,13 @@ export function RecordPaycheckSheet({
             disabled={saving}
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-panel"
           >
-            <PaycheckFields check={draft} onChange={setDraft} />
+            <PaycheckFields
+              check={draft}
+              onChange={setDraft}
+              plan={plan}
+              referenceDate={referenceDate}
+              disabled={saving}
+            />
             {error && (
               <p role="alert" className="mt-3 text-sm text-bento-negative">
                 {error}
