@@ -6,6 +6,7 @@
   "engines": {
     "node": ">=22.13.0"
   },
+  "preinstall": "npx only-allow pnpm",
   "scripts": {
     "dev": "vite dev --port 3000",
     "build": "vite build",
