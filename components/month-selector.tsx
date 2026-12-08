@@ -1,11 +1,12 @@
 "use client";
 
+import { useEffect } from "react";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MONTH_NAMES, isCurrentOrFutureMonth } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
 
-/** The prev/next month navigation bar. */
+/** Shared prev/next month navigation bar with `[` and `]` keyboard shortcuts. */
 export function MonthSelector({
   year,
   month,
@@ -13,6 +14,7 @@ export function MonthSelector({
   onNext,
   onToday,
   refreshing,
+  enableShortcuts = true,
   className,
 }: {
   year: number;
@@ -22,11 +24,40 @@ export function MonthSelector({
   onToday: () => void;
   /** Shows a quiet spinner while the month's data is in flight. */
   refreshing?: boolean;
+  /** Enables `[` and `]` keyboard shortcuts when focus is outside inputs. */
+  enableShortcuts?: boolean;
   className?: string;
 }) {
+  const atCurrentMonth = isCurrentOrFutureMonth(year, month);
+
+  useEffect(() => {
+    if (!enableShortcuts) return;
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "") ||
+        target?.closest('[role="dialog"]')
+      ) {
+        return;
+      }
+
+      if (event.key === "[") {
+        onPrev();
+      } else if (event.key === "]" && !atCurrentMonth) {
+        onNext();
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [enableShortcuts, onPrev, onNext, atCurrentMonth]);
+
   return (
-    <div className={cn("mb-6 flex items-center justify-end gap-1", className)}>
-      {!isCurrentOrFutureMonth(year, month) && (
+    <div className={cn("flex items-center justify-end gap-1", className)}>
+      {!atCurrentMonth && (
         <Button variant="ghost" className="h-10" onClick={onToday}>
           This month
         </Button>
@@ -35,6 +66,7 @@ export function MonthSelector({
         variant="ghost"
         size="icon-lg"
         aria-label="Previous month"
+        title="Previous month ([)"
         onClick={onPrev}
       >
         <ChevronLeft className="size-4" />
@@ -49,7 +81,8 @@ export function MonthSelector({
         variant="ghost"
         size="icon-lg"
         aria-label="Next month"
-        disabled={isCurrentOrFutureMonth(year, month)}
+        title="Next month (])"
+        disabled={atCurrentMonth}
         onClick={onNext}
       >
         <ChevronRight className="size-4" />

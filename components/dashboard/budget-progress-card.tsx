@@ -1,6 +1,13 @@
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/format";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import type { AlignedSummaryResponse } from "@/lib/lunchmoney/client";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 
@@ -53,10 +60,12 @@ export function BudgetProgressCard({
   summary,
   categoryMap,
   primaryCurrency,
+  budgetHref,
 }: {
   summary: AlignedSummaryResponse;
   categoryMap: Map<number, CategoryInfo>;
   primaryCurrency: string;
+  budgetHref?: string;
 }) {
   const categoryPosition = new Map(
     Array.from(categoryMap.keys(), (id, index) => [id, index])
@@ -93,6 +102,16 @@ export function BudgetProgressCard({
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">Budget</CardTitle>
+        {budgetHref && (
+          <CardAction>
+            <Link
+              href={budgetHref}
+              className="pointer-press -my-3 inline-flex min-h-10 items-center pl-3 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Details →
+            </Link>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent>
         <div className="mb-5 flex items-center gap-4">

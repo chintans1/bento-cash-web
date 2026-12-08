@@ -8,6 +8,9 @@ export default defineConfig({
       "server-only": fileURLToPath(
         new URL("./test/server-only.ts", import.meta.url)
       ),
+      "next/link": fileURLToPath(
+        new URL("./test/next-link.tsx", import.meta.url)
+      ),
     },
   },
   test: {

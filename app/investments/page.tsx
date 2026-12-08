@@ -16,7 +16,9 @@ import { InstitutionGroups } from "@/components/investments/institution-groups";
 import { CashOverview } from "@/components/investments/cash-overview";
 import { StatsStrip } from "@/components/investments/stats-strip";
 import { ConnectionPrompt } from "@/components/connection-prompt";
+import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/state-card";
 import { formatCurrency } from "@/lib/format";
 import {
   Card,
@@ -37,6 +39,7 @@ export default function InvestmentsPage() {
     categoryMap,
     loading,
     error,
+    retry,
     patchAccount,
   } = useAppData();
   // Non-critical: the page renders without it, the averages just stay blank.
@@ -72,16 +75,14 @@ export default function InvestmentsPage() {
 
   return (
     <div>
-      <h1 className="mb-page-gap font-heading text-2xl font-bold">
-        Investments
-      </h1>
+      <PageHeader title="Investments" />
       {/* Hero */}
       <div className="mb-page-gap text-center">
         <p className="mb-1 text-sm text-muted-foreground">Portfolio Value</p>
         {loading ? (
           <Skeleton className="mx-auto h-12 w-56 rounded-lg" />
         ) : (
-          <p className="font-heading text-4xl font-bold sm:text-5xl">
+          <p className="font-heading text-4xl font-bold tabular-nums sm:text-5xl">
             {formatCurrency(totalPortfolio, primaryCurrency, true)}
           </p>
         )}
@@ -96,11 +97,15 @@ export default function InvestmentsPage() {
       {loading ? (
         <div className="grid grid-cols-1 gap-page-gap @2xl/main:grid-cols-2">
           {[1, 2].map((i) => (
-            <Skeleton key={i} className="h-64 rounded-xl" />
+            <Skeleton key={i} className="h-64 rounded-4xl" />
           ))}
         </div>
       ) : error ? (
-        <p className="text-sm text-destructive">{error}</p>
+        <ErrorState
+          title="Couldn’t load your investment accounts"
+          message={error}
+          onRetry={retry}
+        />
       ) : (
         <>
           <StatsStrip

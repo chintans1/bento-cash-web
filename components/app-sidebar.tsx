@@ -13,6 +13,7 @@ import {
   TrendingUp,
   Upload,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { BentoCashMark } from "@/components/bento-cash-mark";
@@ -24,6 +25,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -31,18 +33,50 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-const NAV_LINKS = [
-  { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
-  { href: "/salary", label: "Budget", icon: Banknote },
-  { href: "/reports", label: "Reports", icon: ChartNoAxesCombined },
-  { href: "/accounts", label: "Accounts", icon: Landmark },
-  { href: "/investments", label: "Investments", icon: TrendingUp },
-  { href: "/imports", label: "Imports", icon: Upload },
+type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+};
+
+type NavGroup = {
+  label: string;
+  items: readonly NavItem[];
+};
+
+const NAV_GROUPS: readonly NavGroup[] = [
+  {
+    label: "Cash Flow",
+    items: [
+      { href: "/", label: "Overview", icon: LayoutDashboard },
+      { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
+      { href: "/budget", label: "Budget", icon: Banknote },
+      { href: "/reports", label: "Reports", icon: ChartNoAxesCombined },
+    ],
+  },
+  {
+    label: "Wealth",
+    items: [
+      { href: "/accounts", label: "Accounts", icon: Landmark },
+      { href: "/investments", label: "Investments", icon: TrendingUp },
+    ],
+  },
+  {
+    label: "Tools",
+    items: [{ href: "/imports", label: "Imports", icon: Upload }],
+  },
 ];
 
 const navButtonClassName =
-  "h-11 gap-3 text-muted-foreground transition-colors hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground data-active:active:bg-primary data-active:active:text-primary-foreground group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:justify-center [&_svg]:size-4.5";
+  "h-10 gap-3 text-muted-foreground transition-colors hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground data-active:active:bg-primary data-active:active:text-primary-foreground group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:justify-center [&_svg]:size-4.5";
+
+function isRouteActive(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  if (href === "/budget") {
+    return pathname === "/budget" || pathname === "/salary";
+  }
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -55,7 +89,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar id="app-sidebar" variant="floating" collapsible="icon">
-      <SidebarHeader className="px-3 pt-3 pb-4 group-data-[collapsible=icon]:px-2">
+      <SidebarHeader className="px-3 pt-3 pb-3 group-data-[collapsible=icon]:px-2">
         <div className="flex items-center gap-2">
           <Link
             href="/"
@@ -72,7 +106,7 @@ export function AppSidebar() {
                 className="truncate text-(length:--text-caption) text-muted-foreground"
                 title={`Viewing: ${workspaceName}`}
               >
-                Viewing: {workspaceName}
+                {workspaceName}
               </span>
             </span>
           </Link>
@@ -92,32 +126,40 @@ export function AppSidebar() {
 
       <SidebarContent>
         {hasDataSource && (
-          <SidebarGroup className="pt-0">
-            <SidebarGroupContent>
-              <nav aria-label="Main navigation">
-                <SidebarMenu className="gap-1">
-                  {NAV_LINKS.map(({ href, label, icon: Icon }) => (
-                    <SidebarMenuItem key={href}>
-                      <SidebarMenuButton
-                        render={<Link href={href} />}
-                        isActive={pathname === href}
-                        aria-current={pathname === href ? "page" : undefined}
-                        aria-label={label}
-                        tooltip={label}
-                        onClick={closeMobile}
-                        className={navButtonClassName}
-                      >
-                        <Icon strokeWidth={1.7} aria-hidden="true" />
-                        <span className="group-data-[collapsible=icon]:hidden">
-                          {label}
-                        </span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </nav>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          <nav aria-label="Main navigation" className="flex flex-col gap-1">
+            {NAV_GROUPS.map((group) => (
+              <SidebarGroup key={group.label} className="py-1.5">
+                <SidebarGroupLabel className="px-3 text-(length:--text-caption) font-medium tracking-stat text-muted-foreground/80 uppercase">
+                  {group.label}
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu className="gap-1">
+                    {group.items.map(({ href, label, icon: Icon }) => {
+                      const active = isRouteActive(pathname, href);
+                      return (
+                        <SidebarMenuItem key={href}>
+                          <SidebarMenuButton
+                            render={<Link href={href} />}
+                            isActive={active}
+                            aria-current={active ? "page" : undefined}
+                            aria-label={label}
+                            tooltip={label}
+                            onClick={closeMobile}
+                            className={navButtonClassName}
+                          >
+                            <Icon strokeWidth={1.7} aria-hidden="true" />
+                            <span className="group-data-[collapsible=icon]:hidden">
+                              {label}
+                            </span>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      );
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            ))}
+          </nav>
         )}
       </SidebarContent>
 
@@ -142,8 +184,10 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton
               render={<Link href="/settings" />}
-              isActive={pathname === "/settings"}
-              aria-current={pathname === "/settings" ? "page" : undefined}
+              isActive={isRouteActive(pathname, "/settings")}
+              aria-current={
+                isRouteActive(pathname, "/settings") ? "page" : undefined
+              }
               aria-label="Settings"
               tooltip="Settings"
               onClick={closeMobile}

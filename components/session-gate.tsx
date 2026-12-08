@@ -4,12 +4,14 @@ import { LoaderCircle } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthPrompt } from "@/components/auth-prompt";
+import { ErrorBoundary } from "@/components/error-boundary";
 import { cn } from "@/lib/utils";
 
 export function SessionGate({ children }: { children: React.ReactNode }) {
   const { isReady, isSignedIn, isDemo, hasDataSource, dataScopeKey } =
     useAuth();
-  const isPublicPage = usePathname() === "/privacy-policy";
+  const pathname = usePathname();
+  const isPublicPage = pathname === "/privacy-policy";
 
   return (
     // A connection switch remounts page-level data hooks. No prior account's
@@ -36,7 +38,9 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
       ) : !isSignedIn && !isDemo ? (
         <AuthPrompt />
       ) : (
-        children
+        <ErrorBoundary resetKey={`${dataScopeKey ?? ""}:${pathname}`}>
+          {children}
+        </ErrorBoundary>
       )}
     </main>
   );
