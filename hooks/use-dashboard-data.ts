@@ -37,11 +37,26 @@ import {
 } from "@/lib/lunchmoney/net-worth-history";
 import { useAppData } from "@/hooks/use-app-data";
 import { useBalanceHistory } from "@/hooks/use-balance-history";
-import { monthKeyOf, prevMonthOf } from "@/lib/date-utils";
+import {
+  formatMonthKey,
+  MONTH_NAMES,
+  monthKeyOf,
+  prevMonthOf,
+} from "@/lib/date-utils";
 
 /** How much of the net worth curve the hero shows. */
 const NET_WORTH_MONTHS = 12;
 const EMPTY_TRANSACTIONS: Transaction[] = [];
+
+export type CashFlowMonthPoint = {
+  monthKey: string;
+  label: string;
+  fullLabel: string;
+  income: number;
+  spend: number;
+  net: number;
+  isSelected: boolean;
+};
 
 export type DashboardData = {
   // Raw data
@@ -71,6 +86,9 @@ export type DashboardData = {
   merchantTotals: MerchantTotal[];
   cumulativeSpend: CumulativeSpendPoint[];
   prevMonthTotals: MonthTotals;
+  /** 3-month cash flow series ending at (and including) the selected month, oldest first. */
+  cashFlowHistory: CashFlowMonthPoint[];
+  cashFlowHistoryLoading: boolean;
   recentTransactions: Transaction[];
   uncategorizedCount: number;
   quickStats: QuickStats | null;
@@ -97,9 +115,16 @@ export function useDashboardData(
     key: string;
     transactions: Transaction[];
   } | null>(null);
+  const [twoMonthsAgoResult, setTwoMonthsAgoResult] = useState<{
+    key: string;
+    transactions: Transaction[];
+  } | null>(null);
   const [comparisonFailedKey, setComparisonFailedKey] = useState<string | null>(
     null
   );
+  const [twoMonthsAgoFailedKey, setTwoMonthsAgoFailedKey] = useState<
+    string | null
+  >(null);
   const [budgetResult, setBudgetResult] = useState<{
     key: string;
     summary: AlignedSummaryResponse;
@@ -124,6 +149,11 @@ export function useDashboardData(
   const previousKey = session
     ? `${session}:${previous.year}-${previous.month}`
     : `${previous.year}-${previous.month}`;
+  const twoMonthsAgo = prevMonthOf(previous.year, previous.month);
+  const twoMonthsAgoKey = session
+    ? `${session}:${twoMonthsAgo.year}-${twoMonthsAgo.month}`
+    : `${twoMonthsAgo.year}-${twoMonthsAgo.month}`;
+
   const transactions =
     currentResult?.key === monthKey
       ? currentResult.transactions
@@ -132,9 +162,19 @@ export function useDashboardData(
     previousResult?.key === previousKey
       ? previousResult.transactions
       : EMPTY_TRANSACTIONS;
+  const twoMonthsAgoTransactions =
+    twoMonthsAgoResult?.key === twoMonthsAgoKey
+      ? twoMonthsAgoResult.transactions
+      : EMPTY_TRANSACTIONS;
+
   const comparisonReady = previousResult?.key === previousKey;
   const comparisonUnavailable = comparisonFailedKey === previousKey;
   const comparisonLoading = !comparisonReady && !comparisonUnavailable;
+  const twoMonthsAgoReady = twoMonthsAgoResult?.key === twoMonthsAgoKey;
+  const twoMonthsAgoUnavailable = twoMonthsAgoFailedKey === twoMonthsAgoKey;
+  const cashFlowHistoryLoading =
+    comparisonLoading || (!twoMonthsAgoReady && !twoMonthsAgoUnavailable);
+
   const budgetSummary =
     budgetResult?.key === monthKey ? budgetResult.summary : null;
   const isLoading =
@@ -162,8 +202,8 @@ export function useDashboardData(
         });
       });
 
-    // Comparisons never block the current month. The key prevents a prior
-    // month comparison from being paired with the newly selected month.
+    // Comparisons and prior cash flow months never block the current month.
+    // The key prevents a prior fetch from being paired with a newly selected month.
     getTransactionsForMonth(previous.year, previous.month)
       .then((result) => {
         if (!cancelled) {
@@ -176,6 +216,20 @@ export function useDashboardData(
       .catch(() => {
         if (!cancelled) setComparisonFailedKey(previousKey);
       });
+
+    getTransactionsForMonth(twoMonthsAgo.year, twoMonthsAgo.month)
+      .then((result) => {
+        if (!cancelled) {
+          setTwoMonthsAgoResult({
+            key: twoMonthsAgoKey,
+            transactions: result.transactions,
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setTwoMonthsAgoFailedKey(twoMonthsAgoKey);
+      });
+
     getBudgetSummary(year, month)
       .then((summary) => {
         if (!cancelled) setBudgetResult({ key: monthKey, summary });
@@ -193,6 +247,9 @@ export function useDashboardData(
     previous.year,
     previous.month,
     previousKey,
+    twoMonthsAgo.year,
+    twoMonthsAgo.month,
+    twoMonthsAgoKey,
   ]);
 
   // ── Derived data ────────────────────────────────────────────────────────────
@@ -260,11 +317,58 @@ export function useDashboardData(
     [transactions, prevTransactions, categoryMap, year, month, now]
   );
 
-  /** Previous month's income and spend, for the cash flow card's comparison. */
+  /** Current and prior 2 months' income and spend for the 3-month cash flow chart. */
+  const currentMonthTotals = useMemo(
+    () => computeMonthTotals(transactions, categoryMap),
+    [transactions, categoryMap]
+  );
+
   const prevMonthTotals = useMemo(
     () => computeMonthTotals(prevTransactions, categoryMap),
     [prevTransactions, categoryMap]
   );
+
+  const twoMonthsAgoTotals = useMemo(
+    () => computeMonthTotals(twoMonthsAgoTransactions, categoryMap),
+    [twoMonthsAgoTransactions, categoryMap]
+  );
+
+  const cashFlowHistory = useMemo<CashFlowMonthPoint[]>(() => {
+    const entries: {
+      period: { year: number; month: number };
+      totals: MonthTotals;
+      isSelected: boolean;
+    }[] = [
+      { period: twoMonthsAgo, totals: twoMonthsAgoTotals, isSelected: false },
+      { period: previous, totals: prevMonthTotals, isSelected: false },
+      {
+        period: { year, month },
+        totals: currentMonthTotals,
+        isSelected: true,
+      },
+    ];
+
+    return entries.map(({ period, totals, isSelected }) => {
+      const key = monthKeyOf(period.year, period.month);
+      return {
+        monthKey: key,
+        label: MONTH_NAMES[period.month - 1].slice(0, 3),
+        fullLabel: formatMonthKey(key),
+        income: totals.income,
+        spend: totals.spend,
+        net: totals.income - totals.spend,
+        isSelected,
+      };
+    });
+  }, [
+    twoMonthsAgo,
+    twoMonthsAgoTotals,
+    previous,
+    prevMonthTotals,
+    year,
+    month,
+    currentMonthTotals,
+  ]);
 
   const recentTransactions = useMemo(
     () => getRecentTransactions(transactions),
@@ -329,6 +433,8 @@ export function useDashboardData(
     merchantTotals,
     cumulativeSpend,
     prevMonthTotals,
+    cashFlowHistory,
+    cashFlowHistoryLoading,
     recentTransactions,
     uncategorizedCount,
     quickStats,
