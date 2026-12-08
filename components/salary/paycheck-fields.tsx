@@ -64,7 +64,7 @@ export function PaycheckFields({
         />
       </div>
       {suggestions && (suggestions.previous || suggestions.estimate) && (
-        <div className="space-y-2 border-b border-bento-hairline pb-panel-row sm:col-span-2">
+        <div className="space-y-2 border-b border-border pb-panel-row sm:col-span-2">
           <div className="flex flex-wrap gap-2">
             {suggestions.previous && (
               <Button
@@ -103,7 +103,7 @@ export function PaycheckFields({
               </Button>
             )}
           </div>
-          <p role="status" className="text-xs text-bento-subtle">
+          <p role="status" className="text-xs text-muted-foreground">
             {source ??
               "Fill in amounts from a suggestion, then check them against your stub."}
           </p>

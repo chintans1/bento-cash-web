@@ -273,10 +273,12 @@ export function AppleCardImportCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         {isDemo ? (
-          <p className="text-bento-subtle">Apple Card CSV or PDF statement</p>
+          <p className="text-muted-foreground">
+            Apple Card CSV or PDF statement
+          </p>
         ) : (
           <>
-            <div className="rounded-2xl bg-bento-raised p-4 text-sm leading-6 text-bento-subtle">
+            <div className="rounded-2xl bg-muted p-4 text-sm leading-6 text-muted-foreground">
               <p className="font-medium text-foreground">
                 Get your Apple Card file
               </p>
@@ -290,7 +292,7 @@ export function AppleCardImportCard({
               <p className="mt-1">
                 Statements are also available at{" "}
                 <a
-                  className="text-bento-brand underline underline-offset-2"
+                  className="text-primary underline underline-offset-2"
                   href="https://card.apple.com"
                   target="_blank"
                   rel="noreferrer"
@@ -314,25 +316,25 @@ export function AppleCardImportCard({
             />
             <label
               htmlFor="apple-card-file"
-              className="flex min-h-24 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-bento-raised/40 px-4 py-5 text-center transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30 hover:border-bento-brand/50 hover:bg-bento-raised"
+              className="flex min-h-24 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-muted/40 px-4 py-5 text-center transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30 hover:border-primary/50 hover:bg-muted"
             >
               {fileName ? (
-                <FileText className="size-5 shrink-0 text-bento-brand" />
+                <FileText className="size-5 shrink-0 text-primary" />
               ) : (
-                <UploadCloud className="size-5 shrink-0 text-bento-brand" />
+                <UploadCloud className="size-5 shrink-0 text-primary" />
               )}
               <span className="text-sm font-medium">
                 {fileName || "Choose Apple Card CSV or PDF"}
               </span>
             </label>
-            <p className="-mt-3 text-xs text-bento-subtle">
+            <p className="-mt-3 text-xs text-muted-foreground">
               CSV is recommended. The file is read in this browser; the
               statement itself is not uploaded.
             </p>
             {busy && (
               <p
                 role="status"
-                className="flex items-center gap-2 text-sm text-bento-subtle"
+                className="flex items-center gap-2 text-sm text-muted-foreground"
               >
                 <LoaderCircle className="size-4 animate-spin" />
                 {phase === "importing"
@@ -350,9 +352,9 @@ export function AppleCardImportCard({
             {phase === "complete" && importedCount !== null && (
               <div
                 role="status"
-                className="rounded-2xl bg-bento-positive/10 p-5 text-center"
+                className="rounded-2xl bg-positive/10 p-5 text-center"
               >
-                <CheckCircle2 className="mx-auto size-7 text-bento-positive" />
+                <CheckCircle2 className="mx-auto size-7 text-positive" />
                 <p className="mt-2 font-heading text-lg font-medium">
                   {importedCount} transactions imported
                 </p>
@@ -375,7 +377,7 @@ export function AppleCardImportCard({
                     value={accountChoice}
                     disabled={busy}
                     onChange={(event) => changeAccount(event.target.value)}
-                    className="min-h-11 rounded-xl bg-bento-raised px-3 text-sm shadow-(--shadow-surface-outline) focus-visible:outline-2 focus-visible:outline-bento-brand"
+                    className="min-h-11 rounded-xl bg-muted px-3 text-sm inset-ring inset-ring-border focus-visible:outline-2 focus-visible:outline-primary"
                   >
                     <option value="new">Create a new Apple Card account</option>
                     {accounts.map((account) => (
@@ -384,7 +386,7 @@ export function AppleCardImportCard({
                       </option>
                     ))}
                   </select>
-                  <p className="text-xs text-pretty text-bento-subtle">
+                  <p className="text-xs text-pretty text-muted-foreground">
                     Historical transactions will not change the account&apos;s
                     current balance. Set its current balance separately in Lunch
                     Money.
@@ -400,14 +402,14 @@ export function AppleCardImportCard({
                   <h3 className="font-heading text-base font-medium">
                     Review transactions
                   </h3>
-                  <p className="text-sm text-bento-subtle tabular-nums">
+                  <p className="text-sm text-muted-foreground tabular-nums">
                     {selected.length} selected · {duplicates.size} matched ·{" "}
                     {formatCurrency(selectedTotal, "usd", true)} net
                   </p>
                 </div>
-                <div className="max-h-96 overflow-auto rounded-2xl shadow-(--shadow-surface-outline)">
+                <div className="max-h-96 overflow-auto rounded-2xl inset-ring inset-ring-border">
                   <table className="w-full min-w-125 text-left text-sm">
-                    <thead className="sticky top-0 bg-bento-raised text-xs text-bento-subtle">
+                    <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
                       <tr>
                         <th className="px-4 py-3">Import</th>
                         <th className="px-3 py-3">Date</th>
@@ -421,7 +423,7 @@ export function AppleCardImportCard({
                         return (
                           <tr
                             key={row.id}
-                            className={duplicate ? "text-bento-subtle" : ""}
+                            className={duplicate ? "text-muted-foreground" : ""}
                           >
                             <td className="px-4 py-3">
                               <input
@@ -430,7 +432,7 @@ export function AppleCardImportCard({
                                 checked={!duplicate && !excluded.has(row.id)}
                                 disabled={duplicate || busy}
                                 onChange={() => toggle(row.id)}
-                                className="size-4 accent-bento-brand"
+                                className="size-4 accent-primary"
                               />
                             </td>
                             <td className="px-3 py-3 whitespace-nowrap tabular-nums">
@@ -461,7 +463,7 @@ export function AppleCardImportCard({
                       onChange={(event) =>
                         setPdfConfirmed(event.target.checked)
                       }
-                      className="size-4 accent-bento-brand"
+                      className="size-4 accent-primary"
                     />
                     I checked these rows against my PDF statement.
                   </label>

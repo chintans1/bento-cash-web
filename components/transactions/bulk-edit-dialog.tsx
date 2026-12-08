@@ -25,7 +25,7 @@ function EditOption({
   children: ReactNode;
 }) {
   return (
-    <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium hover:bg-bento-raised has-disabled:cursor-default has-disabled:opacity-60">
+    <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium hover:bg-muted has-disabled:cursor-default has-disabled:opacity-60">
       <input
         type="checkbox"
         className="peer sr-only"
@@ -33,7 +33,7 @@ function EditOption({
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
       />
-      <span className="grid size-5 shrink-0 place-items-center rounded-md border border-bento-subtle/65 bg-card text-transparent peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-card">
+      <span className="grid size-5 shrink-0 place-items-center rounded-md border border-muted-foreground/65 bg-card text-transparent peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-card">
         <Check className="size-3.5" aria-hidden="true" />
       </span>
       {children}
@@ -109,20 +109,20 @@ export function BulkEditDialog({
       <DialogTitle className="pr-10 font-heading text-xl font-semibold">
         Edit selected transactions
       </DialogTitle>
-      <DialogDescription className="mt-1 text-sm text-bento-subtle">
+      <DialogDescription className="mt-1 text-sm text-muted-foreground">
         {transactions.length} selected for editing
         {hidden.length > 0 && ` · ${hidden.length} hidden from the list`}
       </DialogDescription>
       <details
         open={previewOpen ?? hidden.length > 0}
         onToggle={(event) => setPreviewOpen(event.currentTarget.open)}
-        className="mt-4 rounded-2xl border border-bento-hairline"
+        className="mt-4 rounded-2xl border border-border"
       >
-        <summary className="cursor-pointer rounded-2xl px-3 py-2.5 text-sm font-medium hover:bg-bento-raised">
+        <summary className="cursor-pointer rounded-2xl px-3 py-2.5 text-sm font-medium hover:bg-muted">
           Transactions in this edit
         </summary>
-        <div className="max-h-48 overflow-y-auto overscroll-contain border-t border-bento-hairline">
-          <ul className="divide-y divide-bento-hairline">
+        <div className="max-h-48 overflow-y-auto overscroll-contain border-t border-border">
+          <ul className="divide-y divide-border">
             {preview.map((transaction) => (
               <li
                 key={transaction.id}
@@ -134,14 +134,14 @@ export function BulkEditDialog({
                       transaction.original_name ||
                       "Unnamed transaction"}
                   </p>
-                  <p className="truncate text-bento-subtle">
+                  <p className="truncate text-muted-foreground">
                     {formatShortDate(transaction.date)}
                     {accountName(transaction) &&
                       ` · ${accountName(transaction)}`}
                   </p>
                 </div>
                 {!visibleIds.has(transaction.id) && (
-                  <span className="rounded-md bg-bento-raised px-1.5 py-0.5 text-bento-subtle">
+                  <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">
                     Hidden
                   </span>
                 )}
@@ -175,7 +175,7 @@ export function BulkEditDialog({
           void save();
         }}
       >
-        <div className="space-y-2 rounded-2xl border border-bento-hairline p-1.5">
+        <div className="space-y-2 rounded-2xl border border-border p-1.5">
           <EditOption
             checked={categoryId !== undefined}
             disabled={saving || linkedCount === transactions.length}
@@ -183,7 +183,7 @@ export function BulkEditDialog({
           >
             Set category
             <ListFilter
-              className="ml-auto size-4 text-bento-subtle"
+              className="ml-auto size-4 text-muted-foreground"
               aria-hidden="true"
             />
           </EditOption>
@@ -202,15 +202,18 @@ export function BulkEditDialog({
             />
           )}
           {linkedCount > 0 && (
-            <p className="px-3 pb-1 text-xs text-bento-subtle">
+            <p className="px-3 pb-1 text-xs text-muted-foreground">
               Recurring transactions keep their existing category.
             </p>
           )}
         </div>
-        <div className="space-y-2 rounded-2xl border border-bento-hairline p-2">
+        <div className="space-y-2 rounded-2xl border border-border p-2">
           <p className="flex min-h-7 items-center justify-between gap-3 px-2 text-sm font-medium">
             Tags to add{" "}
-            <TagIcon className="size-4 text-bento-subtle" aria-hidden="true" />
+            <TagIcon
+              className="size-4 text-muted-foreground"
+              aria-hidden="true"
+            />
           </p>
           <TagPicker
             tags={tags}
@@ -219,7 +222,7 @@ export function BulkEditDialog({
             onChange={setTagIds}
           />
         </div>
-        <div className="rounded-2xl border border-bento-hairline p-1.5">
+        <div className="rounded-2xl border border-border p-1.5">
           <EditOption
             checked={markReviewed}
             disabled={saving}
@@ -229,11 +232,11 @@ export function BulkEditDialog({
           </EditOption>
         </div>
         {error && (
-          <p role="alert" className="text-sm text-bento-negative">
+          <p role="alert" className="text-sm text-negative">
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2 border-t border-bento-hairline pt-4">
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
           <Button
             type="button"
             variant="ghost"

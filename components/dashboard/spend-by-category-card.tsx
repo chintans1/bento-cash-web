@@ -32,11 +32,13 @@ export function SpendByCategoryCard({
       </CardHeader>
       <CardContent>
         {loading ? (
-          <p className="text-sm text-bento-subtle">Loading…</p>
+          <p className="text-sm text-muted-foreground">Loading…</p>
         ) : error ? (
-          <p className="text-sm text-bento-danger">{error}</p>
+          <p className="text-sm text-destructive">{error}</p>
         ) : categoryTotals.length === 0 ? (
-          <p className="text-sm text-bento-subtle">No spending data found.</p>
+          <p className="text-sm text-muted-foreground">
+            No spending data found.
+          </p>
         ) : (
           <ul className="flex flex-col gap-1.5">
             {categoryTotals.map((cat) => (

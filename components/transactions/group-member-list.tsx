@@ -15,8 +15,8 @@ export function GroupMemberList({
   const [limit, setLimit] = useState(PAGE_SIZE);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-bento-hairline">
-      <ul className="divide-y divide-bento-hairline">
+    <div className="overflow-hidden rounded-2xl border border-border">
+      <ul className="divide-y divide-border">
         {transactions.slice(0, limit).map((transaction) => (
           <li
             key={transaction.id}
@@ -31,7 +31,7 @@ export function GroupMemberList({
                   transaction.original_name ||
                   "Unnamed transaction"}
               </p>
-              <p className="text-xs text-bento-subtle">
+              <p className="text-xs text-muted-foreground">
                 {formatShortDate(transaction.date)}
               </p>
             </div>
@@ -46,7 +46,7 @@ export function GroupMemberList({
         ))}
       </ul>
       {limit < transactions.length && (
-        <div className="border-t border-bento-hairline p-1">
+        <div className="border-t border-border p-1">
           <Button
             type="button"
             variant="ghost"
@@ -99,7 +99,7 @@ export function GroupMembers({ transaction }: { transaction: Transaction }) {
       <h3 className="mb-2 text-sm font-semibold">
         Transactions in this group
         {children && (
-          <span className="ml-2 font-normal text-bento-subtle tabular-nums">
+          <span className="ml-2 font-normal text-muted-foreground tabular-nums">
             {children.length}
           </span>
         )}
@@ -107,12 +107,12 @@ export function GroupMembers({ transaction }: { transaction: Transaction }) {
       {children?.length ? (
         <GroupMemberList transactions={children} />
       ) : children ? (
-        <p className="text-sm text-bento-subtle">
+        <p className="text-sm text-muted-foreground">
           No transactions in this group.
         </p>
       ) : current ? (
         <div className="flex flex-wrap items-center gap-2">
-          <p role="alert" className="text-sm text-bento-subtle">
+          <p role="alert" className="text-sm text-muted-foreground">
             Couldn’t load the group’s transactions.
           </p>
           <Button
@@ -125,7 +125,7 @@ export function GroupMembers({ transaction }: { transaction: Transaction }) {
           </Button>
         </div>
       ) : (
-        <p role="status" className="text-sm text-bento-subtle">
+        <p role="status" className="text-sm text-muted-foreground">
           Loading grouped transactions…
         </p>
       )}

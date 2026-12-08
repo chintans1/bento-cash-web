@@ -9,7 +9,7 @@ import {
 export const ACCOUNT_GROUPS = [
   { id: "checking", label: "Checking", color: "var(--cat-5)" },
   { id: "savings", label: "Savings", color: "var(--cat-4)" },
-  { id: "other-cash", label: "Other cash", color: "var(--bento-subtle)" },
+  { id: "other-cash", label: "Other cash", color: "var(--muted-foreground)" },
   ...INVESTMENT_GROUPS,
   { id: "other-assets", label: "Other assets", color: "var(--cat-3)" },
   { id: "credit", label: "Credit cards", color: "var(--cat-1)" },

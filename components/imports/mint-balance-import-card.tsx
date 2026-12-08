@@ -173,7 +173,7 @@ export function MintBalanceImportCard({
         </CardTitle>
         {!isDemo && (
           <CardAction>
-            <span className="inline-flex h-7 items-center rounded-full bg-bento-raised px-3 font-mono text-xs font-medium text-bento-subtle uppercase tabular-nums">
+            <span className="inline-flex h-7 items-center rounded-full bg-muted px-3 font-mono text-xs font-medium text-muted-foreground uppercase tabular-nums">
               {currency}
             </span>
           </CardAction>
@@ -182,7 +182,7 @@ export function MintBalanceImportCard({
 
       <CardContent className="flex flex-col gap-5">
         {isDemo ? (
-          <p className="text-bento-subtle">Mint Trends CSV</p>
+          <p className="text-muted-foreground">Mint Trends CSV</p>
         ) : (
           <>
             <div>
@@ -200,20 +200,20 @@ export function MintBalanceImportCard({
               />
 
               {fileName ? (
-                <div className="flex min-h-16 items-center gap-3 rounded-xl bg-bento-raised px-4 py-3 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-bento-brand/10 text-bento-brand">
+                <div className="flex min-h-16 items-center gap-3 rounded-xl bg-muted px-4 py-3 peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <FileCheck2 className="size-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{fileName}</p>
-                    <p className="mt-0.5 text-xs text-bento-subtle">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       Mint trends CSV
                     </p>
                   </div>
                   <label
                     htmlFor="mint-trends-file"
                     className={cn(
-                      "pointer-press inline-flex min-h-10 shrink-0 cursor-pointer items-center rounded-full px-4 text-sm font-medium shadow-(--shadow-surface-outline) transition-surface hover:bg-bento-surface",
+                      "pointer-press inline-flex min-h-10 shrink-0 cursor-pointer items-center rounded-full px-4 text-sm font-medium inset-ring inset-ring-border transition-colors hover:bg-card",
                       (busy || accountLoading) &&
                         "pointer-events-none opacity-50"
                     )}
@@ -225,24 +225,24 @@ export function MintBalanceImportCard({
                 <label
                   htmlFor="mint-trends-file"
                   className={cn(
-                    "group flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-bento-raised/50 px-5 py-6 text-center transition-dropzone peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30 hover:border-bento-brand/50 hover:bg-bento-raised",
+                    "group flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/50 px-5 py-6 text-center transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30 hover:border-primary/50 hover:bg-muted",
                     (busy || accountLoading) && "pointer-events-none opacity-50"
                   )}
                 >
                   <UploadCloud
-                    className="size-6 text-bento-brand"
+                    className="size-6 text-primary"
                     aria-hidden="true"
                   />
                   <span className="mt-3 text-sm font-medium">
                     Choose Mint trends CSV
                   </span>
-                  <span className="mt-1 text-xs text-pretty text-bento-subtle">
+                  <span className="mt-1 text-xs text-pretty text-muted-foreground">
                     DATES, Assets, Debts, NET · up to 2 MB
                   </span>
                 </label>
               )}
 
-              <p className="mt-2 text-xs text-pretty text-bento-subtle">
+              <p className="mt-2 text-xs text-pretty text-muted-foreground">
                 Imports monthly totals in your budget currency. The CSV stays in
                 your browser.
               </p>
@@ -259,7 +259,7 @@ export function MintBalanceImportCard({
             {phase === "loading" && (
               <div
                 role="status"
-                className="flex min-h-28 items-center justify-center gap-2 rounded-2xl bg-bento-raised text-sm text-bento-subtle"
+                className="flex min-h-28 items-center justify-center gap-2 rounded-2xl bg-muted text-sm text-muted-foreground"
               >
                 <LoaderCircle
                   className="size-4 animate-spin"
@@ -280,17 +280,17 @@ export function MintBalanceImportCard({
             {phase === "complete" && result ? (
               <div
                 role="status"
-                className="flex flex-col items-center gap-3 rounded-2xl bg-bento-positive/10 px-5 py-8 text-center"
+                className="flex flex-col items-center gap-3 rounded-2xl bg-positive/10 px-5 py-8 text-center"
               >
                 <CircleCheckBig
-                  className="size-8 text-bento-positive"
+                  className="size-8 text-positive"
                   aria-hidden="true"
                 />
                 <div>
                   <h3 className="font-heading text-lg font-medium">
                     Balance history imported
                   </h3>
-                  <p className="mt-1 text-sm text-bento-subtle">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     {result.monthsProcessed} months processed from{" "}
                     {formatMintMonth(result.firstMonth)}
                     {" through "}

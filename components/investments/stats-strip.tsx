@@ -1,7 +1,7 @@
 "use client";
 
 import { formatCurrency } from "@/lib/format";
-import { StatCard } from "@/components/stat-card";
+import { StatCard } from "@/components/ui/stat-card";
 
 type StatsStripProps = {
   investmentTotal: number;

@@ -49,7 +49,7 @@ export function CategoryRow({
   return (
     <li>
       <button
-        className="grid w-full grid-cols-category items-center gap-2 rounded-xl px-1 py-1 text-left transition-colors hover:bg-bento-raised"
+        className="grid w-full grid-cols-category items-center gap-2 rounded-xl px-1 py-1 text-left transition-colors hover:bg-muted"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
       >
@@ -79,20 +79,20 @@ export function CategoryRow({
 
         <ChevronDown
           className={cn(
-            "size-3.5 shrink-0 text-bento-subtle transition-transform duration-150 ease-out",
+            "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out",
             expanded && "rotate-180"
           )}
         />
       </button>
 
       <Collapsible open={expanded && topTxs.length > 0}>
-        <ul className="mt-1 mb-2 ml-4 flex flex-col gap-0.5 border-l-2 border-bento-hairline pl-3">
+        <ul className="mt-1 mb-2 ml-4 flex flex-col gap-0.5 border-l-2 border-border pl-3">
           {topTxs.map((tx) => (
             <li
               key={tx.id}
               className="flex items-center justify-between gap-2 rounded py-1 text-xs"
             >
-              <span className="truncate text-bento-subtle">{tx.payee}</span>
+              <span className="truncate text-muted-foreground">{tx.payee}</span>
               <span className="shrink-0 font-mono tabular-nums">
                 {formatCurrency(parseFloat(tx.amount), primaryCurrency, true)}
               </span>
@@ -102,7 +102,7 @@ export function CategoryRow({
             <li className="pt-1">
               <Link
                 href={`${transactionsHref}&category=${cat.id}`}
-                className="text-(length:--text-caption) text-bento-subtle hover:text-bento-default hover:underline"
+                className="text-(length:--text-caption) text-muted-foreground hover:text-foreground hover:underline"
               >
                 +{cat.txCount - topTxs.length} more →
               </Link>

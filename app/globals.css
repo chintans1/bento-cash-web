@@ -42,27 +42,17 @@
   --sidebar-border: oklch(0.925 0.005 214.3);
   --sidebar-ring: oklch(0.723 0.014 214.4);
 
-  /* Solid surfaces keep financial data legible in both themes. */
-  --surface-glass: var(--card);
-  --surface-raised: oklch(0.148 0.004 228.8 / 0.05);
-  --surface-hairline: oklch(0.148 0.004 228.8 / 0.09);
-  --surface-sheen: oklch(1 0 0 / 0.9);
-  --surface-shadow:
-    0 1px 1px oklch(0.148 0.004 228.8 / 0.03),
-    0 8px 20px -16px oklch(0.148 0.004 228.8 / 0.12);
-  /* Chart series. Light mode takes the darker steps of the same amber ramp —
-     --chart-1 is far too pale to read as a line on a white surface. */
+  /* Financial & chart tokens */
+  --positive: oklch(0.46 0.14 145);
+  --negative: oklch(0.577 0.245 27.325);
+  --warning-foreground: var(--color-amber-700);
+  /* Light mode uses the darker step of the amber ramp so lines read on white. */
   --series-1: var(--chart-4);
-  --series-2: var(--chart-3);
   --report-saved-line: #1d4ed8;
   /* How strongly a category color tints its chip; dark needs more to read. */
   --chip-tint: 26%;
 
-  --positive: oklch(0.46 0.14 145);
-  --negative: oklch(0.577 0.245 27.325);
-
-  /* Category accents — the dashboard's original spend colors, now tokens so
-     charts, chips and icons all pull from one place. */
+  /* Category accents — hashed stably from category/merchant names. */
   --cat-1: #e85d4a;
   --cat-2: #f97316;
   --cat-3: #eab308;
@@ -105,19 +95,12 @@
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.56 0.021 213.5);
 
-  --surface-glass: var(--card);
-  --surface-raised: oklch(1 0 0 / 0.06);
-  --surface-hairline: oklch(1 0 0 / 0.1);
-  --surface-sheen: oklch(1 0 0 / 0.09);
-  --surface-shadow:
-    0 1px 2px oklch(0 0 0 / 0.35), 0 18px 40px -20px oklch(0 0 0 / 0.7);
-  --series-1: var(--chart-1);
-  --series-2: var(--chart-2);
-  --report-saved-line: #60a5fa;
-  --chip-tint: 34%;
-
   --positive: oklch(0.78 0.145 163.5);
   --negative: oklch(0.704 0.191 22.216);
+  --warning-foreground: var(--color-amber-300);
+  --series-1: var(--chart-1);
+  --report-saved-line: #60a5fa;
+  --chip-tint: 34%;
 
   --cat-1: #f2745f;
   --cat-2: #fb923c;
@@ -128,41 +111,49 @@
   --cat-7: #f472b6;
 }
 
-/* Semantic tokens — use these in app code instead of raw shadcn variables */
-:root {
-  --bento-base: var(--background);
-  --bento-surface: var(--card);
-  --bento-default: var(--foreground);
-  --bento-subtle: var(--muted-foreground);
-  --bento-hairline: var(--border);
-  --bento-brand: var(--primary);
-  --bento-brand-fg: var(--primary-foreground);
-  --bento-control: var(--secondary);
-  --bento-control-fg: var(--secondary-foreground);
-  --bento-danger: var(--destructive);
-  --bento-muted: var(--muted);
-  --bento-glass: var(--surface-glass);
-  --bento-raised: var(--surface-raised);
-  --bento-positive: var(--positive);
-  --bento-negative: var(--negative);
-}
-
 @theme inline {
-  --color-bento-base: var(--bento-base);
-  --color-bento-surface: var(--bento-surface);
-  --color-bento-default: var(--bento-default);
-  --color-bento-subtle: var(--bento-subtle);
-  --color-bento-hairline: var(--bento-hairline);
-  --color-bento-brand: var(--bento-brand);
-  --color-bento-brand-fg: var(--bento-brand-fg);
-  --color-bento-control: var(--bento-control);
-  --color-bento-control-fg: var(--bento-control-fg);
-  --color-bento-danger: var(--bento-danger);
-  --color-bento-muted: var(--bento-muted);
-  --color-bento-glass: var(--bento-glass);
-  --color-bento-raised: var(--bento-raised);
-  --color-bento-positive: var(--bento-positive);
-  --color-bento-negative: var(--bento-negative);
+  --font-sans: var(--font-sans);
+  --font-heading: var(--font-heading);
+
+  /* Standard shadcn semantic colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Minimal financial & category tokens */
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-warning: var(--color-amber-500);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-series-1: var(--series-1);
   --color-cat-1: var(--cat-1);
   --color-cat-2: var(--cat-2);
   --color-cat-3: var(--cat-3);
@@ -170,39 +161,18 @@
   --color-cat-5: var(--cat-5);
   --color-cat-6: var(--cat-6);
   --color-cat-7: var(--cat-7);
-  --font-sans: var(--font-sans);
-  --font-heading: var(--font-heading);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
+  --color-item-tint: color-mix(
+    in oklab,
+    var(--item-color) var(--chip-tint),
+    transparent
+  );
+  --color-item-ink: color-mix(
+    in oklab,
+    var(--item-color) 80%,
+    var(--foreground)
+  );
+
+  /* Radii & typography scale */
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -211,15 +181,24 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --text-micro: 10px;
+  --text-caption: 11px;
+  --tracking-eyebrow: 0.14em;
+  --tracking-stat: 0.12em;
+  --ease-expand: cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-/* Shared solid panels with a quiet hairline and a shallow shadow. */
-@utility glass {
-  background-color: var(--surface-glass);
-  box-shadow:
-    var(--surface-shadow),
-    inset 0 0 0 1px var(--surface-hairline),
-    inset 0 1px 0 0 var(--surface-sheen);
+/* Shared page and panel density. Keep local spacing for content and controls. */
+@theme static {
+  --spacing-page-gutter: 1rem;
+  --spacing-page-gutter-wide: 1.5rem;
+  --spacing-page-end: 2rem;
+  --spacing-page-gap: 1rem;
+  --spacing-panel: 1.125rem;
+  --spacing-panel-compact: 0.875rem;
+  --spacing-panel-gap: 0.875rem;
+  --spacing-panel-row: 0.625rem;
+  --container-page-sidebar: 56rem;
 }
 
 [data-slot="sheet-overlay"] {
@@ -284,42 +263,7 @@
   }
 }
 
-/* Compact labels and shared visual tokens retain the existing UI scale. */
-@theme inline {
-  --text-micro: 10px;
-  --text-caption: 11px;
-  --tracking-eyebrow: 0.14em;
-  --tracking-stat: 0.12em;
-  --ease-expand: cubic-bezier(0.25, 1, 0.5, 1);
-  --color-series-1: var(--series-1);
-  --color-footer-brand: #44958c;
-  --color-warning: var(--color-amber-500);
-  --color-warning-foreground: var(--warning-foreground);
-  --shadow-surface-outline: inset 0 0 0 1px var(--surface-hairline);
-  --shadow-brand-outline: inset 0 0 0 1px var(--bento-brand);
-  --shadow-category-outline: 0 0 0 2px var(--bento-hairline);
-}
-
-:root {
-  --warning-foreground: var(--color-amber-700);
-}
-.dark {
-  --warning-foreground: var(--color-amber-300);
-}
-
-/* Shared page and panel density. Keep local spacing for content and controls. */
-@theme static {
-  --spacing-page-gutter: 1rem;
-  --spacing-page-gutter-wide: 1.5rem;
-  --spacing-page-end: 2rem;
-  --spacing-page-gap: 1rem;
-  --spacing-panel: 1.125rem;
-  --spacing-panel-compact: 0.875rem;
-  --spacing-panel-gap: 0.875rem;
-  --spacing-panel-row: 0.625rem;
-  --container-page-sidebar: 56rem;
-}
-
+/* Shared layout contracts */
 @utility card-inset {
   --card-spacing: var(--spacing-panel);
 
@@ -327,10 +271,17 @@
     --card-spacing: var(--spacing-panel-compact);
   }
 }
-
-/* Layout contracts shared by responsive pages and component primitives. */
+@utility grid-cols-page-sidebar {
+  grid-template-columns: minmax(0, 1fr) calc(var(--spacing) * 90);
+}
 @utility grid-cols-settings {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+@utility grid-cols-performance {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+@utility grid-cols-category {
+  grid-template-columns: minmax(0, 1fr) auto 1rem;
 }
 @utility grid-cols-transaction-search {
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -340,22 +291,6 @@
 }
 @utility grid-cols-transaction-toolbar {
   grid-template-columns: auto minmax(0, 1fr) auto;
-}
-@utility max-h-transaction-summary {
-  max-height: calc(100dvh - 2 * var(--spacing-page-gap));
-}
-@utility grid-cols-performance {
-  grid-template-columns: minmax(0, 1fr) auto auto;
-}
-
-@utility grid-cols-page-sidebar {
-  grid-template-columns: minmax(0, 1fr) calc(var(--spacing) * 90);
-}
-@utility grid-cols-category {
-  grid-template-columns: minmax(0, 1fr) auto 1rem;
-}
-@utility grid-cols-icon-content {
-  grid-template-columns: auto 1fr;
 }
 @utility grid-cols-transaction {
   grid-template-columns: 2rem minmax(0, 1fr) 2rem 2rem;
@@ -368,6 +303,9 @@
     2rem minmax(0, 1fr) minmax(8rem, 20%)
     4rem 6.5rem 2rem 2rem;
 }
+@utility max-h-transaction-summary {
+  max-height: calc(100dvh - 2 * var(--spacing-page-gap));
+}
 @utility max-w-viewport-inset {
   max-width: calc(100vw - 2rem);
 }
@@ -376,138 +314,6 @@
 }
 @utility rounded-inherit {
   border-radius: inherit;
-}
-
-/* Keep transitions limited to the properties each interaction changes. */
-@utility transition-control {
-  transition-property: color, background-color, scale;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-field {
-  transition-property: color, background-color, box-shadow;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-progress {
-  transition-property: width, background-color;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-link {
-  transition-property: color, scale;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-segmented {
-  transition-property: color, background-color, box-shadow, scale;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-surface {
-  transition-property: background-color, scale;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-dropzone {
-  transition-property: background-color, border-color, scale;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-selection {
-  transition-property: background-color, box-shadow, scale;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-card {
-  transition-property: transform, box-shadow;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-icon {
-  transition-property: opacity, scale, filter;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-row {
-  transition-property: background-color, opacity;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-editable {
-  transition-property: color, background-color, border-color;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-category {
-  transition-property: box-shadow, scale;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility transition-width {
-  transition-property: width;
-  transition-timing-function: var(
-    --tw-ease,
-    var(--default-transition-timing-function)
-  );
-  transition-duration: var(--tw-duration, var(--default-transition-duration));
-}
-@utility content-empty {
-  --tw-content: "";
-  content: var(--tw-content);
-}
-
-/* Category and merchant colors share the same tint and contrast treatment. */
-@theme inline {
-  --color-item-tint: color-mix(
-    in oklab,
-    var(--item-color) var(--chip-tint),
-    transparent
-  );
-  --color-item-ink: color-mix(
-    in oklab,
-    var(--item-color) 80%,
-    var(--foreground)
-  );
 }
 @utility category-chip-outline {
   box-shadow: inset 0 0 0 1px
@@ -533,12 +339,19 @@
     transition-duration: 100ms;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .pointer-press:active {
     scale: 1;
   }
   .popup-transition {
     transform: none !important;
+  }
+  :active {
+    scale: 1 !important;
+  }
+  [data-slot="sheet-content"] {
+    translate: none !important;
   }
 }
 
@@ -550,12 +363,4 @@ html[data-input-modality="keyboard"] *::after {
 }
 html[data-input-modality="keyboard"] :active {
   scale: 1 !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  :active {
-    scale: 1 !important;
-  }
-  [data-slot="sheet-content"] {
-    translate: none !important;
-  }
 }

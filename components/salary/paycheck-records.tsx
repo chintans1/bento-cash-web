@@ -46,7 +46,7 @@ export function PaycheckRecords({
   return (
     <section
       aria-labelledby={titleId}
-      className="space-y-3 border-t border-bento-hairline pt-panel"
+      className="space-y-3 border-t border-border pt-panel"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={titleId} className="font-medium">
@@ -67,12 +67,12 @@ export function PaycheckRecords({
           </Button>
         )}
       </div>
-      <p className="text-sm text-bento-subtle">
+      <p className="text-sm text-muted-foreground">
         Enter the current amounts from each pay stub. A check can include
         multiple bank deposits.
       </p>
       {editor && (
-        <div className="space-y-3 rounded-2xl bg-bento-raised p-3">
+        <div className="space-y-3 rounded-2xl bg-muted p-3">
           <PaycheckFields
             key={editor.index}
             check={editor.check}
@@ -110,14 +110,14 @@ export function PaycheckRecords({
             </div>
           </div>
           {error && (
-            <p role="alert" className="text-sm text-bento-negative">
+            <p role="alert" className="text-sm text-negative">
               {error}
             </p>
           )}
         </div>
       )}
       {records.length > 0 && (
-        <ul className="max-h-48 divide-y divide-bento-hairline overflow-y-auto">
+        <ul className="max-h-48 divide-y divide-border overflow-y-auto">
           {records.map((check, index) => (
             <li
               key={index}

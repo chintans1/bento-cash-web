@@ -193,12 +193,12 @@ export function TransactionFilters({
             fieldStyles,
             compactFieldStyles,
             styles.control,
-            "pointer-press order-3 flex shrink-0 items-center gap-1.5 px-2.5 text-xs font-medium hover:bg-bento-raised data-popup-open:bg-bento-raised md:text-xs [&>svg:last-child]:hidden"
+            "pointer-press order-3 flex shrink-0 items-center gap-1.5 px-2.5 text-xs font-medium hover:bg-muted data-popup-open:bg-muted md:text-xs [&>svg:last-child]:hidden"
           )}
         >
           <ListFilter
             aria-hidden="true"
-            className="size-3.5 text-bento-subtle"
+            className="size-3.5 text-muted-foreground"
           />
           Filter
         </ComboboxTrigger>
@@ -208,7 +208,7 @@ export function TransactionFilters({
           className={cn(styles.popup, "w-72 min-w-0")}
           finalFocus={() => anchorChip?.element ?? true}
         >
-          <div className="border-b border-bento-hairline/60 p-1.5">
+          <div className="border-b border-border/60 p-1.5">
             <ComboboxInput
               showTrigger={false}
               aria-label={searchLabel}
@@ -252,7 +252,7 @@ export function TransactionFilters({
                     <Icon
                       aria-hidden="true"
                       className={cn(
-                        "size-3.5 shrink-0 text-bento-subtle",
+                        "size-3.5 shrink-0 text-muted-foreground",
                         item.kind === "back" && [
                           styles.navigationIcon,
                           styles.backIcon,
@@ -263,7 +263,7 @@ export function TransactionFilters({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{item.name}</span>
                     {detail && (
-                      <span className="block truncate text-xs font-normal text-bento-subtle">
+                      <span className="block truncate text-xs font-normal text-muted-foreground">
                         {detail}
                       </span>
                     )}
@@ -273,7 +273,7 @@ export function TransactionFilters({
                       aria-hidden="true"
                       className={cn(
                         styles.navigationIcon,
-                        "absolute right-2 size-3.5 text-bento-subtle"
+                        "absolute right-2 size-3.5 text-muted-foreground"
                       )}
                     />
                   )}
@@ -301,7 +301,7 @@ export function TransactionFilters({
           {activeFilters.map(({ type, name, clear }) => (
             <div
               key={type}
-              className="flex h-8 max-w-full min-w-0 items-stretch rounded-compact-control border border-bento-hairline bg-input/50 text-xs"
+              className="flex h-8 max-w-full min-w-0 items-stretch rounded-compact-control border border-border bg-input/50 text-xs"
             >
               <button
                 type="button"
@@ -309,7 +309,7 @@ export function TransactionFilters({
                 aria-expanded={open && anchorChip?.type === type}
                 className={cn(
                   styles.control,
-                  "pointer-press flex min-w-0 items-center gap-1.5 rounded-l-compact-control px-2.5 hover:bg-bento-raised aria-expanded:bg-bento-raised"
+                  "pointer-press flex min-w-0 items-center gap-1.5 rounded-l-compact-control px-2.5 hover:bg-muted aria-expanded:bg-muted"
                 )}
                 onClick={(event) => {
                   setAnchorChip({ type, element: event.currentTarget });
@@ -320,7 +320,9 @@ export function TransactionFilters({
                 }}
               >
                 {type === "category" && <FilterCategoryIcon name={name} />}
-                <span className="text-bento-subtle">{filterLabels[type]}</span>
+                <span className="text-muted-foreground">
+                  {filterLabels[type]}
+                </span>
                 <span className="truncate font-medium">{name}</span>
               </button>
               <button
@@ -328,7 +330,7 @@ export function TransactionFilters({
                 aria-label={`Remove ${type} filter: ${name}`}
                 className={cn(
                   styles.control,
-                  "pointer-press grid w-7 shrink-0 place-items-center rounded-r-compact-control border-l border-bento-hairline text-bento-subtle hover:bg-bento-raised hover:text-bento-default"
+                  "pointer-press grid w-7 shrink-0 place-items-center rounded-r-compact-control border-l border-border text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
                 onClick={() => {
                   triggerRef.current?.focus();

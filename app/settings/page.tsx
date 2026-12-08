@@ -108,7 +108,7 @@ export default function SettingsPage() {
         <div className="flex min-w-0 flex-col gap-page-gap">
           <Card className="w-full">
             {accountLoading ? (
-              <CardContent className="flex min-h-64 items-center justify-center text-sm text-bento-subtle">
+              <CardContent className="flex min-h-64 items-center justify-center text-sm text-muted-foreground">
                 Loading budget…
               </CardContent>
             ) : lunchMoneyUser ? (
@@ -118,28 +118,28 @@ export default function SettingsPage() {
                 </CardHeader>
                 <CardContent className="flex flex-col gap-panel-gap">
                   <div className="flex items-center gap-3">
-                    <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-bento-brand/10 font-heading text-sm font-semibold text-bento-brand">
+                    <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 font-heading text-sm font-semibold text-primary">
                       {initials(lunchMoneyUser.name)}
                     </div>
                     <div className="min-w-0">
                       <p className="truncate font-heading text-lg font-medium">
                         {lunchMoneyUser.name}
                       </p>
-                      <p className="truncate text-sm text-bento-subtle">
+                      <p className="truncate text-sm text-muted-foreground">
                         {lunchMoneyUser.budget_name}
                       </p>
                     </div>
                   </div>
 
-                  <dl className="divide-y divide-border rounded-xl bg-bento-raised px-4 text-sm">
+                  <dl className="divide-y divide-border rounded-xl bg-muted px-4 text-sm">
                     <div className="flex min-h-11 items-center justify-between gap-4 py-2">
-                      <dt className="shrink-0 text-bento-subtle">Email</dt>
+                      <dt className="shrink-0 text-muted-foreground">Email</dt>
                       <dd className="truncate font-medium">
                         {lunchMoneyUser.email}
                       </dd>
                     </div>
                     <div className="flex min-h-11 items-center justify-between gap-4 py-2">
-                      <dt className="text-bento-subtle">Currency</dt>
+                      <dt className="text-muted-foreground">Currency</dt>
                       <dd className="font-mono font-medium uppercase tabular-nums">
                         {lunchMoneyUser.primary_currency}
                       </dd>
@@ -148,7 +148,7 @@ export default function SettingsPage() {
                 </CardContent>
               </>
             ) : (
-              <CardContent className="flex min-h-64 items-center justify-center text-sm text-bento-subtle">
+              <CardContent className="flex min-h-64 items-center justify-center text-sm text-muted-foreground">
                 Not connected
               </CardContent>
             )}
@@ -159,12 +159,12 @@ export default function SettingsPage() {
               <CardTitle className="text-lg">Cash reserve</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-3 rounded-xl bg-bento-raised p-3">
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-muted p-3">
                 <div className="min-w-0">
                   <label htmlFor="savings-months" className="block font-medium">
                     Emergency fund
                   </label>
-                  <p className="mt-1 text-xs text-pretty text-bento-subtle">
+                  <p className="mt-1 text-xs text-pretty text-muted-foreground">
                     Target months of average expenses
                   </p>
                 </div>
@@ -184,12 +184,12 @@ export default function SettingsPage() {
                     }
                     className="h-10 w-14 appearance-none px-2 py-0 text-center font-mono text-base leading-none tabular-nums [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
                   />
-                  <span className="text-sm text-bento-subtle">months</span>
+                  <span className="text-sm text-muted-foreground">months</span>
                 </div>
               </div>
               <p
                 id="savings-months-help"
-                className="text-sm leading-relaxed text-pretty text-bento-subtle"
+                className="text-sm leading-relaxed text-pretty text-muted-foreground"
               >
                 Checking always keeps one additional month for cash flow. Choose
                 1–24 whole months; changes save automatically.
@@ -204,7 +204,7 @@ export default function SettingsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-xl">
                   <WalletCards
-                    className="size-5 text-bento-brand"
+                    className="size-5 text-primary"
                     strokeWidth={1.5}
                   />
                   Lunch Money budgets
@@ -227,11 +227,11 @@ export default function SettingsPage() {
                   return (
                     <div
                       key={connection.id}
-                      className="flex min-h-16 items-center gap-3 rounded-2xl bg-bento-raised p-3 shadow-(--shadow-surface-outline)"
+                      className="flex min-h-16 items-center gap-3 rounded-2xl bg-muted p-3 inset-ring inset-ring-border"
                     >
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-bento-surface shadow-sm">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card shadow-sm">
                         <KeyRound
-                          className="size-4 text-bento-brand"
+                          className="size-4 text-primary"
                           strokeWidth={1.5}
                         />
                       </div>
@@ -270,14 +270,14 @@ export default function SettingsPage() {
                           setRemoveTarget(connection);
                         }}
                       >
-                        <Trash2 className="text-bento-subtle" />
+                        <Trash2 className="text-muted-foreground" />
                       </Button>
                     </div>
                   );
                 })}
-                <p className="mt-2 flex items-start gap-2 text-xs leading-5 text-bento-subtle">
+                <p className="mt-2 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
                   <ShieldCheck
-                    className="mt-0.5 size-3.5 shrink-0 text-bento-brand"
+                    className="mt-0.5 size-3.5 shrink-0 text-primary"
                     strokeWidth={1.5}
                   />
                   Lunch Money tokens are encrypted at rest and used by the
@@ -299,7 +299,7 @@ export default function SettingsPage() {
           <DialogTitle className="font-heading text-2xl font-semibold">
             Remove {removeTarget?.label}?
           </DialogTitle>
-          <DialogDescription className="mt-2 text-sm leading-6 text-bento-subtle">
+          <DialogDescription className="mt-2 text-sm leading-6 text-muted-foreground">
             Bento Cash will delete the encrypted credential and settings for
             this connection. You&apos;ll need to connect it again to restore
             access.

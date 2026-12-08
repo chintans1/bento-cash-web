@@ -88,10 +88,9 @@ export const TransactionRow = memo(function TransactionRow({
       data-tx-row
       data-tx-id={tx.id}
       className={cn(
-        "group/row cursor-pointer transition-row hover:bg-bento-raised/60 has-[:focus-visible]:bg-bento-raised/60",
+        "group/row cursor-pointer transition-colors hover:bg-muted/60 has-[:focus-visible]:bg-muted/60",
         tx.is_pending && !structurallyLocked && "opacity-70 hover:opacity-100",
-        selected &&
-          "bg-bento-raised hover:bg-bento-raised has-[:focus-visible]:bg-bento-raised"
+        selected && "bg-muted hover:bg-muted has-[:focus-visible]:bg-muted"
       )}
       onClick={(event) => {
         const target = event.target;
@@ -109,7 +108,7 @@ export const TransactionRow = memo(function TransactionRow({
       >
         {tx.is_pending ? (
           <span
-            className="flex size-8 items-center justify-center text-bento-subtle"
+            className="flex size-8 items-center justify-center text-muted-foreground"
             title="Pending"
           >
             <Clock3 className="size-3.5" aria-hidden="true" />
@@ -120,15 +119,15 @@ export const TransactionRow = memo(function TransactionRow({
             type="button"
             aria-label={`${selected ? "Deselect" : "Select"} ${payee || "transaction"}`}
             aria-pressed={selected}
-            className="flex size-8 items-center justify-center rounded-full transition-colors hover:bg-bento-raised focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
+            className="flex size-8 items-center justify-center rounded-full transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
             onClick={() => onSelect(tx.id, !selected)}
           >
             <span
               className={cn(
-                "flex size-3.5 items-center justify-center rounded border transition-editable",
+                "flex size-3.5 items-center justify-center rounded border transition-colors",
                 selected
-                  ? "border-bento-brand bg-bento-brand text-bento-brand-fg"
-                  : "border-bento-hairline"
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border"
               )}
             >
               {selected && <Check className="size-3" />}
@@ -149,8 +148,8 @@ export const TransactionRow = memo(function TransactionRow({
           >
             <span
               className={cn(
-                "flex size-6 items-center justify-center rounded-full transition-category group-hover/details:shadow-(--shadow-category-outline)",
-                usesCategoryColor ? "bg-item-tint" : "bg-bento-muted"
+                "flex size-6 items-center justify-center rounded-full ring-border transition-shadow group-hover/details:ring-2",
+                usesCategoryColor ? "bg-item-tint" : "bg-muted"
               )}
             >
               <CategoryIcon
@@ -160,7 +159,7 @@ export const TransactionRow = memo(function TransactionRow({
                   {
                     "--item-color": usesCategoryColor
                       ? color
-                      : "var(--bento-subtle)",
+                      : "var(--muted-foreground)",
                   } as React.CSSProperties
                 }
               />
@@ -171,7 +170,7 @@ export const TransactionRow = memo(function TransactionRow({
               {structurallyLocked ? (
                 <span
                   title={payee}
-                  className="min-w-0 truncate px-1.5 py-0.5 text-sm font-medium text-bento-default"
+                  className="min-w-0 truncate px-1.5 py-0.5 text-sm font-medium text-foreground"
                 >
                   {payee || "Transaction"}
                 </span>
@@ -193,40 +192,40 @@ export const TransactionRow = memo(function TransactionRow({
                 <Repeat2
                   role="img"
                   aria-label="Recurring"
-                  className="-ml-1 size-3.5 shrink-0 text-bento-subtle"
+                  className="-ml-1 size-3.5 shrink-0 text-muted-foreground"
                 />
               )}
               {structurallyLocked && (
                 <LockKeyhole
                   role="img"
                   aria-label="Read-only"
-                  className="size-3 shrink-0 text-bento-subtle"
+                  className="size-3 shrink-0 text-muted-foreground"
                 />
               )}
               {tx.status === "delete_pending" && (
                 <AlertTriangle
                   aria-label="Needs attention"
-                  className="size-3.5 shrink-0 text-bento-danger"
+                  className="size-3.5 shrink-0 text-destructive"
                 />
               )}
               {tx.is_group_parent && <Badge variant="secondary">Group</Badge>}
               {tx.split_parent_id != null && (
                 <Badge variant="secondary">Split</Badge>
               )}
-              <span className="ml-auto shrink-0 text-xs text-bento-subtle tabular-nums @xl/ledger:hidden">
+              <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums @xl/ledger:hidden">
                 {date}
               </span>
             </div>
             {accountName && (
               <span
                 title={accountName}
-                className="hidden truncate px-1.5 text-xs leading-4 text-bento-subtle @xl/ledger:block"
+                className="hidden truncate px-1.5 text-xs leading-4 text-muted-foreground @xl/ledger:block"
               >
                 {accountName}
               </span>
             )}
             {error && (
-              <p role="alert" className="px-1.5 text-xs text-bento-negative">
+              <p role="alert" className="px-1.5 text-xs text-negative">
                 {error}
               </p>
             )}
@@ -237,14 +236,14 @@ export const TransactionRow = memo(function TransactionRow({
           {accountName && (
             <span
               title={accountName}
-              className="min-w-0 flex-3 truncate pl-1.5 text-xs text-bento-subtle @xl/ledger:hidden"
+              className="min-w-0 flex-3 truncate pl-1.5 text-xs text-muted-foreground @xl/ledger:hidden"
             >
               {accountName}
             </span>
           )}
           <div className="min-w-0 flex-2 @xl/ledger:col-start-3 @xl/ledger:row-start-1">
             {structurallyLocked ? (
-              <span className="block truncate px-2 text-xs text-bento-default">
+              <span className="block truncate px-2 text-xs text-foreground">
                 {categoryName}
               </span>
             ) : (
@@ -262,14 +261,14 @@ export const TransactionRow = memo(function TransactionRow({
             )}
           </div>
 
-          <span className="hidden text-center text-xs text-bento-subtle tabular-nums @xl/ledger:col-start-4 @xl/ledger:row-start-1 @xl/ledger:block">
+          <span className="hidden text-center text-xs text-muted-foreground tabular-nums @xl/ledger:col-start-4 @xl/ledger:row-start-1 @xl/ledger:block">
             {date}
           </span>
 
           <span
             className={cn(
               "shrink-0 justify-self-end text-right font-mono text-xs font-medium whitespace-nowrap tabular-nums @xl/ledger:col-start-5 @xl/ledger:row-start-1 @xl/ledger:text-sm",
-              isCredit && !tx.is_pending && "text-bento-positive"
+              isCredit && !tx.is_pending && "text-positive"
             )}
           >
             {isCredit ? "+" : "−"}
@@ -297,14 +296,11 @@ export const TransactionRow = memo(function TransactionRow({
               title={reviewed ? "Reviewed · read-only" : "Read-only"}
             >
               {reviewed ? (
-                <Check
-                  aria-hidden="true"
-                  className="size-3.5 text-bento-positive"
-                />
+                <Check aria-hidden="true" className="size-3.5 text-positive" />
               ) : (
                 <LockKeyhole
                   aria-hidden="true"
-                  className="size-3.5 text-bento-subtle"
+                  className="size-3.5 text-muted-foreground"
                 />
               )}
               <span className="sr-only">
@@ -320,8 +316,8 @@ export const TransactionRow = memo(function TransactionRow({
               aria-label={reviewed ? "Mark unreviewed" : "Mark reviewed"}
               onClick={() => onReview(tx.id, !reviewed)}
               className={cn(
-                reviewed && "text-bento-positive hover:text-bento-positive",
-                unreviewed && "text-bento-subtle hover:text-bento-default"
+                reviewed && "text-positive hover:text-positive",
+                unreviewed && "text-muted-foreground hover:text-foreground"
               )}
             >
               {reviewed ? (

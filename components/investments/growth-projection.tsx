@@ -5,6 +5,7 @@ import { Line, LineChart, XAxis, YAxis } from "recharts";
 import {
   ChartContainer,
   ChartTooltip,
+  ChartTooltipFrame,
   type ChartConfig,
 } from "@/components/ui/chart";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,14 +24,14 @@ const RATES = [
     key: "conservative",
     label: "5% / yr",
     rate: 0.05,
-    color: "var(--bento-subtle)",
+    color: "var(--muted-foreground)",
   },
   { key: "moderate", label: "7% / yr", rate: 0.07, color: "var(--series-1)" },
   {
     key: "optimistic",
     label: "10% / yr",
     rate: 0.1,
-    color: "var(--bento-positive)",
+    color: "var(--positive)",
   },
 ] as const;
 
@@ -196,7 +197,7 @@ export function GrowthProjection({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <CardTitle className="text-lg">Growth Projection</CardTitle>
-            <p className="mt-0.5 text-sm text-bento-subtle">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               Starting from{" "}
               <span className="font-mono tabular-nums">
                 {formatCurrency(currentPortfolio, primaryCurrency, false)}
@@ -206,12 +207,12 @@ export function GrowthProjection({
           <div className="flex flex-col items-end gap-1">
             <label
               htmlFor="monthly-contribution"
-              className="text-xs text-bento-subtle"
+              className="text-xs text-muted-foreground"
             >
               Monthly contribution
             </label>
             <div className="flex items-center gap-1">
-              <span className="font-mono text-sm text-bento-subtle select-none">
+              <span className="font-mono text-sm text-muted-foreground select-none">
                 {primaryCurrency.toUpperCase()}
               </span>
               <Input
@@ -234,7 +235,7 @@ export function GrowthProjection({
             </div>
             {estimatedContrib !== null && (
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-bento-subtle">
+                <span className="text-xs text-muted-foreground">
                   Est.{" "}
                   <span className="tabular-nums">
                     {formatCurrency(
@@ -260,7 +261,7 @@ export function GrowthProjection({
                     changeMonthly(String(Math.round(estimatedContrib)))
                   }
                   aria-label="Use estimated monthly contribution"
-                  className="pointer-press min-h-10 min-w-10 rounded px-1 text-xs font-medium text-bento-default transition-colors hover:underline"
+                  className="pointer-press min-h-10 min-w-10 rounded px-1 text-xs font-medium text-foreground transition-colors hover:underline"
                 >
                   Use
                 </button>
@@ -289,12 +290,12 @@ export function GrowthProjection({
               width={44}
             />
             <ChartTooltip
-              cursor={{ stroke: "var(--bento-hairline)" }}
+              cursor={{ stroke: "var(--border)" }}
               content={({ active, payload, label }) => {
                 if (!active || !payload?.length) return null;
                 return (
-                  <div className="rounded-xl glass px-2.5 py-1.5 text-xs">
-                    <p className="mb-1 text-bento-subtle">
+                  <ChartTooltipFrame>
+                    <p className="mb-1 text-muted-foreground">
                       {label === 0 ? "Today" : `Year ${label}`}
                     </p>
                     {RATES.map(({ key, label: rateLabel, color }) => {
@@ -313,7 +314,9 @@ export function GrowthProjection({
                               } as React.CSSProperties
                             }
                           />
-                          <span className="text-bento-subtle">{rateLabel}</span>
+                          <span className="text-muted-foreground">
+                            {rateLabel}
+                          </span>
                           <span className="ml-auto font-medium">
                             {formatCurrency(
                               Number(entry.value),
@@ -323,7 +326,7 @@ export function GrowthProjection({
                         </p>
                       );
                     })}
-                  </div>
+                  </ChartTooltipFrame>
                 );
               }}
             />
@@ -354,7 +357,7 @@ export function GrowthProjection({
             {MILESTONES.map((yr) => (
               <div
                 key={yr}
-                className="text-center font-semibold tracking-wide text-bento-subtle uppercase"
+                className="text-center font-semibold tracking-wide text-muted-foreground uppercase"
               >
                 Year {yr}
               </div>
@@ -368,7 +371,7 @@ export function GrowthProjection({
                       { "--item-background": color } as React.CSSProperties
                     }
                   />
-                  <span className="text-bento-subtle">{label}</span>
+                  <span className="text-muted-foreground">{label}</span>
                 </div>
                 {MILESTONES.map((yr) => (
                   <div key={yr} className="text-center font-mono tabular-nums">
@@ -385,14 +388,14 @@ export function GrowthProjection({
         </div>
 
         {/* Goal planner */}
-        <div className="mt-5 border-t border-bento-hairline pt-5">
+        <div className="mt-5 border-t border-border pt-5">
           <div className="mb-3 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold tracking-wide text-bento-subtle uppercase">
+              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 Goal planner
               </p>
               <div className="flex items-center gap-1">
-                <span className="font-mono text-xs text-bento-subtle select-none">
+                <span className="font-mono text-xs text-muted-foreground select-none">
                   {primaryCurrency.toUpperCase()}
                 </span>
                 <Input
@@ -442,7 +445,7 @@ export function GrowthProjection({
                           { "--item-background": color } as React.CSSProperties
                         }
                       />
-                      <span className="text-bento-subtle">{label}</span>
+                      <span className="text-muted-foreground">{label}</span>
                     </div>
                     <span className="font-mono tabular-nums">
                       {formatGoalYears(years, currentYear)}

@@ -57,7 +57,7 @@ export function MonthSelector({
       <Loader2
         aria-hidden={!refreshing}
         className={cn(
-          "size-3.5 animate-spin text-bento-subtle transition-opacity",
+          "size-3.5 animate-spin text-muted-foreground transition-opacity",
           refreshing ? "opacity-100" : "opacity-0"
         )}
       />

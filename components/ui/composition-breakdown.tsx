@@ -41,14 +41,11 @@ export function CompositionBreakdown<Id extends string | number>({
 
   return (
     <section
-      className={cn(
-        "pt-panel",
-        separated && "mt-panel border-t border-bento-hairline"
-      )}
+      className={cn("pt-panel", separated && "mt-panel border-t border-border")}
     >
       <h3 className="text-sm font-semibold">{title}</h3>
       {entries.length === 0 ? (
-        <p className="mt-4 text-sm text-bento-subtle">{emptyMessage}</p>
+        <p className="mt-4 text-sm text-muted-foreground">{emptyMessage}</p>
       ) : (
         <>
           <CompositionBar
@@ -62,7 +59,7 @@ export function CompositionBreakdown<Id extends string | number>({
               const selected = selectedEntry?.id === entry.id;
               const rowClassName = cn(
                 "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none",
-                (selected || activeId === entry.id) && "bg-bento-raised",
+                (selected || activeId === entry.id) && "bg-muted",
                 selected && "inset-ring inset-ring-ring/50"
               );
               const content = (
@@ -80,13 +77,13 @@ export function CompositionBreakdown<Id extends string | number>({
                     <span className="min-w-0 wrap-anywhere">
                       {entry.label}
                       {entry.detail && (
-                        <span className="block text-bento-subtle tabular-nums">
+                        <span className="block text-muted-foreground tabular-nums">
                           {entry.detail}
                         </span>
                       )}
                     </span>
                   </span>
-                  <span className="shrink-0 text-bento-subtle tabular-nums">
+                  <span className="shrink-0 text-muted-foreground tabular-nums">
                     {entry.percent < 0.05
                       ? "<0.1%"
                       : `${entry.percent.toFixed(1)}%`}

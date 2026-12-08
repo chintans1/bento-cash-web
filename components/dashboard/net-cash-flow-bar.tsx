@@ -32,7 +32,7 @@ function Delta({
     <span
       className={cn(
         "flex items-center gap-0.5 text-(length:--text-caption) tabular-nums",
-        good ? "text-bento-positive" : "text-bento-negative"
+        good ? "text-positive" : "text-negative"
       )}
     >
       <Arrow className="size-3" />
@@ -80,13 +80,13 @@ export function NetCashFlowBar({
         <p
           className={cn(
             "font-heading text-3xl font-semibold tabular-nums",
-            isPositive ? "text-bento-positive" : "text-bento-negative"
+            isPositive ? "text-positive" : "text-negative"
           )}
         >
           {isPositive ? "+" : "−"}
           {formatCurrency(Math.abs(surplus), primaryCurrency)}
         </p>
-        <p className="mt-1 text-xs text-bento-subtle">
+        <p className="mt-1 text-xs text-muted-foreground">
           {isPositive ? "left over" : "overspent"}
           {savingsRate !== null &&
             ` · ${savingsRate.toFixed(0)}% of income ${isPositive ? "saved" : "over"}`}
@@ -94,8 +94,8 @@ export function NetCashFlowBar({
 
         <dl className="mt-6 flex flex-col gap-3 text-sm">
           <div className="flex items-center justify-between gap-2">
-            <dt className="flex items-center gap-2 text-bento-subtle">
-              <span className="size-2 rounded-full bg-bento-positive" />
+            <dt className="flex items-center gap-2 text-muted-foreground">
+              <span className="size-2 rounded-full bg-positive" />
               Income
             </dt>
             <dd className="flex items-center gap-2">
@@ -110,8 +110,8 @@ export function NetCashFlowBar({
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="flex items-center gap-2 text-bento-subtle">
-              <span className="size-2 rounded-full bg-bento-negative" />
+            <dt className="flex items-center gap-2 text-muted-foreground">
+              <span className="size-2 rounded-full bg-negative" />
               Spend
             </dt>
             <dd className="flex items-center gap-2">
@@ -130,19 +130,19 @@ export function NetCashFlowBar({
         <div className="pt-6">
           <div className="flex h-3 overflow-hidden">
             <div
-              className="h-full w-(--progress-width) rounded-l-full bg-bento-positive"
+              className="h-full w-(--progress-width) rounded-l-full bg-positive"
               style={
                 { "--progress-width": `${incomeWidth}%` } as React.CSSProperties
               }
             />
             <div
-              className="h-full w-(--progress-width) rounded-r-full bg-bento-negative"
+              className="h-full w-(--progress-width) rounded-r-full bg-negative"
               style={
                 { "--progress-width": `${spendWidth}%` } as React.CSSProperties
               }
             />
           </div>
-          <div className="mt-1.5 flex text-(length:--text-caption) text-bento-subtle">
+          <div className="mt-1.5 flex text-(length:--text-caption) text-muted-foreground">
             <span
               className="w-(--progress-width)"
               style={
@@ -163,12 +163,12 @@ export function NetCashFlowBar({
         </div>
 
         {hasPrevious && (
-          <p className="mt-auto pt-6 text-xs text-bento-subtle">
+          <p className="mt-auto pt-6 text-xs text-muted-foreground">
             {prevLabel} closed at{" "}
             <span
               className={cn(
                 "font-medium tabular-nums",
-                prevSurplus >= 0 ? "text-bento-positive" : "text-bento-negative"
+                prevSurplus >= 0 ? "text-positive" : "text-negative"
               )}
             >
               {prevSurplus >= 0 ? "+" : "−"}

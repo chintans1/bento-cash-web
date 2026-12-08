@@ -35,7 +35,7 @@ export function WithholdingFields({
   const ytd = value?.ficaYearToDate;
   return (
     <section
-      className="space-y-3 border-t border-bento-hairline pt-panel"
+      className="space-y-3 border-t border-border pt-panel"
       aria-labelledby={id}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -60,7 +60,7 @@ export function WithholdingFields({
       </div>
       {value ? (
         <>
-          <p className="text-sm text-pretty text-bento-subtle">
+          <p className="text-sm text-pretty text-muted-foreground">
             {federalPayrollRules(year)
               ? `Uses ${year} federal tables for regular wages. Add state or local withholding separately.`
               : `Federal tables are unavailable for ${year}. Use manual withholding for that year.`}
@@ -102,7 +102,7 @@ export function WithholdingFields({
               W-4 Step 2 checkbox
             </label>
           </div>
-          <details className="rounded-2xl bg-bento-raised px-3">
+          <details className="rounded-2xl bg-muted px-3">
             <summary className="min-h-10 cursor-pointer py-2.5 text-sm font-medium">
               W-4 adjustments
             </summary>
@@ -155,7 +155,7 @@ export function WithholdingFields({
               ))}
             </div>
           </details>
-          <details className="rounded-2xl bg-bento-raised px-3">
+          <details className="rounded-2xl bg-muted px-3">
             <summary className="min-h-10 cursor-pointer py-2.5 text-sm font-medium">
               Taxable benefits and year-to-date wages
             </summary>
@@ -202,7 +202,7 @@ export function WithholdingFields({
               </label>
               {ytd && (
                 <>
-                  <p className="text-sm text-bento-subtle">
+                  <p className="text-sm text-muted-foreground">
                     Enter wages from this employer only. Count regular paychecks
                     through the stub date. The full-year projection still models
                     a regular year.
@@ -264,7 +264,7 @@ export function WithholdingFields({
           </details>
         </>
       ) : (
-        <p className="text-sm text-bento-subtle">
+        <p className="text-sm text-muted-foreground">
           Add withholding from your pay stub as a deduction.
         </p>
       )}

@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ChartContainer,
   ChartTooltip,
+  ChartTooltipFrame,
   type ChartConfig,
 } from "@/components/ui/chart";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -16,7 +17,7 @@ import type { CumulativeSpendPoint } from "@/lib/lunchmoney/analytics";
 
 const chartConfig = {
   current: { label: "This month", color: "var(--series-1)" },
-  previous: { label: "Last month", color: "var(--bento-subtle)" },
+  previous: { label: "Last month", color: "var(--muted-foreground)" },
 } satisfies ChartConfig;
 
 type SpendView = "flexible" | "total";
@@ -99,7 +100,7 @@ export function SpendingTrendCard({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <CardTitle className="text-lg">Spending</CardTitle>
-            <p className="mt-1 text-xs text-bento-subtle">
+            <p className="mt-1 text-xs text-muted-foreground">
               3-day grouped · {MONTH_NAMES[month - 1]}
               {!comparisonUnavailable && ` vs ${MONTH_NAMES[prev.month - 1]}`}
             </p>
@@ -108,7 +109,7 @@ export function SpendingTrendCard({
             <p className="text-xl font-semibold tabular-nums">
               {formatCurrency(currentAmount, primaryCurrency)}
             </p>
-            <p className="text-xs text-bento-subtle tabular-nums">
+            <p className="text-xs text-muted-foreground tabular-nums">
               {comparisonUnavailable ? (
                 "Comparison unavailable"
               ) : comparisonLoading ? (
@@ -134,7 +135,7 @@ export function SpendingTrendCard({
               { value: "total", label: "Total" },
             ]}
           />
-          <p className="text-xs text-bento-subtle tabular-nums">
+          <p className="text-xs text-muted-foreground tabular-nums">
             {formatCurrency(currentFlexible, primaryCurrency)} flexible ·{" "}
             {formatCurrency(currentRecurring, primaryCurrency)} recurring
           </p>
@@ -144,12 +145,12 @@ export function SpendingTrendCard({
         <div className="mb-3 flex items-center gap-4 text-xs">
           <span className="flex items-center gap-1.5">
             <span className="h-0.5 w-4 rounded-full bg-series-1" />
-            <span className="text-bento-subtle">This month</span>
+            <span className="text-muted-foreground">This month</span>
           </span>
           {!comparisonUnavailable && (
             <span className="flex items-center gap-1.5">
-              <span className="h-0.5 w-4 rounded-full bg-bento-subtle" />
-              <span className="text-bento-subtle">Last month</span>
+              <span className="h-0.5 w-4 rounded-full bg-muted-foreground" />
+              <span className="text-muted-foreground">Last month</span>
             </span>
           )}
         </div>
@@ -178,7 +179,7 @@ export function SpendingTrendCard({
               </defs>
               <CartesianGrid
                 vertical={false}
-                stroke="var(--bento-hairline)"
+                stroke="var(--border)"
                 strokeDasharray="3 3"
               />
               <XAxis
@@ -200,7 +201,7 @@ export function SpendingTrendCard({
                 tickFormatter={(v: number) => compact(v, primaryCurrency)}
               />
               <ChartTooltip
-                cursor={{ stroke: "var(--bento-hairline)" }}
+                cursor={{ stroke: "var(--border)" }}
                 content={({ active, payload, label }) => {
                   if (!active || !payload?.length) return null;
                   const windowStart = Number(payload[0]?.payload?.windowStart);
@@ -210,14 +211,16 @@ export function SpendingTrendCard({
                       ? `Day ${windowEnd}`
                       : `Days ${windowStart}–${windowEnd}`;
                   return (
-                    <div className="rounded-xl glass px-2.5 py-1.5 text-xs">
-                      <p className="mb-1 text-bento-subtle">{windowLabel}</p>
+                    <ChartTooltipFrame>
+                      <p className="mb-1 text-muted-foreground">
+                        {windowLabel}
+                      </p>
                       {payload.map((entry) => (
                         <p
                           key={String(entry.dataKey)}
                           className="flex justify-between gap-4 tabular-nums"
                         >
-                          <span className="text-bento-subtle">
+                          <span className="text-muted-foreground">
                             {entry.dataKey === "current"
                               ? MONTH_NAMES[month - 1]
                               : MONTH_NAMES[prev.month - 1]}
@@ -230,7 +233,7 @@ export function SpendingTrendCard({
                           </span>
                         </p>
                       ))}
-                    </div>
+                    </ChartTooltipFrame>
                   );
                 }}
               />
@@ -239,7 +242,7 @@ export function SpendingTrendCard({
                   isAnimationActive={false}
                   dataKey="previous"
                   type="monotone"
-                  stroke="var(--bento-subtle)"
+                  stroke="var(--muted-foreground)"
                   strokeWidth={1.5}
                   fill="none"
                   connectNulls

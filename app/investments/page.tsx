@@ -77,7 +77,7 @@ export default function InvestmentsPage() {
       </h1>
       {/* Hero */}
       <div className="mb-page-gap text-center">
-        <p className="mb-1 text-sm text-bento-subtle">Portfolio Value</p>
+        <p className="mb-1 text-sm text-muted-foreground">Portfolio Value</p>
         {loading ? (
           <Skeleton className="mx-auto h-12 w-56 rounded-lg" />
         ) : (
@@ -86,7 +86,7 @@ export default function InvestmentsPage() {
           </p>
         )}
         {!loading && !error && investmentAccounts.length > 0 && (
-          <p className="mt-1 text-sm text-bento-subtle">
+          <p className="mt-1 text-sm text-muted-foreground">
             across {investmentAccounts.length} account
             {investmentAccounts.length !== 1 ? "s" : ""}
           </p>
@@ -100,7 +100,7 @@ export default function InvestmentsPage() {
           ))}
         </div>
       ) : error ? (
-        <p className="text-sm text-bento-danger">{error}</p>
+        <p className="text-sm text-destructive">{error}</p>
       ) : (
         <>
           <StatsStrip
@@ -123,10 +123,10 @@ export default function InvestmentsPage() {
               ) : (
                 <Card className="mb-page-gap">
                   <CardContent className="py-8 text-center">
-                    <p className="text-sm text-bento-subtle">
+                    <p className="text-sm text-muted-foreground">
                       No investment accounts found.
                     </p>
-                    <p className="mt-1 text-xs text-bento-subtle">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Set one of your accounts type to{" "}
                       <span className="font-medium">investment</span> or{" "}
                       <span className="font-medium">brokerage</span>, or set a
@@ -154,7 +154,7 @@ export default function InvestmentsPage() {
                       <CardTitle className="text-lg">
                         Investment Accounts
                       </CardTitle>
-                      <span className="font-mono text-sm text-bento-subtle tabular-nums">
+                      <span className="font-mono text-sm text-muted-foreground tabular-nums">
                         {formatCurrency(totalPortfolio, primaryCurrency, true)}
                       </span>
                     </div>
@@ -184,7 +184,7 @@ export default function InvestmentsPage() {
           {otherAccounts.length > 0 && (
             <Card className="mt-page-gap pb-0">
               <CardHeader className="pb-2">
-                <CardTitle className="text-base text-bento-subtle">
+                <CardTitle className="text-base text-muted-foreground">
                   Other Accounts
                 </CardTitle>
                 <CardDescription>

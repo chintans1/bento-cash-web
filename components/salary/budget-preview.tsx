@@ -109,7 +109,7 @@ export function BudgetPreview({
         finalFocus={finalFocus}
         className="bg-card text-card-foreground data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
       >
-        <SheetHeader className="shrink-0 border-b border-bento-hairline px-panel py-panel pr-14">
+        <SheetHeader className="shrink-0 border-b border-border px-panel py-panel pr-14">
           <SheetTitle>Preview budget change</SheetTitle>
           <SheetDescription>{monthLabel}</SheetDescription>
         </SheetHeader>
@@ -150,11 +150,8 @@ export function BudgetPreview({
                 onChange={(event) => setAmount(event.target.value)}
               />
             </label>
-            <div
-              aria-live="polite"
-              className="rounded-2xl bg-bento-raised/50 p-3"
-            >
-              <p className="text-sm text-bento-subtle">
+            <div aria-live="polite" className="rounded-2xl bg-muted/50 p-3">
+              <p className="text-sm text-muted-foreground">
                 {changed
                   ? "Cash savings with this budget"
                   : "Cash savings with current budget"}
@@ -162,7 +159,7 @@ export function BudgetPreview({
               <p className="mt-1 text-lg font-semibold tabular-nums">
                 {money(preview)}
                 {preview !== null && gross > 0 && (
-                  <span className="ml-2 text-sm font-medium text-bento-subtle">
+                  <span className="ml-2 text-sm font-medium text-muted-foreground">
                     {(preview / gross).toLocaleString("en-US", {
                       style: "percent",
                       maximumFractionDigits: 1,
@@ -172,7 +169,7 @@ export function BudgetPreview({
                 )}
               </p>
               {difference !== null && changed && (
-                <p className="mt-1 text-xs text-bento-subtle">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {difference === 0
                     ? "Same as current estimate"
                     : `${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than current estimate`}
@@ -180,12 +177,12 @@ export function BudgetPreview({
               )}
             </div>
             {error && (
-              <p role="alert" className="text-sm text-bento-negative">
+              <p role="alert" className="text-sm text-negative">
                 {error}
               </p>
             )}
           </div>
-          <SheetFooter className="shrink-0 flex-row flex-wrap justify-end gap-2 border-t border-bento-hairline px-panel py-panel-row">
+          <SheetFooter className="shrink-0 flex-row flex-wrap justify-end gap-2 border-t border-border px-panel py-panel-row">
             <Button
               type="button"
               variant="ghost"

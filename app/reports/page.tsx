@@ -116,7 +116,7 @@ function MonthlyDetails({
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-xs tabular-nums">
-        <thead className="text-bento-subtle">
+        <thead className="text-muted-foreground">
           <tr>
             <th scope="col" className="py-2 pr-3 font-medium">
               Month
@@ -132,7 +132,7 @@ function MonthlyDetails({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-bento-hairline border-t border-bento-hairline">
+        <tbody className="divide-y divide-border border-t border-border">
           {months.toReversed().map((month) => (
             <tr key={month.key}>
               <th scope="row" className="py-3 pr-3 font-medium">
@@ -152,9 +152,7 @@ function MonthlyDetails({
               <td
                 className={cn(
                   "py-3 pl-3 text-right font-semibold",
-                  month.saved < 0
-                    ? "text-bento-negative"
-                    : "text-bento-positive"
+                  month.saved < 0 ? "text-negative" : "text-positive"
                 )}
               >
                 {money(month.saved)}
@@ -197,7 +195,7 @@ function CashAllocation({
             id: "other",
             name: "Other spending",
             amount: other,
-            color: "var(--bento-subtle)",
+            color: "var(--muted-foreground)",
           },
         ]
       : []),
@@ -208,11 +206,11 @@ function CashAllocation({
       amount: Math.min(spend, income),
       color: "var(--cat-2)",
     },
-    { id: "Saved", amount: Math.max(saved, 0), color: "var(--bento-positive)" },
+    { id: "Saved", amount: Math.max(saved, 0), color: "var(--positive)" },
     {
       id: "Spent beyond income",
       amount: Math.max(-saved, 0),
-      color: "var(--bento-negative)",
+      color: "var(--negative)",
     },
   ].filter(({ amount }) => amount > 0);
   return (
@@ -236,7 +234,7 @@ function CashAllocation({
                 className="size-2 rounded-full bg-(--allocation-color)"
                 style={{ "--allocation-color": color } as React.CSSProperties}
               />
-              <span className="text-bento-subtle">{id}</span>
+              <span className="text-muted-foreground">{id}</span>
               <strong className="tabular-nums">
                 {formatCurrency(amount, currency, true)}
               </strong>
@@ -245,7 +243,7 @@ function CashAllocation({
         </ul>
       </CardContent>
       {destinations.length > 0 && (
-        <CardContent className="space-y-3 border-t border-bento-hairline pt-4">
+        <CardContent className="space-y-3 border-t border-border pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">Where spending went</h3>
             <Link
@@ -263,7 +261,7 @@ function CashAllocation({
               percent: (amount / spend) * 100,
             }))}
           />
-          <dl className="divide-y divide-bento-hairline">
+          <dl className="divide-y divide-border">
             {destinations.map(({ id, name, amount, color }) => (
               <div
                 key={id}
@@ -280,7 +278,7 @@ function CashAllocation({
                   <span className="wrap-anywhere">{name}</span>
                 </dt>
                 <dd className="flex shrink-0 gap-3 tabular-nums">
-                  <span className="text-bento-subtle">
+                  <span className="text-muted-foreground">
                     {((amount / spend) * 100).toFixed(1)}%
                   </span>
                   <strong>{formatCurrency(amount, currency, true)}</strong>
@@ -414,17 +412,17 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
             className={cn(
               "flex min-h-16 items-start gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
               active === value
-                ? "border-bento-brand bg-bento-brand/10"
-                : "border-bento-hairline bg-card hover:bg-bento-raised"
+                ? "border-primary bg-primary/10"
+                : "border-border bg-card hover:bg-muted"
             )}
           >
             <Icon
               aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0 text-bento-subtle"
+              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
             />
             <span>
               <span className="block text-sm font-semibold">{label}</span>
-              <span className="block text-xs text-bento-subtle">
+              <span className="block text-xs text-muted-foreground">
                 {question}
               </span>
             </span>
@@ -436,7 +434,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm">
             <p className="font-medium">{periodLabel}</p>
-            <p className="text-xs text-bento-subtle">
+            <p className="text-xs text-muted-foreground">
               Compared with {previousLabel}
             </p>
           </div>
@@ -525,7 +523,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
           />
         )
       )}
-      <details className="text-xs text-bento-subtle">
+      <details className="text-xs text-muted-foreground">
         <summary className="w-fit cursor-pointer rounded-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           How these numbers are calculated
         </summary>
@@ -604,7 +602,7 @@ function PeriodReport({
                 ? `${money(income)} received`
                 : `${money(spend)} spent`}
           </CardTitle>
-          <p className="text-sm text-bento-subtle">
+          <p className="text-sm text-muted-foreground">
             {report === "cash-flow"
               ? Math.abs(savedChange) < 0.005
                 ? "Savings were unchanged"
@@ -711,7 +709,7 @@ function PeriodReport({
                   data={current}
                   dataKey={isIncome ? "income" : "spend"}
                   label={isIncome ? "Income" : "Spending"}
-                  color="var(--bento-brand)"
+                  color="var(--primary)"
                   currency={currency}
                 />
               ) : (

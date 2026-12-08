@@ -42,7 +42,7 @@ const NAV_LINKS = [
 ];
 
 const navButtonClassName =
-  "h-11 gap-3 text-bento-subtle transition-colors hover:text-bento-default data-active:bg-bento-brand data-active:text-bento-brand-fg data-active:hover:bg-bento-brand data-active:hover:text-bento-brand-fg data-active:active:bg-bento-brand data-active:active:text-bento-brand-fg group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:justify-center [&_svg]:size-4.5";
+  "h-11 gap-3 text-muted-foreground transition-colors hover:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground data-active:active:bg-primary data-active:active:text-primary-foreground group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:justify-center [&_svg]:size-4.5";
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -69,7 +69,7 @@ export function AppSidebar() {
                 Bento Cash
               </span>
               <span
-                className="truncate text-(length:--text-caption) text-bento-subtle"
+                className="truncate text-(length:--text-caption) text-muted-foreground"
                 title={`Viewing: ${workspaceName}`}
               >
                 Viewing: {workspaceName}
@@ -81,7 +81,7 @@ export function AppSidebar() {
               variant="ghost"
               size="icon-lg"
               aria-label="Close navigation"
-              className="text-bento-subtle hover:text-bento-default"
+              className="text-muted-foreground hover:text-foreground"
               onClick={closeMobile}
             >
               <X className="size-5" />

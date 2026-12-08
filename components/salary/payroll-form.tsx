@@ -250,7 +250,7 @@ export function PayrollForm({
               </div>
 
               {showScheduleSuggestion && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-bento-raised p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted p-3">
                   <p className="text-sm">
                     Lunch Money recurring paycheck:{" "}
                     {PAY_SCHEDULES[suggestedSchedule.schedule].toLowerCase()}.
@@ -280,8 +280,8 @@ export function PayrollForm({
                   }
                 />
               )}
-              <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-2xl bg-bento-raised p-3 @page-sidebar/main:hidden">
-                <span className="text-sm text-bento-subtle">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-2xl bg-muted p-3 @page-sidebar/main:hidden">
+                <span className="text-sm text-muted-foreground">
                   Estimated take-home per paycheck
                 </span>
                 <strong className="text-base font-semibold tabular-nums">
@@ -291,7 +291,7 @@ export function PayrollForm({
                 </strong>
               </div>
 
-              <div className="space-y-3 border-y border-bento-hairline py-4">
+              <div className="space-y-3 border-y border-border py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-medium">Payroll deductions</h3>
                   <Button
@@ -320,7 +320,7 @@ export function PayrollForm({
                     Add deduction
                   </Button>
                 </div>
-                <p className="text-xs text-bento-subtle">
+                <p className="text-xs text-muted-foreground">
                   Use an amount per paycheck or a percentage of gross pay.
                 </p>
                 {draft.deductions.map((line, index) =>
@@ -328,7 +328,7 @@ export function PayrollForm({
                   isReplacedByAutomaticWithholding(line.type) ? null : (
                     <div
                       key={rowIds[index]}
-                      className="grid grid-cols-5 gap-2 rounded-2xl bg-bento-raised p-3 @page-sidebar/main:grid-cols-8"
+                      className="grid grid-cols-5 gap-2 rounded-2xl bg-muted p-3 @page-sidebar/main:grid-cols-8"
                     >
                       <Input
                         className="col-span-4 @page-sidebar/main:col-span-2"
@@ -431,7 +431,7 @@ export function PayrollForm({
                   draft.deductions.some((line) =>
                     isReplacedByAutomaticWithholding(line.type)
                   ) && (
-                    <p className="text-xs text-bento-subtle">
+                    <p className="text-xs text-muted-foreground">
                       Manual withholding lines are paused. Add any state or
                       local tax as a separate deduction.
                     </p>
@@ -441,7 +441,7 @@ export function PayrollForm({
               <div className="space-y-3">
                 <div>
                   <h3 className="font-medium">Lunch Money categories</h3>
-                  <p className="mt-1 text-sm text-bento-subtle">
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Choose the income category used for paycheck deposits to see
                     posted savings.
                   </p>
@@ -479,7 +479,7 @@ export function PayrollForm({
                   </Field>
                 </div>
               </div>
-              <div className="grid gap-3 border-t border-bento-hairline pt-panel sm:grid-cols-2">
+              <div className="grid gap-3 border-t border-border pt-panel sm:grid-cols-2">
                 <Field label="Monthly cash savings target">
                   <Input
                     aria-label="Monthly cash savings target"
@@ -524,7 +524,7 @@ export function PayrollForm({
               />
             </fieldset>
             {error && (
-              <p role="alert" className="text-sm text-bento-negative">
+              <p role="alert" className="text-sm text-negative">
                 {error}
               </p>
             )}
@@ -551,7 +551,7 @@ export function PayrollForm({
         <PageSidebarHeading>Paycheck preview</PageSidebarHeading>
         <SummaryCard>
           {preview.takeHome === null ? (
-            <p className="text-sm text-bento-subtle">
+            <p className="text-sm text-muted-foreground">
               Federal withholding tables are unavailable for {year}.
             </p>
           ) : (
@@ -562,9 +562,9 @@ export function PayrollForm({
               emphasizePositive
             />
           )}
-          <dl className="mt-panel space-y-2 border-t border-bento-hairline pt-panel">
+          <dl className="mt-panel space-y-2 border-t border-border pt-panel">
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-bento-subtle">Gross per paycheck</dt>
+              <dt className="text-muted-foreground">Gross per paycheck</dt>
               <dd className="font-medium tabular-nums">
                 {formatCurrency(preview.gross, currency, true)}
               </dd>
@@ -577,7 +577,7 @@ export function PayrollForm({
                     key={index}
                     className="flex items-baseline justify-between gap-3"
                   >
-                    <dt className="text-bento-subtle">{line.label}</dt>
+                    <dt className="text-muted-foreground">{line.label}</dt>
                     <dd className="font-medium tabular-nums">
                       {formatCurrency(line.perCheck, currency, true)}
                     </dd>

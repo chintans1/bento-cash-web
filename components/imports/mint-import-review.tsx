@@ -77,8 +77,8 @@ export function MintImportReview({
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {summary.map(([label, value]) => (
-          <div key={label} className="rounded-xl bg-bento-raised p-3">
-            <p className="text-xs text-bento-subtle">{label}</p>
+          <div key={label} className="rounded-xl bg-muted p-3">
+            <p className="text-xs text-muted-foreground">{label}</p>
             <p className="mt-1 font-medium tabular-nums">{value}</p>
           </div>
         ))}
@@ -93,9 +93,9 @@ export function MintImportReview({
             <label
               key={option.value}
               className={cn(
-                "flex min-h-20 cursor-pointer items-start gap-3 rounded-xl bg-bento-raised px-4 py-3 shadow-(--shadow-surface-outline) transition-selection duration-150",
+                "flex min-h-20 cursor-pointer items-start gap-3 rounded-xl bg-muted px-4 py-3 inset-ring inset-ring-border transition-colors duration-150",
                 policy === option.value &&
-                  "bg-bento-brand/10 shadow-(--shadow-brand-outline)"
+                  "bg-primary/10 inset-ring inset-ring-primary"
               )}
             >
               <input
@@ -104,13 +104,13 @@ export function MintImportReview({
                 value={option.value}
                 checked={policy === option.value}
                 onChange={() => onPolicyChange(option.value)}
-                className="mt-1 size-4 accent-bento-brand"
+                className="mt-1 size-4 accent-primary"
               />
               <span>
                 <span className="block text-sm font-medium">
                   {option.label}
                 </span>
-                <span className="block text-xs text-bento-subtle">
+                <span className="block text-xs text-muted-foreground">
                   {option.description}
                 </span>
               </span>
@@ -133,12 +133,12 @@ export function MintImportReview({
         </Alert>
       )}
 
-      <div className="overflow-hidden rounded-2xl shadow-(--shadow-surface-outline)">
+      <div className="overflow-hidden rounded-2xl inset-ring inset-ring-border">
         <Table
           aria-label="Monthly import preview"
           containerClassName="max-h-112 overflow-auto overscroll-contain"
         >
-          <TableHeader className="sticky top-0 z-10 bg-bento-surface">
+          <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow>
               <TableHead>Month</TableHead>
               <TableHead className="text-right">Mint net</TableHead>
@@ -157,7 +157,7 @@ export function MintImportReview({
                 <TableCell className="text-right tabular-nums">
                   {formatCurrency(row.net, currency, true)}
                 </TableCell>
-                <TableCell className="text-right text-bento-subtle tabular-nums">
+                <TableCell className="text-right text-muted-foreground tabular-nums">
                   {row.hasLunchMoneyHistory
                     ? formatCurrency(row.lunchMoneyNet, currency, true)
                     : "—"}
@@ -166,7 +166,7 @@ export function MintImportReview({
                   <span className="block">
                     A {formatCurrency(row.assetAdjustment, currency, true)}
                   </span>
-                  <span className="block text-bento-subtle">
+                  <span className="block text-muted-foreground">
                     D {formatCurrency(row.debtAdjustment, currency, true)}
                   </span>
                 </TableCell>
@@ -174,7 +174,7 @@ export function MintImportReview({
                   {formatCurrency(row.resultNet, currency, true)}
                 </TableCell>
                 <TableCell>
-                  <span className="inline-flex rounded-full bg-bento-raised px-2.5 py-1 text-xs font-medium">
+                  <span className="inline-flex rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
                     {actionLabel(row.action)}
                   </span>
                 </TableCell>

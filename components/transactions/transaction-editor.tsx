@@ -480,7 +480,7 @@ export function TransactionEditor({
             void save();
           }}
         >
-          <header className="border-b border-bento-hairline px-5 pt-3 pb-4 sm:px-6">
+          <header className="border-b border-border px-5 pt-3 pb-4 sm:px-6">
             <div className="flex items-center justify-between gap-3">
               <SheetTitle className="font-heading text-base font-semibold">
                 Transaction details
@@ -502,12 +502,12 @@ export function TransactionEditor({
                 <p className="font-heading text-xl font-bold wrap-anywhere">
                   {draft.payee || transaction.original_name || "Transaction"}
                 </p>
-                <SheetDescription className="mt-1 text-sm text-bento-subtle tabular-nums">
+                <SheetDescription className="mt-1 text-sm text-muted-foreground tabular-nums">
                   {detailDate(draft.date) ?? "Date needed"} ·{" "}
                   <span
                     className={
                       draft.categoryId == null
-                        ? "font-medium text-bento-negative"
+                        ? "font-medium text-negative"
                         : undefined
                     }
                   >
@@ -516,7 +516,7 @@ export function TransactionEditor({
                 </SheetDescription>
               </div>
             </div>
-            <p className="mt-2 text-xs text-bento-subtle">
+            <p className="mt-2 text-xs text-muted-foreground">
               Source:{" "}
               {(transaction.source && sourceLabels[transaction.source]) ??
                 "Unknown"}
@@ -529,7 +529,7 @@ export function TransactionEditor({
                     href={plaid.website.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex max-w-full items-center gap-1 rounded-sm underline underline-offset-2 hover:text-bento-default focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="inline-flex max-w-full items-center gap-1 rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     aria-label={`${plaid.website.label} (opens in a new tab)`}
                   >
                     <span className="truncate">{plaid.website.label}</span>
@@ -543,13 +543,13 @@ export function TransactionEditor({
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
               {draft.amount.trim() !== "" && Number.isFinite(amount) && (
-                <p className="font-mono text-lg font-semibold text-bento-default tabular-nums">
+                <p className="font-mono text-lg font-semibold text-foreground tabular-nums">
                   {formatCurrency(
                     amount,
                     canEditCurrency ? draft.currency : transaction.currency,
                     true
                   )}
-                  <span className="ml-2 text-xs font-normal text-bento-subtle">
+                  <span className="ml-2 text-xs font-normal text-muted-foreground">
                     {draft.direction === "income" ? "Credit" : "Debit"}
                   </span>
                 </p>
@@ -594,7 +594,7 @@ export function TransactionEditor({
                     size="sm"
                     className={cn(
                       "text-xs",
-                      reviewed ? "text-bento-positive" : "text-bento-subtle"
+                      reviewed ? "text-positive" : "text-muted-foreground"
                     )}
                     aria-label={reviewed ? "Mark unreviewed" : undefined}
                     disabled={busy || confirmUngroup}
@@ -613,7 +613,7 @@ export function TransactionEditor({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="text-xs text-bento-subtle"
+                    className="text-xs text-muted-foreground"
                     disabled={saving || deleting || changed}
                     onClick={onSplit}
                   >
@@ -624,7 +624,7 @@ export function TransactionEditor({
                   </Button>
                 )}
                 {showStructureAction && changed && (
-                  <span className="px-2 text-xs text-bento-subtle">
+                  <span className="px-2 text-xs text-muted-foreground">
                     Save or discard changes first.
                   </span>
                 )}
@@ -655,7 +655,7 @@ export function TransactionEditor({
               </div>
             )}
             {(structurallyLocked || splitChild) && (
-              <p className="text-xs text-bento-subtle">
+              <p className="text-xs text-muted-foreground">
                 {splitChild
                   ? structurallyLocked
                     ? "Use Edit split to change this part."
@@ -693,7 +693,7 @@ export function TransactionEditor({
                 )}
                 {transaction.original_name &&
                   transaction.original_name !== transaction.payee && (
-                    <p className="mt-1.5 px-1 text-xs wrap-anywhere text-bento-subtle">
+                    <p className="mt-1.5 px-1 text-xs wrap-anywhere text-muted-foreground">
                       Statement: {transaction.original_name}
                     </p>
                   )}
@@ -706,7 +706,7 @@ export function TransactionEditor({
                   onChange={(value) => updateDraft("date", value)}
                 />
                 {plaid.authorizedDate && (
-                  <p className="mt-1.5 px-1 text-xs text-bento-subtle">
+                  <p className="mt-1.5 px-1 text-xs text-muted-foreground">
                     Authorized {detailDate(plaid.authorizedDate)}
                     {plaid.postedDate &&
                       plaid.postedDate !== plaid.authorizedDate &&
@@ -732,7 +732,7 @@ export function TransactionEditor({
                 {!structurallyLocked &&
                   draft.categoryId == null &&
                   plaidCategoryLabel && (
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 px-1 text-xs text-bento-subtle">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 px-1 text-xs text-muted-foreground">
                       <span>Plaid suggests {plaidCategoryLabel}</span>
                       {plaidCategoryHint && (
                         <Button
@@ -749,7 +749,7 @@ export function TransactionEditor({
                     </div>
                   )}
                 {!categoryValid && (
-                  <p role="alert" className="mt-1 text-xs text-bento-negative">
+                  <p role="alert" className="mt-1 text-xs text-negative">
                     Choose a category or recurring item for this split part.
                   </p>
                 )}
@@ -766,7 +766,7 @@ export function TransactionEditor({
                         aria-label="Apply income direction"
                         aria-pressed={draft.direction === "income"}
                         disabled={amountLocked}
-                        className="bg-bento-raised text-base leading-none hover:bg-foreground/10"
+                        className="bg-muted text-base leading-none hover:bg-foreground/10"
                         onClick={() =>
                           updateDraft(
                             "direction",
@@ -779,8 +779,8 @@ export function TransactionEditor({
                           className={cn(
                             "transition-colors motion-reduce:transition-none",
                             draft.direction === "income"
-                              ? "text-bento-positive"
-                              : "text-bento-negative"
+                              ? "text-positive"
+                              : "text-negative"
                           )}
                         >
                           {draft.direction === "income" ? "+" : "−"}
@@ -812,7 +812,7 @@ export function TransactionEditor({
                   />
                 </InputGroup>
                 {!amountValid && (
-                  <p className="mt-1.5 px-1 text-xs text-bento-negative">
+                  <p className="mt-1.5 px-1 text-xs text-negative">
                     Enter a valid amount.
                   </p>
                 )}
@@ -842,13 +842,13 @@ export function TransactionEditor({
                   <div
                     className={cn(
                       fieldStyles,
-                      "flex min-w-0 items-center gap-2 border-bento-hairline bg-transparent"
+                      "flex min-w-0 items-center gap-2 border-border bg-transparent"
                     )}
                   >
                     <span className="min-w-0 flex-1 truncate">
                       {currencyLabel(transaction.currency)}
                     </span>
-                    <span className="flex shrink-0 items-center gap-1 text-xs text-bento-subtle">
+                    <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                       <LockKeyhole className="size-3" aria-hidden="true" />
                       Read only
                     </span>
@@ -890,12 +890,12 @@ export function TransactionEditor({
                   </SelectContent>
                 </Select>
                 {groupParent ? (
-                  <p className="mt-1.5 px-1 text-xs wrap-anywhere text-bento-subtle">
+                  <p className="mt-1.5 px-1 text-xs wrap-anywhere text-muted-foreground">
                     The group amount comes from its transactions. Its currency
                     and account cannot be changed here.
                   </p>
                 ) : locked && !structurallyLocked ? (
-                  <p className="mt-1.5 px-1 text-xs wrap-anywhere text-bento-subtle">
+                  <p className="mt-1.5 px-1 text-xs wrap-anywhere text-muted-foreground">
                     Amount, currency, and account are locked by this synced
                     account.
                   </p>
@@ -950,7 +950,7 @@ export function TransactionEditor({
                               </span>
                             </div>
                             {(matched || expected) && (
-                              <div className="text-xs font-normal text-bento-subtle">
+                              <div className="text-xs font-normal text-muted-foreground">
                                 {expected
                                   ? `Expected date: ${formatShortDate(expected)}`
                                   : "Matched this month"}
@@ -963,19 +963,16 @@ export function TransactionEditor({
                   </SelectContent>
                 </Select>
                 {recurringItemsLoading ? (
-                  <p className="mt-2 px-1 text-xs text-bento-subtle">
+                  <p className="mt-2 px-1 text-xs text-muted-foreground">
                     Loading recurring items…
                   </p>
                 ) : recurringItemsError || recurringRefreshError ? (
-                  <p
-                    role="alert"
-                    className="mt-2 px-1 text-xs text-bento-negative"
-                  >
+                  <p role="alert" className="mt-2 px-1 text-xs text-negative">
                     Couldn’t load recurring items:{" "}
                     {recurringRefreshError ?? recurringItemsError}
                   </p>
                 ) : approvedRecurringItems.length === 0 ? (
-                  <p className="mt-2 px-1 text-xs text-bento-subtle">
+                  <p className="mt-2 px-1 text-xs text-muted-foreground">
                     No accepted recurring items are available. Create one or
                     accept a suggestion in Lunch Money, then refresh this list.
                   </p>
@@ -1047,9 +1044,9 @@ export function TransactionEditor({
             />
           </div>
 
-          <footer className="border-t border-bento-hairline bg-card px-5 py-4 sm:px-6">
+          <footer className="border-t border-border bg-card px-5 py-4 sm:px-6">
             {(ungroupError || error) && (
-              <p role="alert" className="mb-3 text-sm text-bento-negative">
+              <p role="alert" className="mb-3 text-sm text-negative">
                 {ungroupError || error}
               </p>
             )}
@@ -1243,7 +1240,7 @@ function TransactionSourceDetails({
   metadataStatus,
 }: { transaction: Transaction } & ReturnType<typeof usePlaidDetails>) {
   return (
-    <section className="space-y-3 rounded-2xl bg-bento-raised p-4 text-xs">
+    <section className="space-y-3 rounded-2xl bg-muted p-4 text-xs">
       <DetailFields
         fields={[
           ["Created", detailDate(transaction.created_at, true)],
@@ -1252,7 +1249,7 @@ function TransactionSourceDetails({
         ]}
       />
       {metadataStatus === "loading" && (
-        <p role="status" className="text-bento-subtle">
+        <p role="status" className="text-muted-foreground">
           Loading Plaid metadata…
         </p>
       )}
@@ -1260,10 +1257,10 @@ function TransactionSourceDetails({
         (metadata && Object.keys(metadata).length > 0 ? (
           <Metadata label="Plaid metadata" data={metadata} />
         ) : (
-          <p className="text-bento-subtle">No Plaid metadata available.</p>
+          <p className="text-muted-foreground">No Plaid metadata available.</p>
         ))}
       {metadataStatus === "failed" && (
-        <p className="text-bento-subtle">Couldn’t load Plaid metadata.</p>
+        <p className="text-muted-foreground">Couldn’t load Plaid metadata.</p>
       )}
     </section>
   );

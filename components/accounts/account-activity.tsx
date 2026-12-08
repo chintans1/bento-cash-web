@@ -45,12 +45,12 @@ function ActivityRow({
     tx.currency.toLowerCase() !== primaryCurrency.toLowerCase();
 
   return (
-    <li className="border-b border-bento-hairline/60 last:border-0">
+    <li className="border-b border-border/60 last:border-0">
       <details className="group/transaction">
         <summary className="flex cursor-pointer list-none items-start gap-2.5 rounded-md py-panel-row text-left focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
           <div className="min-w-0 flex-1">
             <span className="block font-medium wrap-break-word">{payee}</span>
-            <span className="mt-0.5 block text-xs text-bento-subtle">
+            <span className="mt-0.5 block text-xs text-muted-foreground">
               {detailDate(tx.date)} · {category ?? "Uncategorized"}
             </span>
           </div>
@@ -58,7 +58,7 @@ function ActivityRow({
             <span
               className={cn(
                 "block font-medium tabular-nums",
-                isCredit && !tx.is_pending && "text-bento-positive"
+                isCredit && !tx.is_pending && "text-positive"
               )}
             >
               {sign}
@@ -72,10 +72,10 @@ function ActivityRow({
           </div>
           <ChevronRight
             aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-bento-subtle group-open/transaction:rotate-90"
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground group-open/transaction:rotate-90"
           />
         </summary>
-        <div className="mb-2 space-y-3 rounded-lg bg-bento-raised/50 p-3">
+        <div className="mb-2 space-y-3 rounded-lg bg-muted/50 p-3">
           <DetailFields
             fields={[
               ["Notes", tx.notes],
@@ -129,7 +129,7 @@ function ActivityRow({
           {Boolean(tx.files?.length) && (
             <ul
               aria-label="Attachments"
-              className="space-y-1 text-xs text-bento-subtle"
+              className="space-y-1 text-xs text-muted-foreground"
             >
               {tx.files?.map((file, index) => (
                 <li key={file.id ?? index}>
@@ -236,7 +236,7 @@ export function AccountActivity({ account }: { account: NormalizedAccount }) {
         </div>
       )}
       {result && !result.rows.length && !result.error && !loading && (
-        <p role="status" className="py-4 text-sm text-bento-subtle">
+        <p role="status" className="py-4 text-sm text-muted-foreground">
           No transactions for this account.
         </p>
       )}
@@ -265,7 +265,7 @@ export function AccountActivity({ account }: { account: NormalizedAccount }) {
         </ul>
       )}
       {result?.error && !loading && (
-        <p role="alert" className="mt-3 text-sm text-bento-danger">
+        <p role="alert" className="mt-3 text-sm text-destructive">
           Could not load transactions.
         </p>
       )}

@@ -27,9 +27,9 @@ export function ThemeToggle({
       title="Toggle theme (d)"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       className={cn(
-        "text-bento-subtle hover:text-bento-default",
+        "text-muted-foreground hover:text-foreground",
         variant === "menu" &&
-          "h-10 w-full justify-start gap-2.5 rounded-2xl px-3 font-normal hover:bg-bento-raised dark:hover:bg-bento-raised"
+          "h-10 w-full justify-start gap-2.5 rounded-2xl px-3 font-normal hover:bg-muted dark:hover:bg-muted"
       )}
     >
       <Moon

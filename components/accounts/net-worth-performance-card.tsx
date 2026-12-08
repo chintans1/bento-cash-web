@@ -14,7 +14,11 @@ import {
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipFrame,
+} from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
@@ -86,7 +90,7 @@ function ChangeValue({
   debt: boolean;
 }) {
   if (value === null || value === 0) {
-    return <span className="text-bento-subtle">—</span>;
+    return <span className="text-muted-foreground">—</span>;
   }
 
   const improving = debt ? value < 0 : value > 0;
@@ -94,7 +98,7 @@ function ChangeValue({
     <span
       className={cn(
         "text-right tabular-nums",
-        improving ? "text-bento-positive" : "text-bento-negative"
+        improving ? "text-positive" : "text-negative"
       )}
     >
       {value > 0 ? "+" : "−"}
@@ -118,8 +122,8 @@ function PerformanceTooltip({
       : GROUPS.find((item) => item.value === group)?.label;
 
   return (
-    <div className="w-80 max-w-viewport-inset rounded-xl glass px-3 py-2.5 text-xs">
-      <p className="text-bento-subtle">{monthLabel(point.month)}</p>
+    <ChartTooltipFrame className="w-80 max-w-viewport-inset px-3 py-2.5">
+      <p className="text-muted-foreground">{monthLabel(point.month)}</p>
       <div className="mt-0.5 flex items-baseline justify-between gap-4 font-medium">
         <span>{label}</span>
         <span className="tabular-nums">
@@ -127,7 +131,7 @@ function PerformanceTooltip({
         </span>
       </div>
       {point.previousMonth && (
-        <div className="mt-0.5 flex justify-between gap-4 text-bento-subtle">
+        <div className="mt-0.5 flex justify-between gap-4 text-muted-foreground">
           <span>from {monthLabel(point.previousMonth)}</span>
           <ChangeValue
             value={point.change}
@@ -138,7 +142,7 @@ function PerformanceTooltip({
       )}
 
       {point.breakdown.length > 0 && (
-        <div className="mt-2 space-y-1.5 border-t border-bento-hairline pt-2">
+        <div className="mt-2 space-y-1.5 border-t border-border pt-2">
           {point.breakdown.map((account) => (
             <div
               key={account.key}
@@ -157,7 +161,7 @@ function PerformanceTooltip({
           ))}
         </div>
       )}
-    </div>
+    </ChartTooltipFrame>
   );
 }
 
@@ -239,7 +243,7 @@ export function NetWorthPerformanceCard({
               >
                 {ALL_INVESTMENTS.label}
               </SelectItem>
-              <div className="ms-3 border-s border-bento-hairline ps-1">
+              <div className="ms-3 border-s border-border ps-1">
                 {INVESTMENT_OPTIONS.map(({ value, label }) => (
                   <SelectItem
                     key={value}
@@ -263,7 +267,7 @@ export function NetWorthPerformanceCard({
 
       {error ? (
         <CardContent>
-          <p role="alert" className="text-sm text-bento-negative">
+          <p role="alert" className="text-sm text-negative">
             {error}
           </p>
         </CardContent>
@@ -272,7 +276,7 @@ export function NetWorthPerformanceCard({
           <Skeleton className={cn("h-64 rounded-xl", compact && "h-40")} />
         </CardContent>
       ) : !chart || chart.points.length < 2 || latest === undefined ? (
-        <CardContent className="py-14 text-center text-bento-subtle">
+        <CardContent className="py-14 text-center text-muted-foreground">
           No balance history for this account type.
         </CardContent>
       ) : (
@@ -291,7 +295,7 @@ export function NetWorthPerformanceCard({
                 className={cn(
                   "mb-1 flex items-center gap-1 text-sm font-medium tabular-nums",
                   compact && "text-xs",
-                  improving ? "text-bento-positive" : "text-bento-negative"
+                  improving ? "text-positive" : "text-negative"
                 )}
               >
                 <Arrow className="size-4" />
@@ -332,10 +336,7 @@ export function NetWorthPerformanceCard({
                     />
                   </linearGradient>
                 </defs>
-                <CartesianGrid
-                  vertical={false}
-                  stroke="var(--bento-hairline)"
-                />
+                <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis
                   dataKey="month"
                   tickFormatter={monthLabel}
@@ -351,7 +352,7 @@ export function NetWorthPerformanceCard({
                   width={46}
                 />
                 <ChartTooltip
-                  cursor={{ stroke: "var(--bento-hairline)" }}
+                  cursor={{ stroke: "var(--border)" }}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
                     return (

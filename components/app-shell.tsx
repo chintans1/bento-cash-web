@@ -15,7 +15,7 @@ function MobileHeader() {
   const { openMobile, toggleSidebar } = useSidebar();
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-bento-hairline bg-background px-4 md:hidden">
+    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-background px-4 md:hidden">
       <Button
         variant="ghost"
         size="icon-lg"
@@ -40,7 +40,7 @@ function AuthError() {
   return (
     <div
       role="alert"
-      className="flex items-center justify-center gap-2 bg-bento-danger/10 px-4 py-2 text-sm text-bento-danger"
+      className="flex items-center justify-center gap-2 bg-destructive/10 px-4 py-2 text-sm text-destructive"
     >
       <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
       <span>{error}</span>
@@ -48,7 +48,7 @@ function AuthError() {
         variant="ghost"
         size="icon-lg"
         aria-label="Dismiss error"
-        className="shrink-0 hover:bg-bento-danger/10 hover:text-bento-danger"
+        className="shrink-0 hover:bg-destructive/10 hover:text-destructive"
         onClick={clearError}
       >
         <X className="size-4" />

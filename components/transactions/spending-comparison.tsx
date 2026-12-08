@@ -87,7 +87,7 @@ export function SpendingComparison({
       <p className="flex items-start gap-1.5 text-xs tabular-nums">
         <Icon
           aria-hidden="true"
-          className="size-3.5 shrink-0 text-bento-subtle"
+          className="size-3.5 shrink-0 text-muted-foreground"
         />
         <span>
           {equal ? (
@@ -103,7 +103,7 @@ export function SpendingComparison({
           )}
         </span>
       </p>
-      <p className="text-xs text-bento-subtle tabular-nums">
+      <p className="text-xs text-muted-foreground tabular-nums">
         {periodLabel(year, month)}
         {days !== null &&
           currentSpend !== monthlySpend &&

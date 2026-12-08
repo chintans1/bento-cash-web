@@ -390,15 +390,15 @@ export function SplitEditor({
         className="overflow-hidden bg-card text-card-foreground data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
       >
         <div className="flex h-full flex-col" aria-busy={busy}>
-          <header className="flex items-start gap-3 border-b border-bento-hairline px-5 py-4 sm:px-6">
+          <header className="flex items-start gap-3 border-b border-border px-5 py-4 sm:px-6">
             <div className="min-w-0 flex-1">
-              <p className="mb-2 text-xs font-medium tracking-wide text-bento-subtle uppercase">
+              <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Transaction split
               </p>
               <SheetTitle className="font-heading text-xl font-bold">
                 {parent?.payee ?? "Loading…"}
               </SheetTitle>
-              <SheetDescription className="mt-1 text-sm text-bento-subtle">
+              <SheetDescription className="mt-1 text-sm text-muted-foreground">
                 {parent
                   ? `${formatShortDate(parent.date)} · ${formatCurrency(Number(parent.amount), parent.currency, true)}`
                   : "Loading transaction"}
@@ -419,13 +419,13 @@ export function SplitEditor({
             className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6"
           >
             {parent?.is_split_parent && structureChanged && (
-              <p className="rounded-xl bg-bento-raised p-3 text-xs text-bento-subtle">
+              <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
                 Saving changes replaces the split. Lunch Money will assign new
                 IDs to all split transactions.
               </p>
             )}
             {parent && (
-              <section className="rounded-2xl border border-bento-hairline p-4">
+              <section className="rounded-2xl border border-border p-4">
                 <h3 className="text-sm font-semibold">
                   How should this be split?
                 </h3>
@@ -439,7 +439,7 @@ export function SplitEditor({
                     { value: "custom", label: "Custom amounts" },
                   ]}
                 />
-                <p className="mt-2 text-xs text-bento-subtle">
+                <p className="mt-2 text-xs text-muted-foreground">
                   {splitMode === "equal"
                     ? "Amounts stay equal as you add or remove parts."
                     : "Enter each amount, or fill a part with what remains."}
@@ -450,7 +450,7 @@ export function SplitEditor({
               drafts.map((draft, index) => (
                 <section
                   key={draft.key}
-                  className="space-y-3 rounded-2xl border border-bento-hairline p-4"
+                  className="space-y-3 rounded-2xl border border-border p-4"
                 >
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-semibold">Split {index + 1}</h3>
@@ -488,7 +488,7 @@ export function SplitEditor({
                         {splitMode === "custom" && (
                           <button
                             type="button"
-                            className="text-bento-brand hover:underline"
+                            className="text-primary hover:underline"
                             onClick={() => fillRemainder(index)}
                           >
                             Use remaining
@@ -541,7 +541,7 @@ export function SplitEditor({
                         draft.recurringId,
                         recurringItems
                       ) != null && (
-                        <p className="font-normal text-bento-subtle">
+                        <p className="font-normal text-muted-foreground">
                           Category is set by the recurring item. Choose Not
                           recurring to edit it.
                         </p>
@@ -551,7 +551,7 @@ export function SplitEditor({
                       <span>Recurring item</span>
                       {recurringSuggestions(draft).length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="mr-1 text-bento-subtle">
+                          <span className="mr-1 text-muted-foreground">
                             Suggested
                           </span>
                           {recurringSuggestions(draft).map((item) => (
@@ -645,7 +645,7 @@ export function SplitEditor({
                           )}
                         </p>
                       ) : (
-                        <p className="font-normal text-bento-subtle">
+                        <p className="font-normal text-muted-foreground">
                           Choose an existing recurring item to link when you
                           save.
                         </p>
@@ -693,21 +693,21 @@ export function SplitEditor({
               </Button>
             )}
             {parent && (
-              <p className="text-right font-mono text-xs text-bento-subtle tabular-nums">
+              <p className="text-right font-mono text-xs text-muted-foreground tabular-nums">
                 Remaining:{" "}
                 {formatCurrency(remaining / 10000, parent.currency, true)}
               </p>
             )}
             {parent && (
-              <p className="text-xs text-bento-subtle">
+              <p className="text-xs text-muted-foreground">
                 Each part needs a category or recurring item. Saved parts are
                 marked reviewed.
               </p>
             )}
           </div>
-          <footer className="border-t border-bento-hairline bg-card px-5 py-4 sm:px-6">
+          <footer className="border-t border-border bg-card px-5 py-4 sm:px-6">
             {(error || (changed && validation)) && (
-              <p role="alert" className="mb-3 text-sm text-bento-negative">
+              <p role="alert" className="mb-3 text-sm text-negative">
                 {error ?? validation}
               </p>
             )}
@@ -871,15 +871,15 @@ export function GroupEditor({
         className="overflow-hidden bg-card text-card-foreground data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
       >
         <div className="flex h-full flex-col" aria-busy={busy}>
-          <header className="flex items-start gap-3 border-b border-bento-hairline px-5 py-4 sm:px-6">
+          <header className="flex items-start gap-3 border-b border-border px-5 py-4 sm:px-6">
             <div className="min-w-0 flex-1">
-              <p className="mb-2 text-xs font-medium tracking-wide text-bento-subtle uppercase">
+              <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Transaction group
               </p>
               <SheetTitle className="font-heading text-xl font-bold">
                 Group transactions
               </SheetTitle>
-              <SheetDescription className="mt-1 text-sm text-bento-subtle">
+              <SheetDescription className="mt-1 text-sm text-muted-foreground">
                 {transactions.length} transactions
               </SheetDescription>
             </div>
@@ -945,9 +945,9 @@ export function GroupEditor({
               <GroupMemberList transactions={transactions} />
             </section>
           </div>
-          <footer className="border-t border-bento-hairline bg-card px-5 py-4 sm:px-6">
+          <footer className="border-t border-border bg-card px-5 py-4 sm:px-6">
             {error && (
-              <p role="alert" className="mb-3 text-sm text-bento-negative">
+              <p role="alert" className="mb-3 text-sm text-negative">
                 {error}
               </p>
             )}

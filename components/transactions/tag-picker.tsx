@@ -49,7 +49,7 @@ export function TagPicker({
       className={
         cell
           ? "min-w-0"
-          : "flex min-w-0 flex-wrap items-center gap-1.5 rounded-xl border border-bento-hairline bg-input/50 p-1.5"
+          : "flex min-w-0 flex-wrap items-center gap-1.5 rounded-xl border border-border bg-input/50 p-1.5"
       }
     >
       {!cell &&
@@ -60,13 +60,13 @@ export function TagPicker({
             disabled={disabled}
             aria-label={`Remove tag ${tag.name}`}
             title={`Remove ${tag.name}`}
-            className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-lg bg-bento-raised px-2.5 text-xs font-medium text-bento-default transition-colors hover:bg-bento-muted focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-60"
+            className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-lg bg-muted px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-60"
             onClick={() => onChange(value.filter((id) => id !== tag.id))}
           >
             <span className="truncate">{tag.name}</span>
             <X
               aria-hidden="true"
-              className="size-3.5 shrink-0 text-bento-subtle"
+              className="size-3.5 shrink-0 text-muted-foreground"
             />
           </button>
         ))}
@@ -87,10 +87,10 @@ export function TagPicker({
           disabled={disabled}
           aria-disabled={saving || undefined}
           className={cn(
-            "inline-flex items-center justify-center rounded-full text-xs font-medium transition-colors hover:bg-bento-raised focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-60",
+            "inline-flex items-center justify-center rounded-full text-xs font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-60",
             cell
-              ? "pointer-press relative size-8 text-bento-subtle hover:text-bento-default aria-expanded:bg-bento-raised"
-              : "pointer-press min-h-8 gap-1.5 rounded-lg bg-card px-2.5 text-bento-default"
+              ? "pointer-press relative size-8 text-muted-foreground hover:text-foreground aria-expanded:bg-muted"
+              : "pointer-press min-h-8 gap-1.5 rounded-lg bg-card px-2.5 text-foreground"
           )}
         >
           {cell ? (
@@ -99,7 +99,7 @@ export function TagPicker({
               {value.length > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 right-0 min-w-3 rounded-full bg-bento-muted px-0.5 text-center text-(length:--text-micro) leading-3 tabular-nums"
+                  className="absolute top-0 right-0 min-w-3 rounded-full bg-muted px-0.5 text-center text-(length:--text-micro) leading-3 tabular-nums"
                 >
                   {value.length}
                 </span>
@@ -117,10 +117,10 @@ export function TagPicker({
           aria-label="Edit tags"
           className="max-h-(--available-height) max-w-(--available-width) gap-0 overflow-hidden p-1.5"
         >
-          <div className="relative mb-1 border-b border-bento-hairline/60 pb-1.5">
+          <div className="relative mb-1 border-b border-border/60 pb-1.5">
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute top-5 left-3 size-3.5 -translate-y-1/2 text-bento-subtle"
+              className="pointer-events-none absolute top-5 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
             />
             <input
               autoFocus
@@ -129,16 +129,16 @@ export function TagPicker({
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search tags…"
               aria-label="Search tags"
-              className="h-10 w-full rounded-xl bg-bento-raised pr-3 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              className="h-10 w-full rounded-xl bg-muted pr-3 pl-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             />
           </div>
           <div className="max-h-64 min-h-0 overflow-y-auto overscroll-contain">
             {available.length === 0 ? (
-              <p className="px-3 py-4 text-center text-sm text-bento-subtle">
+              <p className="px-3 py-4 text-center text-sm text-muted-foreground">
                 No tags in Lunch Money.
               </p>
             ) : matches.length === 0 ? (
-              <p className="px-3 py-4 text-center text-sm text-bento-subtle">
+              <p className="px-3 py-4 text-center text-sm text-muted-foreground">
                 No matching tags.
               </p>
             ) : (
@@ -151,7 +151,7 @@ export function TagPicker({
                     aria-pressed={active}
                     aria-disabled={saving || undefined}
                     disabled={disabled}
-                    className="flex min-h-10 w-full items-center gap-2 rounded-2xl px-3 text-left text-sm transition-colors hover:bg-bento-raised focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-60"
+                    className="flex min-h-10 w-full items-center gap-2 rounded-2xl px-3 text-left text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-60"
                     onClick={() => {
                       if (saving) return;
                       onChange(
@@ -167,7 +167,7 @@ export function TagPicker({
                     <Check
                       aria-hidden="true"
                       className={cn(
-                        "size-4 transition-icon duration-150 ease-out",
+                        "size-4 transition-opacity duration-150 ease-out",
                         active
                           ? "scale-100 opacity-100 blur-none"
                           : "scale-25 opacity-0 blur-xs"

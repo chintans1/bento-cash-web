@@ -35,7 +35,7 @@ export function InvestableCashCard({
           </CardTitle>
           <Link
             href="/settings"
-            className="-my-2 inline-flex min-h-10 items-center text-xs text-bento-subtle underline-offset-4 hover:text-bento-default hover:underline"
+            className="-my-2 inline-flex min-h-10 items-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
           >
             Adjust target
           </Link>
@@ -49,7 +49,7 @@ export function InvestableCashCard({
             <Skeleton className="h-5 w-full rounded" />
           </div>
         ) : state.status === "error" ? (
-          <p className="text-sm text-bento-subtle">
+          <p className="text-sm text-muted-foreground">
             Could not compute — {state.message}
           </p>
         ) : (
@@ -60,13 +60,13 @@ export function InvestableCashCard({
                   "font-mono text-3xl font-bold tabular-nums",
                   compact && "text-2xl",
                   state.investableAmount > 0
-                    ? "text-bento-positive"
-                    : "text-bento-subtle"
+                    ? "text-positive"
+                    : "text-muted-foreground"
                 )}
               >
                 {formatCurrency(state.investableAmount, primaryCurrency, true)}
               </p>
-              <p className="mt-0.5 text-sm text-bento-subtle">
+              <p className="mt-0.5 text-sm text-muted-foreground">
                 {state.investableAmount > 0
                   ? "above your cash buffers"
                   : state.savingsFunded
@@ -75,24 +75,24 @@ export function InvestableCashCard({
               </p>
             </div>
 
-            <div className="space-y-2 border-t border-bento-hairline pt-3">
+            <div className="space-y-2 border-t border-border pt-3">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <span
                     className={cn(
                       "text-sm",
-                      checkingOk ? "text-bento-positive" : "text-bento-negative"
+                      checkingOk ? "text-positive" : "text-negative"
                     )}
                   >
                     {checkingOk ? "✓" : "✗"}
                   </span>
-                  <span className="truncate text-sm text-bento-subtle">
+                  <span className="truncate text-sm text-muted-foreground">
                     Checking buffer (1mo)
                   </span>
                 </div>
                 <span
                   className={cn(
-                    "shrink-0 font-mono text-sm text-bento-subtle tabular-nums",
+                    "shrink-0 font-mono text-sm text-muted-foreground tabular-nums",
                     compact && "w-full pl-5 text-xs"
                   )}
                 >
@@ -107,7 +107,7 @@ export function InvestableCashCard({
                   <span
                     className={cn(
                       "font-medium",
-                      checkingOk ? "text-bento-default" : "text-bento-brand"
+                      checkingOk ? "text-foreground" : "text-primary"
                     )}
                   >
                     {formatCurrency(checkingSurplus, primaryCurrency, true)}
@@ -120,20 +120,18 @@ export function InvestableCashCard({
                   <span
                     className={cn(
                       "text-sm",
-                      state.savingsFunded
-                        ? "text-bento-positive"
-                        : "text-bento-brand"
+                      state.savingsFunded ? "text-positive" : "text-primary"
                     )}
                   >
                     {state.savingsFunded ? "✓" : "✗"}
                   </span>
-                  <span className="truncate text-sm text-bento-subtle">
+                  <span className="truncate text-sm text-muted-foreground">
                     Emergency fund ({state.savingsMonths}mo)
                   </span>
                 </div>
                 <span
                   className={cn(
-                    "shrink-0 font-mono text-sm text-bento-subtle tabular-nums",
+                    "shrink-0 font-mono text-sm text-muted-foreground tabular-nums",
                     compact && "w-full pl-5 text-xs"
                   )}
                 >
@@ -146,15 +144,13 @@ export function InvestableCashCard({
                   <span
                     className={cn(
                       "font-medium",
-                      state.savingsFunded
-                        ? "text-bento-default"
-                        : "text-bento-brand"
+                      state.savingsFunded ? "text-foreground" : "text-primary"
                     )}
                   >
                     {formatCurrency(state.savingsTarget, primaryCurrency, true)}
                   </span>
                   {!state.savingsFunded && (
-                    <span className="text-bento-brand">
+                    <span className="text-primary">
                       {" (−"}
                       {formatCurrency(
                         state.savingsShortfall,
@@ -168,7 +164,7 @@ export function InvestableCashCard({
               </div>
             </div>
 
-            <p className="text-xs text-bento-subtle">
+            <p className="text-xs text-muted-foreground">
               Based on avg{" "}
               {formatCurrency(state.avgMonthlySpend, primaryCurrency, false)}/mo
               · last 3 months
