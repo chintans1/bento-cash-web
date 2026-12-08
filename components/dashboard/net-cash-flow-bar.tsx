@@ -1,9 +1,31 @@
+"use client";
+
+import Link from "next/link";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/lib/format";
-import { MONTH_NAMES, prevMonthOf } from "@/lib/date-utils";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatCompactCurrency, formatCurrency } from "@/lib/format";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipFrame,
+  type ChartConfig,
+} from "@/components/ui/chart";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { MonthTotals } from "@/lib/lunchmoney/analytics";
+import type { CashFlowMonthPoint } from "@/hooks/use-dashboard-data";
+
+const chartConfig = {
+  income: { label: "Income", color: "var(--positive)" },
+  spend: { label: "Spend", color: "var(--negative)" },
+} satisfies ChartConfig;
 
 /**
  * Change against the same figure last month. `goodWhenUp` differs by row —
@@ -42,39 +64,42 @@ function Delta({
 }
 
 /**
- * Income vs. spend for the month: the surplus/deficit headline, each side
- * measured against last month, and a split bar showing their proportion.
+ * Income vs. spend for the month: the surplus/deficit headline, MoM deltas,
+ * and a 3-month grouped bar chart ending at (and including) the selected month.
  */
 export function NetCashFlowBar({
   income,
   spend,
   previous,
-  year,
-  month,
+  history,
+  historyLoading,
   primaryCurrency,
 }: {
   income: number;
   spend: number;
   previous: MonthTotals;
-  year: number;
-  month: number;
+  history: CashFlowMonthPoint[];
+  historyLoading?: boolean;
   primaryCurrency: string;
 }) {
   const surplus = income - spend;
   const isPositive = surplus >= 0;
-  const total = income + spend;
-  const incomeWidth = total > 0 ? (income / total) * 100 : 50;
-  const spendWidth = total > 0 ? (spend / total) * 100 : 50;
   const savingsRate = income > 0 ? (surplus / income) * 100 : null;
 
-  const prevSurplus = previous.income - previous.spend;
-  const hasPrevious = previous.income > 0 || previous.spend > 0;
-  const prevLabel = MONTH_NAMES[prevMonthOf(year, month).month - 1];
-
+  // What we want instead is a cashflow of 3 months prior (including)
+  // Bar graph essentially
   return (
     <Card className="h-full">
       <CardHeader>
         <CardTitle className="text-lg">Cash flow</CardTitle>
+        <CardAction>
+          <Link
+            href="/reports?report=cash-flow"
+            className="pointer-press -my-2 inline-flex min-h-10 items-center pl-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          >
+            Reports →
+          </Link>
+        </CardAction>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col">
         <p
@@ -92,7 +117,7 @@ export function NetCashFlowBar({
             ` · ${savingsRate.toFixed(0)}% of income ${isPositive ? "saved" : "over"}`}
         </p>
 
-        <dl className="mt-6 flex flex-col gap-3 text-sm">
+        <dl className="mt-5 flex flex-col gap-2.5 text-sm">
           <div className="flex items-center justify-between gap-2">
             <dt className="flex items-center gap-2 text-muted-foreground">
               <span className="size-2 rounded-full bg-positive" />
@@ -127,55 +152,105 @@ export function NetCashFlowBar({
           </div>
         </dl>
 
-        <div className="pt-6">
-          <div className="flex h-3 overflow-hidden">
-            <div
-              className="h-full w-(--progress-width) rounded-l-full bg-positive"
-              style={
-                { "--progress-width": `${incomeWidth}%` } as React.CSSProperties
-              }
-            />
-            <div
-              className="h-full w-(--progress-width) rounded-r-full bg-negative"
-              style={
-                { "--progress-width": `${spendWidth}%` } as React.CSSProperties
-              }
-            />
-          </div>
-          <div className="mt-1.5 flex text-(length:--text-caption) text-muted-foreground">
-            <span
-              className="w-(--progress-width)"
-              style={
-                { "--progress-width": `${incomeWidth}%` } as React.CSSProperties
-              }
+        <div className="mt-auto pt-5">
+          {historyLoading ? (
+            <Skeleton className="h-36 w-full rounded-xl" />
+          ) : (
+            <ChartContainer
+              config={chartConfig}
+              className="aspect-auto h-36 w-full"
             >
-              in
-            </span>
-            <span
-              className="w-(--progress-width) text-right"
-              style={
-                { "--progress-width": `${spendWidth}%` } as React.CSSProperties
-              }
-            >
-              out
-            </span>
-          </div>
+              <BarChart
+                data={history}
+                margin={{ top: 6, right: 4, left: -8, bottom: 0 }}
+                barGap={4}
+                barCategoryGap="24%"
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="label"
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={6}
+                  className="text-xs"
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={48}
+                  tickCount={4}
+                  tickFormatter={(value: number) =>
+                    formatCompactCurrency(value, primaryCurrency)
+                  }
+                />
+                <ChartTooltip
+                  cursor={{ fill: "var(--muted)", opacity: 0.45 }}
+                  content={({ active, payload }) => {
+                    const point = payload?.[0]?.payload as
+                      | CashFlowMonthPoint
+                      | undefined;
+                    if (!active || !point) return null;
+                    const positive = point.net >= 0;
+                    return (
+                      <ChartTooltipFrame className="space-y-1">
+                        <p className="font-medium text-foreground">
+                          {point.fullLabel}
+                        </p>
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="flex items-center gap-1.5 text-muted-foreground">
+                            <span className="size-2 rounded-full bg-positive" />
+                            Income
+                          </span>
+                          <span className="font-mono font-medium tabular-nums">
+                            {formatCurrency(point.income, primaryCurrency)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="flex items-center gap-1.5 text-muted-foreground">
+                            <span className="size-2 rounded-full bg-negative" />
+                            Spend
+                          </span>
+                          <span className="font-mono font-medium tabular-nums">
+                            {formatCurrency(point.spend, primaryCurrency)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-4 border-t border-border pt-1">
+                          <span className="text-muted-foreground">Net</span>
+                          <span
+                            className={cn(
+                              "font-mono font-medium tabular-nums",
+                              positive ? "text-positive" : "text-negative"
+                            )}
+                          >
+                            {positive ? "+" : "−"}
+                            {formatCurrency(
+                              Math.abs(point.net),
+                              primaryCurrency
+                            )}
+                          </span>
+                        </div>
+                      </ChartTooltipFrame>
+                    );
+                  }}
+                />
+                <Bar
+                  dataKey="income"
+                  fill="var(--color-income)"
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={22}
+                  isAnimationActive={false}
+                />
+                <Bar
+                  dataKey="spend"
+                  fill="var(--color-spend)"
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={22}
+                  isAnimationActive={false}
+                />
+              </BarChart>
+            </ChartContainer>
+          )}
         </div>
-
-        {hasPrevious && (
-          <p className="mt-auto pt-6 text-xs text-muted-foreground">
-            {prevLabel} closed at{" "}
-            <span
-              className={cn(
-                "font-medium tabular-nums",
-                prevSurplus >= 0 ? "text-positive" : "text-negative"
-              )}
-            >
-              {prevSurplus >= 0 ? "+" : "−"}
-              {formatCurrency(Math.abs(prevSurplus), primaryCurrency)}
-            </span>
-          </p>
-        )}
       </CardContent>
     </Card>
   );

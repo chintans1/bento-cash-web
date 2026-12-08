@@ -55,6 +55,8 @@ function HomePage() {
     merchantTotals,
     cumulativeSpend,
     prevMonthTotals,
+    cashFlowHistory,
+    cashFlowHistoryLoading,
     recentTransactions,
     uncategorizedCount,
     quickStats,
@@ -124,8 +126,8 @@ function HomePage() {
             income={quickStats.totalIncome}
             spend={quickStats.totalSpend}
             previous={prevMonthTotals}
-            year={selectedYear}
-            month={selectedMonth}
+            history={cashFlowHistory}
+            historyLoading={cashFlowHistoryLoading}
             primaryCurrency={primaryCurrency}
           />
         ) : null}
