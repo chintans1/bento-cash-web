@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { CircleAlert, Menu, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -10,6 +11,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 function MobileHeader() {
   const { openMobile, toggleSidebar } = useSidebar();
@@ -59,14 +61,23 @@ function AuthError() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { isSignedIn, isDemo } = useAuth();
+  const pathname = usePathname();
+  const showPublicBrandLink = pathname === "/privacy-policy";
 
   if (!isSignedIn && !isDemo) {
     return (
       <div className="flex min-h-svh flex-col">
-        <header className="flex h-18 items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="font-heading text-2xl font-bold">
-            Bento Cash
-          </Link>
+        <header
+          className={cn(
+            "flex h-18 items-center px-4 sm:px-6",
+            showPublicBrandLink ? "justify-between" : "justify-end"
+          )}
+        >
+          {showPublicBrandLink && (
+            <Link href="/" className="font-heading text-2xl font-bold">
+              Bento Cash
+            </Link>
+          )}
           <ThemeToggle />
         </header>
         <AuthError />
