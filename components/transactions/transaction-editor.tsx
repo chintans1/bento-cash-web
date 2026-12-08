@@ -1,5 +1,7 @@
 "use client";
 
+import { detailDate } from "@/components/accounts/account-detail-fields";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import {
@@ -16,18 +18,12 @@ import {
 } from "lucide-react";
 import {
   getRecurringItems,
-  getTransaction,
   getTransactionsForMonth,
   type RecurringItem,
   type Tag,
   type Transaction,
 } from "@/lib/lunchmoney/client";
 import { SUPPORTED_CURRENCIES } from "@/lib/lunchmoney/currencies";
-import {
-  detailDate,
-  DetailFields,
-  Metadata,
-} from "@/components/accounts/account-detail-fields";
 import { DatePicker } from "@/components/ui/date-picker";
 import { fieldStyles } from "@/components/ui/field-styles";
 import type { NormalizedAccount } from "@/lib/accounts/normalize";
@@ -74,7 +70,6 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatShortDate } from "@/lib/format";
-import { amountForEditing } from "@/lib/lunchmoney/transaction-structure";
 import {
   confirmedRecurringId,
   expectedRecurringDate,
@@ -82,82 +77,27 @@ import {
   recurringMatch,
 } from "@/lib/lunchmoney/recurring-match";
 import {
-  parsePlaidMetadata,
   plaidCategorySuggestion,
   plaidTransactionContext,
 } from "@/lib/lunchmoney/plaid-metadata";
 import { PayeeSuggestionsPopup } from "./editable-text";
 import { GroupMembers } from "./group-member-list";
 
-type Draft = {
-  payee: string;
-  date: string;
-  amount: string;
-  direction: AmountDirection;
-  currency: Transaction["currency"];
-  categoryId: number | null;
-  account: string;
-  recurringId: string;
-  tagIds: number[];
-  notes: string;
-};
-
-function makeDraft(transaction: Transaction): Draft {
-  const amount = amountForEditing(transaction.amount);
-  return {
-    payee: transaction.payee ?? "",
-    date: transaction.date,
-    amount: amount.replace(/^-/, ""),
-    direction: amount.startsWith("-") ? "income" : "spending",
-    currency: transaction.currency,
-    categoryId: transaction.category_id,
-    account: transactionAccountKey(transaction),
-    recurringId: transaction.recurring_id?.toString() ?? "none",
-    tagIds: transaction.tag_ids,
-    notes: transaction.notes ?? "",
-  };
-}
-
-type AmountDirection = "spending" | "income";
-
-const currencyNames = new Intl.DisplayNames("en-US", { type: "currency" });
-
-const sourceLabels: Record<NonNullable<Transaction["source"]>, string> = {
-  api: "Added via API",
-  csv: "CSV import",
-  manual: "Manual entry",
-  merge: "Account merge",
-  plaid: "Plaid sync",
-  recurring: "Recurring item",
-  rule: "Transaction rule",
-  split: "Split transaction",
-  user: "User entry",
-};
-
-function currencyLabel(code: string) {
-  const upper = code.toUpperCase();
-  const name = currencyNames.of(upper);
-  return name && name !== upper ? `${upper} · ${name}` : upper;
-}
-
-function recurringName(item: RecurringItem) {
-  return (
-    item.transaction_criteria.payee ?? item.description ?? "Recurring item"
-  );
-}
-
-function recurringValueName(items: RecurringItem[], value: string) {
-  if (value === "none") return "Not recurring";
-  const item = items.find(({ id }) => id === Number(value));
-  return item ? recurringName(item) : `Recurring item #${value}`;
-}
-
-function recurringAmount(item: RecurringItem) {
-  const { amount, currency } = item.transaction_criteria;
-  const value = Number(amount);
-  if (!amount || !currency || !Number.isFinite(value)) return null;
-  return `${value < 0 ? "+" : ""}${formatCurrency(Math.abs(value), currency, true)} ${currency.toUpperCase()}`;
-}
+import {
+  currencyLabel,
+  makeDraft,
+  recurringAmount,
+  recurringName,
+  recurringValueName,
+  sourceLabels,
+  type Draft,
+} from "./transaction-editor-helpers";
+import {
+  Field,
+  MerchantLogo,
+  TransactionSourceDetails,
+  usePlaidDetails,
+} from "./transaction-source-details";
 
 export function TransactionEditor({
   transaction,
@@ -1174,115 +1114,5 @@ export function TransactionEditor({
         </form>
       </SheetContent>
     </Sheet>
-  );
-}
-
-function MerchantLogo({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return null;
-  return (
-    // Plaid serves the 100×100 logo. The payee beside it provides the label.
-    <img
-      src={src}
-      alt=""
-      width={36}
-      height={36}
-      referrerPolicy="no-referrer"
-      className="size-9 shrink-0 rounded-lg bg-white object-contain -outline-offset-1 outline-black/10 dark:outline-white/10"
-      onError={() => setFailed(true)}
-    />
-  );
-}
-
-function usePlaidDetails(transaction: Transaction) {
-  const isPlaid =
-    transaction.source === "plaid" || transaction.plaid_account_id != null;
-  const existingMetadata = transaction.plaid_metadata;
-  const [result, setResult] = useState<{
-    id: number;
-    data: Transaction["plaid_metadata"];
-    failed?: boolean;
-  }>();
-
-  useEffect(() => {
-    if (!isPlaid || existingMetadata) return;
-    let active = true;
-    void getTransaction(transaction.id).then(
-      (details) => {
-        if (active)
-          setResult({ id: transaction.id, data: details.plaid_metadata });
-      },
-      () => {
-        if (active) setResult({ id: transaction.id, data: null, failed: true });
-      }
-    );
-    return () => {
-      active = false;
-    };
-  }, [existingMetadata, isPlaid, transaction.id]);
-
-  const detail = result?.id === transaction.id ? result : undefined;
-  return {
-    metadata: parsePlaidMetadata(existingMetadata ?? detail?.data),
-    metadataStatus: !isPlaid
-      ? "hidden"
-      : existingMetadata || (detail && !detail.failed)
-        ? "loaded"
-        : detail?.failed
-          ? "failed"
-          : "loading",
-  } as const;
-}
-
-function TransactionSourceDetails({
-  transaction,
-  metadata,
-  metadataStatus,
-}: { transaction: Transaction } & ReturnType<typeof usePlaidDetails>) {
-  return (
-    <section className="space-y-3 rounded-2xl bg-muted p-4 text-xs">
-      <DetailFields
-        fields={[
-          ["Created", detailDate(transaction.created_at, true)],
-          ["Last updated", detailDate(transaction.updated_at, true)],
-          ["Transaction ID", transaction.id],
-        ]}
-      />
-      {metadataStatus === "loading" && (
-        <p role="status" className="text-muted-foreground">
-          Loading Plaid metadata…
-        </p>
-      )}
-      {metadataStatus === "loaded" &&
-        (metadata && Object.keys(metadata).length > 0 ? (
-          <Metadata label="Plaid metadata" data={metadata} />
-        ) : (
-          <p className="text-muted-foreground">No Plaid metadata available.</p>
-        ))}
-      {metadataStatus === "failed" && (
-        <p className="text-muted-foreground">Couldn’t load Plaid metadata.</p>
-      )}
-    </section>
-  );
-}
-
-function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn("block min-w-0", className)}
-    >
-      <span className="mb-1.5 block px-1 text-xs font-medium">{label}</span>
-      {children}
-    </div>
   );
 }
