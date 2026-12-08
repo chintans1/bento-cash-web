@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getInvestmentBucket } from "../investment-utils";
+import { getInvestmentBucket } from "@/lib/accounts/investments";
 
 function bucketLabel(name: string, subtype: string | null): string | undefined {
   return getInvestmentBucket({ name, subtype })?.label;

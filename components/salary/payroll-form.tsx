@@ -43,7 +43,7 @@ import {
   salaryPlanSchema,
   type PayrollDeduction,
   type SalaryPlan,
-} from "@/lib/salary-cash-flow";
+} from "@/lib/budget";
 import type { RecurringItem } from "@/lib/lunchmoney/client";
 
 const deductionTypes = {

@@ -1,5 +1,5 @@
 import { RefreshCw, TriangleAlert } from "lucide-react";
-import { getAccountStatus } from "@/lib/account-status";
+import { getAccountStatus } from "@/lib/accounts/status";
 import { cn } from "@/lib/utils";
 
 export function AccountStatusBadge({

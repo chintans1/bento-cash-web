@@ -29,7 +29,7 @@ import {
   type QuickStats,
 } from "@/lib/lunchmoney/analytics";
 import { type CategoryInfo } from "@/lib/lunchmoney/categories";
-import { computeNetWorth, type NetWorth } from "@/lib/account-utils";
+import { computeNetWorth, type NetWorth } from "@/lib/accounts/normalize";
 import {
   computeNetWorthHistory,
   trailingMonths,

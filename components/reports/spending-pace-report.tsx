@@ -7,10 +7,14 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import Link from "next/link";
-import { formatCurrency, formatShortDate } from "@/lib/format";
+import {
+  formatCompactCurrency,
+  formatCurrency,
+  formatShortDate,
+} from "@/lib/format";
 import type { spendingPace } from "@/lib/lunchmoney/report-comparisons";
 import { amountChange } from "./report-breakdown";
-import { EmptyBreakdown, formatCompactCurrency } from "./report-ui";
+import { EmptyBreakdown } from "./report-ui";
 
 const config = {
   actual: { label: "This month", color: "var(--primary)" },

@@ -1,7 +1,7 @@
 "use client";
 
-import { type NormalizedAccount, sumBalances } from "@/lib/account-utils";
-import { BUCKETS, getInvestmentBucket } from "@/lib/investment-utils";
+import { type NormalizedAccount, sumBalances } from "@/lib/accounts/normalize";
+import { BUCKETS, getInvestmentBucket } from "@/lib/accounts/investments";
 import { formatCurrency } from "@/lib/format";
 import {
   Card,

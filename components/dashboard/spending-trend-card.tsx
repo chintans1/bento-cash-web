@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/chart";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatCurrency } from "@/lib/format";
+import { formatCompactCurrency, formatCurrency } from "@/lib/format";
 import { MONTH_NAMES, prevMonthOf } from "@/lib/date-utils";
 import type { CumulativeSpendPoint } from "@/lib/lunchmoney/analytics";
 
@@ -21,25 +21,6 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 type SpendView = "flexible" | "total";
-
-/** Compact axis label: 1500 → $1.5K, 16000 → $16K */
-function compact(value: number, currency: string): string {
-  if (Math.abs(value) < 1000) return formatCurrency(value, currency);
-
-  const thousands = value / 1000;
-  const digits =
-    Math.abs(thousands) < 10 && !Number.isInteger(thousands) ? 1 : 0;
-  try {
-    return `${new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: currency.toUpperCase(),
-      minimumFractionDigits: 0,
-      maximumFractionDigits: digits,
-    }).format(thousands)}K`;
-  } catch {
-    return `${thousands.toFixed(digits)}K ${currency.toUpperCase()}`;
-  }
-}
 
 /**
  * Cumulative spend for the selected month drawn against the previous month, so
@@ -198,7 +179,9 @@ export function SpendingTrendCard({
                 axisLine={false}
                 width={48}
                 tick={{ fontSize: 10 }}
-                tickFormatter={(v: number) => compact(v, primaryCurrency)}
+                tickFormatter={(v: number) =>
+                  formatCompactCurrency(v, primaryCurrency)
+                }
               />
               <ChartTooltip
                 cursor={{ stroke: "var(--border)" }}

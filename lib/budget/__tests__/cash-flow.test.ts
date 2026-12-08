@@ -20,7 +20,7 @@ import {
   projectAnnualPayroll,
   readSalaryPlan,
   salaryCashFlow,
-} from "./salary-cash-flow";
+} from "../index";
 
 const tx = (fields: Partial<Transaction>): Transaction =>
   ({

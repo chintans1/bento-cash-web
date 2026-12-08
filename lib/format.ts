@@ -17,6 +17,35 @@ export function formatCurrency(
   }
 }
 
+/** Formats currency compactly for chart axes (e.g. $1.5K, $2.4M). */
+export function formatCompactCurrency(
+  n: number,
+  currency: string,
+  maximumFractionDigits = 1
+): string {
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: currency.toUpperCase(),
+      notation: "compact",
+      maximumFractionDigits,
+    }).format(n);
+  } catch {
+    return formatCurrency(n, currency);
+  }
+}
+
+/** Formats a plain number compactly for chart axes (e.g. 12.5K, 1.2M). */
+export function formatCompactNumber(
+  n: number,
+  maximumFractionDigits = 2
+): string {
+  return new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    maximumFractionDigits,
+  }).format(n);
+}
+
 /** Converts a YYYY-MM-DD string to a short date like "Jan 1". Uses noon UTC to avoid timezone off-by-one. */
 export function formatShortDate(dateStr: string): string {
   return new Date(`${dateStr}T12:00:00`).toLocaleDateString("en-US", {

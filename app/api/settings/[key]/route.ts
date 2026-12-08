@@ -4,7 +4,7 @@ import {
   setFeatureSetting,
 } from "@/lib/server/feature-settings";
 import { getRequestUser, hasSameOrigin } from "@/lib/server/session";
-import { readSalaryPlan, SALARY_PLAN_KEY } from "@/lib/salary-cash-flow";
+import { readSalaryPlan, SALARY_PLAN_KEY } from "@/lib/budget";
 
 type RouteContext = { params: Promise<{ key: string }> };
 

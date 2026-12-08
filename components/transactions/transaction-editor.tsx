@@ -30,7 +30,7 @@ import {
 } from "@/components/accounts/account-detail-fields";
 import { DatePicker } from "@/components/ui/date-picker";
 import { fieldStyles } from "@/components/ui/field-styles";
-import type { NormalizedAccount } from "@/lib/account-utils";
+import type { NormalizedAccount } from "@/lib/accounts/normalize";
 import {
   canEditTransactionCurrency,
   changedPatch,

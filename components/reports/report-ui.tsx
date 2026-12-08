@@ -36,16 +36,3 @@ export function EmptyBreakdown({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-export function formatCompactCurrency(value: number, currency: string) {
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: currency.toUpperCase(),
-      notation: "compact",
-      maximumFractionDigits: 1,
-    }).format(value);
-  } catch {
-    return formatCurrency(value, currency);
-  }
-}

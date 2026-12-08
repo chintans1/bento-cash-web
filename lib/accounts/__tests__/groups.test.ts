@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { NormalizedAccount } from "@/lib/account-utils";
+import type { NormalizedAccount } from "@/lib/accounts/normalize";
 import {
   assetComposition,
   groupAccounts,
   getAccountGroup,
   liabilityComposition,
-} from "@/lib/account-groups";
+} from "@/lib/accounts/groups";
 
 function account(
   overrides: Partial<NormalizedAccount> = {}

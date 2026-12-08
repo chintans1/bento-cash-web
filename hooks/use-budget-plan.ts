@@ -7,9 +7,9 @@ import {
   readSalaryPlan,
   SALARY_PLAN_KEY,
   type SalaryPlan,
-} from "@/lib/salary-cash-flow";
+} from "@/lib/budget";
 
-export function useSalaryPlan(connectionId: string | null, isDemo: boolean) {
+export function useBudgetPlan(connectionId: string | null, isDemo: boolean) {
   const [plan, setPlan] = useState<SalaryPlan | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);

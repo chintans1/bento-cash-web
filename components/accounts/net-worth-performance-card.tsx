@@ -3,15 +3,15 @@
 import { useMemo, useState } from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, XAxis, YAxis } from "recharts";
-import type { NormalizedAccount } from "@/lib/account-utils";
-import { INVESTMENT_GROUPS } from "@/lib/investment-utils";
+import type { NormalizedAccount } from "@/lib/accounts/normalize";
+import { INVESTMENT_GROUPS } from "@/lib/accounts/investments";
 import type { BalanceHistoryAccount } from "@/lib/lunchmoney/client";
 import {
   computeNetWorthPerformance,
   type AccountGroup,
   type NetWorthPerformancePoint,
 } from "@/lib/lunchmoney/net-worth-history";
-import { formatCurrency } from "@/lib/format";
+import { formatCompactNumber, formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -67,10 +67,6 @@ const RANGES = [
 ];
 
 const CHART_CONFIG = {};
-const COMPACT_NUMBER = new Intl.NumberFormat("en", {
-  notation: "compact",
-  maximumFractionDigits: 2,
-});
 
 function monthLabel(month: string) {
   const [year, value] = month.split("-").map(Number);
@@ -346,7 +342,7 @@ export function NetWorthPerformanceCard({
                 />
                 <YAxis
                   domain={chart.domain}
-                  tickFormatter={(value) => COMPACT_NUMBER.format(value)}
+                  tickFormatter={(value: number) => formatCompactNumber(value)}
                   tickLine={false}
                   axisLine={false}
                   width={46}

@@ -22,15 +22,15 @@ import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
 import { useMonthTransactions } from "@/hooks/use-month-transactions";
-import { useSalaryBudget } from "@/hooks/use-salary-budget";
-import { useSalaryPlan } from "@/hooks/use-salary-plan";
+import { useBudgetSummary } from "@/hooks/use-budget-summary";
+import { useBudgetPlan } from "@/hooks/use-budget-plan";
 import {
   inferSalaryCategories,
   MAX_RECORDED_PAYCHECKS,
   type RecordedPaycheck,
   projectAnnualPayroll,
   salaryCashFlow,
-} from "@/lib/salary-cash-flow";
+} from "@/lib/budget";
 import { monthKeyOf } from "@/lib/date-utils";
 import {
   monthlyBudgetOccurrence,
@@ -69,7 +69,7 @@ function BudgetWorkspace({
     retry: retryAppData,
   } = useAppData();
   const month = useMonthNavigation();
-  const { plan, loadError, retry, save } = useSalaryPlan(connectionId, isDemo);
+  const { plan, loadError, retry, save } = useBudgetPlan(connectionId, isDemo);
   const [editing, setEditing] = useState(false);
   const [ledgerAttempt, setLedgerAttempt] = useState(0);
   const configured = !!plan && plan.annualSalary > 0;
@@ -78,7 +78,7 @@ function BudgetWorkspace({
     month.month,
     configured && scope !== null ? JSON.stringify([scope, ledgerAttempt]) : null
   );
-  const budget = useSalaryBudget(
+  const budget = useBudgetSummary(
     month.year,
     month.month,
     configured ? scope : null

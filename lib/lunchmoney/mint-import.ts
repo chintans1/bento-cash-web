@@ -3,7 +3,7 @@ import {
   accountKey,
   isLiabilityType,
   type NormalizedAccount,
-} from "../account-utils";
+} from "@/lib/accounts/normalize";
 import type { BalanceHistoryAccount } from "./client";
 
 export const MINT_IMPORT_INSTITUTION = "Bento Cash import";

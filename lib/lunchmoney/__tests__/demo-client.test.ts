@@ -5,7 +5,7 @@ import {
   computeNetWorth,
   creditUsage,
   normalizeAccounts,
-} from "../../account-utils";
+} from "@/lib/accounts/normalize";
 import { computeNetWorthHistory } from "../net-worth-history";
 
 describe("demo transaction data", () => {

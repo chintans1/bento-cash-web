@@ -2,7 +2,7 @@
 
 import type { AccountType } from "@lunch-money/lunch-money-js-v2";
 import { AccountRow } from "@/components/investments/account-row";
-import { sumBalances, type NormalizedAccount } from "@/lib/account-utils";
+import { sumBalances, type NormalizedAccount } from "@/lib/accounts/normalize";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 

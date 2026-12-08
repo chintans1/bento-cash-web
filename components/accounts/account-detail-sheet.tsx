@@ -20,10 +20,10 @@ import {
   creditUsage,
   formatSubtype,
   type NormalizedAccount,
-} from "@/lib/account-utils";
-import { formatCurrency } from "@/lib/format";
+} from "@/lib/accounts/normalize";
+import { formatCompactNumber, formatCurrency } from "@/lib/format";
 import type { BalanceHistoryAccount } from "@/lib/lunchmoney/client";
-import { getAccountStatus } from "@/lib/account-status";
+import { getAccountStatus } from "@/lib/accounts/status";
 import { AccountActivity } from "./account-activity";
 import { AccountStatusBadge } from "./account-status-badge";
 import { detailDate, DetailFields, Metadata } from "./account-detail-fields";
@@ -33,10 +33,6 @@ const monthFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
   year: "numeric",
   timeZone: "UTC",
-});
-const compactAmount = new Intl.NumberFormat("en-US", {
-  notation: "compact",
-  maximumFractionDigits: 3,
 });
 const tabClass =
   "flex min-h-10 items-center border-b-2 border-transparent px-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:rounded-sm focus-visible:outline-ring data-active:border-foreground data-active:text-foreground";
@@ -119,7 +115,9 @@ function AccountBalanceHistory({
                 />
                 <YAxis
                   domain={["auto", "auto"]}
-                  tickFormatter={(value: number) => compactAmount.format(value)}
+                  tickFormatter={(value: number) =>
+                    formatCompactNumber(value, 3)
+                  }
                   tickLine={false}
                   axisLine={false}
                   width={49}

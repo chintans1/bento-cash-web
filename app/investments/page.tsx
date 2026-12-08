@@ -1,9 +1,9 @@
 "use client";
 
 import { useAuth } from "@/hooks/use-auth";
-import { groupByInstitution, sumBalances } from "@/lib/account-utils";
-import { isInvestment } from "@/lib/investment-utils";
-import { isCheckingAccount, isSavingsAccount } from "@/lib/investable-utils";
+import { groupByInstitution, sumBalances } from "@/lib/accounts/normalize";
+import { isInvestment } from "@/lib/accounts/investments";
+import { isCheckingAccount, isSavingsAccount } from "@/lib/accounts/investable";
 import {
   computeAverageMonthlySpend,
   computeAverageMonthlyIncome,

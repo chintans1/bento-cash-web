@@ -12,7 +12,7 @@ import {
   paycheckNet,
   type RecordedPaycheck,
   type salaryCashFlow,
-} from "@/lib/salary-cash-flow";
+} from "@/lib/budget";
 
 export function PaycheckComparison({
   check,

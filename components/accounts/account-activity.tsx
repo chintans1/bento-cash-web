@@ -5,7 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppData } from "@/hooks/use-app-data";
-import { formatSubtype, type NormalizedAccount } from "@/lib/account-utils";
+import {
+  formatSubtype,
+  type NormalizedAccount,
+} from "@/lib/accounts/normalize";
 import { formatCurrency } from "@/lib/format";
 import { getAccountActivity, type Transaction } from "@/lib/lunchmoney/client";
 import { cn } from "@/lib/utils";

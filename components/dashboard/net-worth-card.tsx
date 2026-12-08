@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/format";
 import { MONTH_NAMES, formatMonthKey, monthKeyOf } from "@/lib/date-utils";
 import type { NetWorthPoint } from "@/lib/lunchmoney/net-worth-history";
-import type { NetWorth } from "@/lib/account-utils";
+import type { NetWorth } from "@/lib/accounts/normalize";
 
 const chartConfig = {
   netWorth: { label: "Net worth", color: "var(--series-1)" },

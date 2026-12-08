@@ -1,10 +1,10 @@
-import { type NormalizedAccount, sumBalances } from "@/lib/account-utils";
+import { type NormalizedAccount, sumBalances } from "@/lib/accounts/normalize";
 import {
   getInvestmentBucket,
   INVESTMENT_GROUPS,
   isInvestmentKind,
   OTHER_INVESTMENTS,
-} from "@/lib/investment-utils";
+} from "@/lib/accounts/investments";
 
 export const ACCOUNT_GROUPS = [
   { id: "checking", label: "Checking", color: "var(--cat-5)" },

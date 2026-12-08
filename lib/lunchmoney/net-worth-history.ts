@@ -3,10 +3,13 @@ import {
   isLiabilityType,
   type NetWorth,
   type NormalizedAccount,
-} from "../account-utils";
+} from "@/lib/accounts/normalize";
 import type { BalanceHistoryAccount } from "./client";
-import { getAccountGroup } from "../account-groups";
-import { isInvestmentKind, type InvestmentGroupId } from "../investment-utils";
+import { getAccountGroup } from "@/lib/accounts/groups";
+import {
+  isInvestmentKind,
+  type InvestmentGroupId,
+} from "@/lib/accounts/investments";
 
 export type AccountGroup =
   | "all"

@@ -25,7 +25,10 @@ import {
   buildCategoryData,
   type CategoryGroupEntry,
 } from "@/lib/lunchmoney/analytics";
-import { type NormalizedAccount, normalizeAccounts } from "@/lib/account-utils";
+import {
+  type NormalizedAccount,
+  normalizeAccounts,
+} from "@/lib/accounts/normalize";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import { useAuth } from "@/hooks/use-auth";
 import { invalidate, KEY } from "@/lib/lunchmoney/cache";

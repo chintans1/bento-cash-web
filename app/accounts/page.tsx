@@ -2,8 +2,8 @@
 
 import { ChevronRight, TriangleAlert } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode, type Ref } from "react";
-import type { NormalizedAccount } from "@/lib/account-utils";
-import { getAccountStatus } from "@/lib/account-status";
+import type { NormalizedAccount } from "@/lib/accounts/normalize";
+import { getAccountStatus } from "@/lib/accounts/status";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
 import { useInvestableMonths } from "@/hooks/use-investable-months";
@@ -11,8 +11,8 @@ import { useTransactionHistory } from "@/hooks/use-transaction-history";
 import {
   computeInvestable,
   type InvestableState,
-} from "@/lib/investable-utils";
-import { groupAccounts, type AccountGrouping } from "@/lib/account-groups";
+} from "@/lib/accounts/investable";
+import { groupAccounts, type AccountGrouping } from "@/lib/accounts/groups";
 import { InvestableCashCard } from "@/components/accounts/investable-cash-card";
 import { AccountSection } from "@/components/accounts/account-section";
 import { AccountRow } from "@/components/accounts/account-row";

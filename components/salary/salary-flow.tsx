@@ -40,7 +40,7 @@ import type {
   RecordedPaycheck,
   SalaryPlan,
   salaryCashFlow,
-} from "@/lib/salary-cash-flow";
+} from "@/lib/budget";
 
 type Flow = ReturnType<typeof salaryCashFlow>;
 const pageSize = 8;
