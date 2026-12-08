@@ -9,7 +9,7 @@ import {
   trailingMonths,
 } from "../net-worth-history";
 import type { BalanceHistoryAccount } from "../client";
-import type { NormalizedAccount } from "../../account-utils";
+import type { NormalizedAccount } from "@/lib/accounts/normalize";
 
 function account(
   id: string,

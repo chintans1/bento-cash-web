@@ -1,4 +1,4 @@
-import type { NormalizedAccount } from "@/lib/account-utils";
+import type { NormalizedAccount } from "@/lib/accounts/normalize";
 
 const INVESTMENT_TYPES = new Set(["investment", "brokerage", "cryptocurrency"]);
 

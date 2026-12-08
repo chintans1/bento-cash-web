@@ -133,23 +133,32 @@ export function formatSubtype(subtype: string): string {
   return subtype.charAt(0).toUpperCase() + subtype.slice(1);
 }
 
-// Turning a date string to "today", "yesterday" or "Jan 1"
-// TODO: it should return year if its not the current year
-export function formatUpdated(dateStr: string | null): string {
+/** Formats a timestamp as "today", "yesterday", "Nd ago", "Jan 1", or "Jan 1, 2025" when from another year. */
+export function formatUpdated(
+  dateStr: string | null,
+  now: Date = new Date()
+): string {
   if (!dateStr) return "—";
   const d = new Date(dateStr);
-  const now = new Date();
+  if (Number.isNaN(d.getTime())) return "—";
+
   const diffDays = Math.floor((now.getTime() - d.getTime()) / 86_400_000);
 
-  if (diffDays === 0) {
+  if (diffDays >= 0 && diffDays === 0) {
     return "today";
   } else if (diffDays === 1) {
     return "yesterday";
-  } else if (diffDays < 7) {
+  } else if (diffDays > 1 && diffDays < 7) {
     return `${diffDays}d ago`;
   }
 
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const sameYear = d.getFullYear() === now.getFullYear();
+  return d.toLocaleDateString(
+    "en-US",
+    sameYear
+      ? { month: "short", day: "numeric" }
+      : { month: "short", day: "numeric", year: "numeric" }
+  );
 }
 
 export function normalizeAccounts(

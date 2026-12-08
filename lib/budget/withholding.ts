@@ -1,4 +1,4 @@
-import { federalPayrollRules, type FilingStatus } from "./payroll-tax-tables";
+import { federalPayrollRules, type FilingStatus } from "./tax-tables";
 
 export const FILING_STATUSES = {
   single: "Single or married filing separately",

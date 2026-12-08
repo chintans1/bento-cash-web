@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type InvestableState } from "@/lib/investable-utils";
+import { type InvestableState } from "@/lib/accounts/investable";
 import { formatCurrency } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";

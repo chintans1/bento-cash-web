@@ -3,7 +3,7 @@ import {
   federalWithholding,
   ficaWithholding,
   type WithholdingInputs,
-} from "./payroll-withholding";
+} from "../withholding";
 
 const w4: WithholdingInputs = {
   status: "single",

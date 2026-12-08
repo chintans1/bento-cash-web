@@ -11,9 +11,9 @@ import {
 import {
   FILING_STATUSES,
   type WithholdingInputs,
-} from "@/lib/payroll-withholding";
-import { federalPayrollRules } from "@/lib/payroll-tax-tables";
-import { DEFAULT_US_WITHHOLDING } from "@/lib/salary-cash-flow";
+} from "@/lib/budget/withholding";
+import { federalPayrollRules } from "@/lib/budget/tax-tables";
+import { DEFAULT_US_WITHHOLDING } from "@/lib/budget";
 
 const adjustments = [
   { key: "credits", label: "Annual credits (Step 3)" },

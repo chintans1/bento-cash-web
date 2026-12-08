@@ -6,10 +6,10 @@ import {
   creditUsage,
   formatSubtype,
   formatUpdated,
-} from "@/lib/account-utils";
+} from "@/lib/accounts/normalize";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { getAccountStatus } from "@/lib/account-status";
+import { getAccountStatus } from "@/lib/accounts/status";
 import { AccountStatusBadge } from "./account-status-badge";
 
 export function AccountRow({

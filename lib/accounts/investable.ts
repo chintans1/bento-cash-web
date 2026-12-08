@@ -1,5 +1,5 @@
-import type { NormalizedAccount } from "@/lib/account-utils";
-import { sumBalances } from "@/lib/account-utils";
+import type { NormalizedAccount } from "@/lib/accounts/normalize";
+import { sumBalances } from "@/lib/accounts/normalize";
 import { computeAverageMonthlySpend } from "@/lib/lunchmoney/analytics";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import type { Transaction } from "@/lib/lunchmoney/client";

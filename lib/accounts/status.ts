@@ -1,4 +1,4 @@
-import { formatSubtype } from "@/lib/account-utils";
+import { formatSubtype } from "@/lib/accounts/normalize";
 import type { PlaidAccount } from "@/lib/lunchmoney/client";
 
 type AccountStatus = {

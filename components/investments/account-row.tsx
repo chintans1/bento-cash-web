@@ -7,7 +7,7 @@ import {
   type NormalizedAccount,
   formatSubtype,
   formatUpdated,
-} from "@/lib/account-utils";
+} from "@/lib/accounts/normalize";
 import { updateManualAccount } from "@/lib/lunchmoney/client";
 import { formatCurrency } from "@/lib/format";
 import {
@@ -27,7 +27,7 @@ import {
   ACCOUNT_TYPES,
   INVESTMENT_SUBTYPE_OPTIONS,
   OTHER_SUBTYPE_OPTIONS,
-} from "@/lib/investment-utils";
+} from "@/lib/accounts/investments";
 
 export function AccountRow({
   account,

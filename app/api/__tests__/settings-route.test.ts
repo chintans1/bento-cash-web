@@ -19,7 +19,7 @@ vi.mock("@/lib/server/feature-settings", () => ({
 }));
 
 import { GET, PUT } from "@/app/api/settings/[key]/route";
-import { DEMO_SALARY_PLAN, SALARY_PLAN_KEY } from "@/lib/salary-cash-flow";
+import { DEMO_SALARY_PLAN, SALARY_PLAN_KEY } from "@/lib/budget";
 
 const context = { params: Promise.resolve({ key: "months" }) };
 

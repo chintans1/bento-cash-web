@@ -1,5 +1,5 @@
 import type { Transaction, TransactionPatch } from "./client";
-import { accountKey, type NormalizedAccount } from "../account-utils";
+import { accountKey, type NormalizedAccount } from "@/lib/accounts/normalize";
 import { amountUnits } from "./transaction-structure";
 
 export type { TransactionPatch } from "./client";

@@ -7,7 +7,7 @@ import {
   paycheckSuggestions,
   type RecordedPaycheck,
   type SalaryPlan,
-} from "@/lib/salary-cash-flow";
+} from "@/lib/budget";
 
 const fields = [
   ["gross", "Gross pay"],

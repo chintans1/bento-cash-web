@@ -2,14 +2,13 @@
 
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import type { MonthlyReport } from "@/lib/lunchmoney/reports";
-import { formatCurrency } from "@/lib/format";
+import { formatCompactCurrency, formatCurrency } from "@/lib/format";
 import {
   ChartConfig,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import { formatCompactCurrency } from "./report-ui";
 
 export function MonthlyBarChart({
   data,

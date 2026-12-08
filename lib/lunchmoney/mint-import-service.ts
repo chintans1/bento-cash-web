@@ -1,5 +1,5 @@
 import type { Currency, ManualAccount } from "@lunch-money/lunch-money-js-v2";
-import { normalizeAccounts } from "../account-utils";
+import { normalizeAccounts } from "@/lib/accounts/normalize";
 import {
   createManualAccount,
   getFreshBalanceImportData,

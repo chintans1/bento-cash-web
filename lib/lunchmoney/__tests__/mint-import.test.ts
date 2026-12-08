@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ManualAccount } from "@lunch-money/lunch-money-js-v2";
-import type { NormalizedAccount } from "../../account-utils";
+import type { NormalizedAccount } from "@/lib/accounts/normalize";
 import type { BalanceHistoryAccount } from "../client";
 import {
   buildMintImportPreview,

@@ -6,7 +6,7 @@ import {
   type AlignedSummaryResponse,
 } from "@/lib/lunchmoney/client";
 
-export function useSalaryBudget(
+export function useBudgetSummary(
   year: number,
   month: number,
   scope: string | null

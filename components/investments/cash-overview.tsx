@@ -1,6 +1,6 @@
 "use client";
 
-import { type NormalizedAccount, sumBalances } from "@/lib/account-utils";
+import { type NormalizedAccount, sumBalances } from "@/lib/accounts/normalize";
 import { formatCurrency } from "@/lib/format";
 import {
   Card,

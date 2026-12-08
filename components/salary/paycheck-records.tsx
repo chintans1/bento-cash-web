@@ -13,7 +13,7 @@ import {
   paycheckSchema,
   type RecordedPaycheck,
   type SalaryPlan,
-} from "@/lib/salary-cash-flow";
+} from "@/lib/budget";
 
 export function PaycheckRecords({
   plan,

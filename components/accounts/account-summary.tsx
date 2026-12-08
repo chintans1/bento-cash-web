@@ -6,8 +6,11 @@ import {
   SummaryCard,
   SummaryTotals,
 } from "@/components/ui/summary-card";
-import { type NormalizedAccount, computeNetWorth } from "@/lib/account-utils";
-import { assetComposition, liabilityComposition } from "@/lib/account-groups";
+import {
+  type NormalizedAccount,
+  computeNetWorth,
+} from "@/lib/accounts/normalize";
+import { assetComposition, liabilityComposition } from "@/lib/accounts/groups";
 
 export function AccountSummary({
   accounts,

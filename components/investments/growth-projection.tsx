@@ -10,15 +10,14 @@ import {
 } from "@/components/ui/chart";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { formatCurrency } from "@/lib/format";
+import { formatCompactNumber, formatCurrency } from "@/lib/format";
 import type { Transaction } from "@/lib/lunchmoney/client";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import { estimateMonthlyContrib } from "@/lib/lunchmoney/analytics";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useConnectionSetting } from "@/hooks/use-connection-setting";
 
-// Theme tokens rather than fixed hex: the old slate/amber/green were picked
-// for light mode and the slate line all but vanished on dark glass.
+// Semantic theme tokens keep all three projection series legible in both light and dark themes.
 const RATES = [
   {
     key: "conservative",
@@ -53,12 +52,6 @@ function project(
       ? monthlyContrib * n
       : (monthlyContrib * (Math.pow(1 + r, n) - 1)) / r;
   return fvLump + fvContrib;
-}
-
-function axisLabel(v: number): string {
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000) return `${Math.round(v / 1_000)}k`;
-  return String(Math.round(v));
 }
 
 const MILESTONES = [10, 20, 30] as const;
@@ -286,7 +279,7 @@ export function GrowthProjection({
               tickLine={false}
               axisLine={false}
               tick={{ fontSize: 11 }}
-              tickFormatter={axisLabel}
+              tickFormatter={(v: number) => formatCompactNumber(v, 1)}
               width={44}
             />
             <ChartTooltip
