@@ -3,8 +3,8 @@
 import { Suspense, useMemo, useState } from "react";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { MonthSelector } from "@/components/month-selector";
-import { PayrollForm } from "@/components/salary/payroll-form";
-import { SalaryFlow } from "@/components/salary/salary-flow";
+import { PayrollForm } from "@/components/budget/payroll-form";
+import { BudgetFlow } from "@/components/budget/budget-flow";
 import { buildCategoryOptions } from "@/components/transactions/category-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -231,7 +231,7 @@ function BudgetWorkspace({
           </CardContent>
         </Card>
       ) : flow && annual ? (
-        <SalaryFlow
+        <BudgetFlow
           key={monthKey}
           flow={flow}
           plan={plan}

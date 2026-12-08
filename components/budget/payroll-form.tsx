@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
-import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -10,8 +9,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { PaycheckRecords } from "@/components/salary/paycheck-records";
-import { WithholdingFields } from "@/components/salary/withholding-fields";
+import { PaycheckRecords } from "@/components/budget/paycheck-records";
+import { WithholdingFields } from "@/components/budget/withholding-fields";
+import { DeductionsSection } from "./deductions-section";
 import { SummaryAmount, SummaryCard } from "@/components/ui/summary-card";
 import {
   PageSidebar,
@@ -38,23 +38,12 @@ import { formatCurrency } from "@/lib/format";
 import {
   previewPaycheck,
   inferPaySchedule,
-  isReplacedByAutomaticWithholding,
   PAY_SCHEDULES,
   salaryPlanSchema,
   type PayrollDeduction,
   type SalaryPlan,
 } from "@/lib/budget";
 import type { RecurringItem } from "@/lib/lunchmoney/client";
-
-const deductionTypes = {
-  tax: "Tax withholding (uncategorized)",
-  "federal-tax": "Federal income tax",
-  "other-tax": "State or local tax",
-  "pretax-benefit": "Benefit exempt from federal tax and FICA",
-  benefit: "Benefits and other costs",
-  "pretax-investment": "Pre-tax investment",
-  "posttax-investment": "Post-tax investment",
-} as const;
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -291,152 +280,39 @@ export function PayrollForm({
                 </strong>
               </div>
 
-              <div className="space-y-3 border-y border-border py-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-medium">Payroll deductions</h3>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={draft.deductions.length >= 20}
-                    onClick={() => {
-                      const id = nextId.current++;
-                      setRowIds((current) => [...current, id]);
-                      setDraft((current) => ({
-                        ...current,
-                        deductions: [
-                          ...current.deductions,
-                          {
-                            label: "",
-                            type: "benefit",
-                            unit: "fixed",
-                            amount: 0,
-                          },
-                        ],
-                      }));
-                    }}
-                  >
-                    <Plus aria-hidden="true" />
-                    Add deduction
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Use an amount per paycheck or a percentage of gross pay.
-                </p>
-                {draft.deductions.map((line, index) =>
-                  draft.usWithholding &&
-                  isReplacedByAutomaticWithholding(line.type) ? null : (
-                    <div
-                      key={rowIds[index]}
-                      className="grid grid-cols-5 gap-2 rounded-2xl bg-muted p-3 @page-sidebar/main:grid-cols-8"
-                    >
-                      <Input
-                        className="col-span-4 @page-sidebar/main:col-span-2"
-                        aria-label={`Deduction ${index + 1} name`}
-                        placeholder="e.g. 401(k)"
-                        maxLength={40}
-                        value={line.label}
-                        onChange={(event) =>
-                          updateDeduction(index, { label: event.target.value })
-                        }
-                      />
-                      <Select
-                        value={line.type}
-                        onValueChange={(type) =>
-                          type && updateDeduction(index, { type })
-                        }
-                      >
-                        <SelectTrigger
-                          aria-label={`Deduction ${index + 1} type`}
-                          className="col-span-5 w-full min-w-0 @page-sidebar/main:col-span-3"
-                        >
-                          <SelectValue>
-                            {() => deductionTypes[line.type]}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent alignItemWithTrigger={false}>
-                          {Object.entries(deductionTypes)
-                            .filter(
-                              ([type]) =>
-                                (type !== "tax" || line.type === "tax") &&
-                                (!draft.usWithholding || type !== "federal-tax")
-                            )
-                            .map(([value, label]) => (
-                              <SelectItem key={value} value={value}>
-                                {label}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                      <Input
-                        type="number"
-                        min="0"
-                        max={line.unit === "percent" ? "100" : undefined}
-                        step="0.01"
-                        className="col-span-2 @page-sidebar/main:col-span-1"
-                        aria-label={`Deduction ${index + 1} amount`}
-                        value={line.amount || ""}
-                        placeholder="0"
-                        onChange={(event) =>
-                          updateDeduction(index, {
-                            amount: Number(event.target.value),
-                          })
-                        }
-                      />
-                      <Select
-                        value={line.unit}
-                        onValueChange={(unit) =>
-                          unit && updateDeduction(index, { unit })
-                        }
-                      >
-                        <SelectTrigger
-                          aria-label={`Deduction ${index + 1} unit`}
-                          className="col-span-3 w-full @page-sidebar/main:col-span-1"
-                        >
-                          <SelectValue>
-                            {() =>
-                              line.unit === "fixed" ? "Fixed" : "% gross"
-                            }
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent alignItemWithTrigger={false}>
-                          <SelectItem value="fixed">Fixed amount</SelectItem>
-                          <SelectItem value="percent">% of gross</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Remove deduction ${index + 1}`}
-                        className="col-start-5 row-start-1 justify-self-end @page-sidebar/main:col-start-auto @page-sidebar/main:row-start-auto"
-                        onClick={() => {
-                          setRowIds((current) =>
-                            current.filter((_, row) => row !== index)
-                          );
-                          setDraft((current) => ({
-                            ...current,
-                            deductions: current.deductions.filter(
-                              (_, row) => row !== index
-                            ),
-                          }));
-                        }}
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    </div>
-                  )
-                )}
-                {draft.usWithholding &&
-                  draft.deductions.some((line) =>
-                    isReplacedByAutomaticWithholding(line.type)
-                  ) && (
-                    <p className="text-xs text-muted-foreground">
-                      Manual withholding lines are paused. Add any state or
-                      local tax as a separate deduction.
-                    </p>
-                  )}
-              </div>
+              <DeductionsSection
+                deductions={draft.deductions}
+                rowIds={rowIds}
+                usWithholding={Boolean(draft.usWithholding)}
+                onAdd={() => {
+                  const id = nextId.current++;
+                  setRowIds((current) => [...current, id]);
+                  setDraft((current) => ({
+                    ...current,
+                    deductions: [
+                      ...current.deductions,
+                      {
+                        label: "",
+                        type: "benefit",
+                        unit: "fixed",
+                        amount: 0,
+                      },
+                    ],
+                  }));
+                }}
+                onUpdate={updateDeduction}
+                onRemove={(index) => {
+                  setRowIds((current) =>
+                    current.filter((_, row) => row !== index)
+                  );
+                  setDraft((current) => ({
+                    ...current,
+                    deductions: current.deductions.filter(
+                      (_, row) => row !== index
+                    ),
+                  }));
+                }}
+              />
 
               <div className="space-y-3">
                 <div>

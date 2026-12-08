@@ -8,7 +8,7 @@ import {
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type CompositionEntry<Id> = {
+export type CompositionEntry<Id> = {
   id: Id;
   label: string;
   detail?: string;
