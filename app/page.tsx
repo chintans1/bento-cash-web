@@ -3,10 +3,11 @@
 import { Suspense } from "react";
 import { monthKeyOf } from "@/lib/date-utils";
 import { useAuth } from "@/hooks/use-auth";
+import { useAppData } from "@/hooks/use-app-data";
 import { useDashboardData } from "@/hooks/use-dashboard-data";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
-import { MonthSelector } from "@/components/dashboard/month-selector";
+import { MonthSelector } from "@/components/month-selector";
 import { UncategorizedBanner } from "@/components/dashboard/uncategorized-banner";
 import { NetWorthCard } from "@/components/dashboard/net-worth-card";
 import { QuickStatsPanel } from "@/components/dashboard/quick-stats-panel";
@@ -18,9 +19,13 @@ import { BudgetProgressCard } from "@/components/dashboard/budget-progress-card"
 import { UpcomingBillsCard } from "@/components/dashboard/upcoming-bills-card";
 import { RecentTransactionsCard } from "@/components/dashboard/recent-transactions-card";
 import { Collapsible } from "@/components/collapsible";
+import { PageHeader } from "@/components/ui/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/state-card";
 
 function HomePage() {
   const { hasDataSource, dataScopeKey } = useAuth();
+  const { retry: retryAppData, error: appError } = useAppData();
   const {
     year: selectedYear,
     month: selectedMonth,
@@ -59,7 +64,9 @@ function HomePage() {
     maxCatSpend,
   } = useDashboardData(dataScopeKey, selectedYear, selectedMonth);
 
-  const transactionsHref = `/transactions?month=${monthKeyOf(selectedYear, selectedMonth)}`;
+  const monthKey = monthKeyOf(selectedYear, selectedMonth);
+  const transactionsHref = `/transactions?month=${monthKey}`;
+  const budgetHref = `/budget?month=${monthKey}`;
 
   if (!hasDataSource) {
     return <ConnectionPrompt />;
@@ -67,20 +74,28 @@ function HomePage() {
 
   return (
     <div>
-      <div className="mb-page-gap flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-        <h1 className="font-heading text-2xl font-bold text-balance">
-          Overview
-        </h1>
-        <MonthSelector
-          year={selectedYear}
-          month={selectedMonth}
-          onPrev={onPrev}
-          onNext={onNext}
-          onToday={onToday}
-          refreshing={refreshing || pending}
-          className="mb-0"
+      <PageHeader
+        title="Overview"
+        actions={
+          <MonthSelector
+            year={selectedYear}
+            month={selectedMonth}
+            onPrev={onPrev}
+            onNext={onNext}
+            onToday={onToday}
+            refreshing={refreshing || pending}
+          />
+        }
+      />
+
+      {appError && (
+        <ErrorState
+          title="Couldn’t load your Lunch Money account"
+          message={appError}
+          onRetry={retryAppData}
+          className="mb-page-gap"
         />
-      </div>
+      )}
 
       <Collapsible open={!loading && uncategorizedCount > 0}>
         <UncategorizedBanner
@@ -102,7 +117,9 @@ function HomePage() {
           />
         </div>
 
-        {!loading && quickStats && (
+        {loading ? (
+          <Skeleton className="min-h-72 rounded-4xl" />
+        ) : quickStats ? (
           <NetCashFlowBar
             income={quickStats.totalIncome}
             spend={quickStats.totalSpend}
@@ -111,7 +128,7 @@ function HomePage() {
             month={selectedMonth}
             primaryCurrency={primaryCurrency}
           />
-        )}
+        ) : null}
       </div>
 
       {/*
@@ -175,6 +192,7 @@ function HomePage() {
               summary={budgetSummary}
               categoryMap={categoryMap}
               primaryCurrency={primaryCurrency}
+              budgetHref={budgetHref}
             />
           )}
 

@@ -46,6 +46,7 @@ interface AppDataContextValue extends AppData {
   recurringItemsError: string | null;
   loading: boolean;
   error: string | null;
+  retry: () => void;
   patchAccount: (id: string, type: AccountType, subtype: string) => void;
   refreshAccounts: (options?: { fresh?: boolean }) => Promise<void>;
   refreshRecurringItems: () => Promise<void>;
@@ -66,6 +67,7 @@ const AppDataContext = createContext<AppDataContextValue | null>(null);
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const { dataScopeKey: session } = useAuth();
+  const [attempt, setAttempt] = useState(0);
 
   const [loaded, setLoaded] = useState<{
     session: string;
@@ -73,6 +75,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   } | null>(null);
   const [failure, setFailure] = useState<{
     session: string;
+    attempt: number;
     message: string;
   } | null>(null);
   const [extras, setExtras] = useState<{
@@ -89,7 +92,10 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // Both results are tagged with the session they were fetched for, so signing
   // out or switching accounts drops them without a reset step.
   const data = loaded?.session === session ? loaded.data : null;
-  const error = failure?.session === session ? failure.message : null;
+  const error =
+    failure?.session === session && failure.attempt === attempt
+      ? failure.message
+      : null;
 
   useEffect(() => {
     if (session === null) return;
@@ -150,6 +156,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
         setFailure({
           session,
+          attempt,
           message: err instanceof Error ? err.message : "Something went wrong",
         });
       });
@@ -157,23 +164,35 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [session]);
+  }, [session, attempt]);
 
-  function patchAccount(id: string, type: AccountType, subtype: string) {
-    setLoaded((prev) =>
-      prev === null
-        ? prev
-        : {
-            ...prev,
-            data: {
-              ...prev.data,
-              accounts: prev.data.accounts.map((a) =>
-                a.id === id ? { ...a, type, subtype: subtype || null } : a
-              ),
-            },
-          }
-    );
-  }
+  const retry = useCallback(() => {
+    invalidate(KEY.me);
+    invalidate(KEY.accounts);
+    invalidate(KEY.categories);
+    invalidate(KEY.tags);
+    invalidate(KEY.recurring);
+    setAttempt((count) => count + 1);
+  }, []);
+
+  const patchAccount = useCallback(
+    (id: string, type: AccountType, subtype: string) => {
+      setLoaded((prev) =>
+        prev === null
+          ? prev
+          : {
+              ...prev,
+              data: {
+                ...prev.data,
+                accounts: prev.data.accounts.map((a) =>
+                  a.id === id ? { ...a, type, subtype: subtype || null } : a
+                ),
+              },
+            }
+      );
+    },
+    []
+  );
 
   const refreshAccounts = useCallback(
     async (options?: { fresh?: boolean }) => {
@@ -250,6 +269,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         // the request is still out.
         loading: session !== null && data === null && error === null,
         error,
+        retry,
         patchAccount,
         refreshAccounts,
         refreshRecurringItems,

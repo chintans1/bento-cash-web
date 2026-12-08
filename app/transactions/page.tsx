@@ -34,11 +34,10 @@ import { computeTransactionSummary } from "@/lib/lunchmoney/analytics";
 import { UNCATEGORIZED, UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
-import { isCurrentOrFutureMonth } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SearchField } from "@/components/ui/search-field";
-import { PageTitle } from "@/components/ui/page-title";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   PageSidebar,
   PageSidebarHeading,
@@ -53,7 +52,7 @@ import {
 } from "@/components/ui/select";
 import { ArrowDownUp, Check, Minus } from "lucide-react";
 import { Kbd } from "@/components/ui/kbd";
-import { MonthSelector } from "@/components/dashboard/month-selector";
+import { MonthSelector } from "@/components/month-selector";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -267,19 +266,12 @@ function TransactionsPage() {
       if (event.key === "/") {
         event.preventDefault();
         searchRef.current?.focus();
-      } else if (event.key === "[") {
-        onPrev();
-      } else if (
-        event.key === "]" &&
-        !isCurrentOrFutureMonth(selectedYear, selectedMonth)
-      ) {
-        onNext();
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onPrev, onNext, selectedYear, selectedMonth]);
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase();
@@ -550,18 +542,19 @@ function TransactionsPage() {
 
   return (
     <div>
-      <header className="mb-page-gap flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-        <PageTitle>Transactions</PageTitle>
-        <MonthSelector
-          year={selectedYear}
-          month={selectedMonth}
-          onPrev={onPrev}
-          onNext={onNext}
-          onToday={onToday}
-          className="mb-0"
-          refreshing={refreshing || pending}
-        />
-      </header>
+      <PageHeader
+        title="Transactions"
+        actions={
+          <MonthSelector
+            year={selectedYear}
+            month={selectedMonth}
+            onPrev={onPrev}
+            onNext={onNext}
+            onToday={onToday}
+            refreshing={refreshing || pending}
+          />
+        }
+      />
 
       <PageSidebarLayout>
         <PageSidebar
@@ -1098,7 +1091,7 @@ export default function TransactionsPageWrapper() {
     <Suspense
       fallback={
         <div>
-          <PageTitle className="mb-page-gap">Transactions</PageTitle>
+          <PageHeader title="Transactions" />
           <TransactionListLoading />
         </div>
       }

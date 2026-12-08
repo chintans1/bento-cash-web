@@ -22,7 +22,7 @@ import { EmptyBreakdown, ReportMetric } from "@/components/reports/report-ui";
 import { SpendingPaceReport } from "@/components/reports/spending-pace-report";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CompositionBar } from "@/components/ui/composition-bar";
-import { PageTitle } from "@/components/ui/page-title";
+import { PageHeader } from "@/components/ui/page-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppData } from "@/hooks/use-app-data";
@@ -396,9 +396,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-page-gap">
-      <header>
-        <PageTitle>Reports</PageTitle>
-      </header>
+      <PageHeader title="Reports" />
       <nav
         aria-label="Reports"
         className="grid grid-cols-2 gap-2 lg:grid-cols-5"
@@ -532,8 +530,8 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
           currency. Categories excluded from totals are left out, along with
           pending and deleted transactions. Saved is income minus spending. For
           payroll investments and withholding, see{" "}
-          <Link href="/salary" className="underline underline-offset-2">
-            Salary
+          <Link href="/budget" className="underline underline-offset-2">
+            Budget
           </Link>
           .
         </p>

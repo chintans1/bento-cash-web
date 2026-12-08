@@ -11,7 +11,9 @@ export function useMonthNavigation() {
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
   const now = new Date();
-  const currentKey = monthKeyOf(now.getFullYear(), now.getMonth() + 1);
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const currentKey = monthKeyOf(currentYear, currentMonth);
   const requested = searchParams.get("month");
   const key =
     requested &&
@@ -39,8 +41,10 @@ export function useMonthNavigation() {
   const onNext = useCallback(() => {
     if (key < currentKey) navigate(nextMonthOf(year, month));
   }, [navigate, year, month, key, currentKey]);
-  const onToday = () =>
-    navigate({ year: now.getFullYear(), month: now.getMonth() + 1 });
+  const onToday = useCallback(
+    () => navigate({ year: currentYear, month: currentMonth }),
+    [navigate, currentYear, currentMonth]
+  );
 
   return { year, month, pending, onPrev, onNext, onToday };
 }

@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/card";
 import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { useAuth } from "@/hooks/use-auth";
 import type { LunchMoneyConnection } from "@/lib/lunchmoney/connection-types";
 import { useInvestableMonths } from "@/hooks/use-investable-months";
@@ -97,12 +98,11 @@ export default function SettingsPage() {
   if (!hasDataSource) return <ConnectionPrompt />;
 
   return (
-    <div className="flex w-full flex-col gap-page-gap">
-      <header>
-        <h1 className="font-heading text-3xl font-bold tracking-tight text-balance">
-          Settings
-        </h1>
-      </header>
+    <div className="w-full">
+      <PageHeader
+        title="Settings"
+        description="Manage connected Lunch Money budgets and cash reserve targets."
+      />
 
       <div className="grid items-start gap-page-gap @4xl/main:grid-cols-settings">
         <div className="flex min-w-0 flex-col gap-page-gap">

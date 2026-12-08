@@ -22,12 +22,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { PageTitle } from "@/components/ui/page-title";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   PageSidebar,
   PageSidebarHeading,
   PageSidebarLayout,
 } from "@/components/ui/page-sidebar-layout";
+import { EmptyState, ErrorState } from "@/components/ui/state-card";
 import { useBalanceHistory } from "@/hooks/use-balance-history";
 import { NetWorthPerformanceCard } from "@/components/accounts/net-worth-performance-card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -66,7 +67,7 @@ function AccountDisclosure({
 
 export default function AccountsPage() {
   const { hasDataSource, dataScopeKey, activeConnection, isDemo } = useAuth();
-  const { accounts, primaryCurrency, categoryMap, loading, error } =
+  const { accounts, primaryCurrency, categoryMap, loading, error, retry } =
     useAppData();
   const { months: floorMonths } = useInvestableMonths();
   const history = useTransactionHistory(SPEND_LOOKBACK_MONTHS, dataScopeKey);
@@ -158,22 +159,23 @@ export default function AccountsPage() {
 
   return (
     <div>
-      <header className="mb-page-gap">
-        <PageTitle>Accounts</PageTitle>
-      </header>
+      <PageHeader title="Accounts" />
       {loading ? (
         <PageSidebarLayout aria-label="Loading accounts" role="status">
           <Skeleton className="h-96 rounded-4xl" />
           <Skeleton className="h-120 rounded-4xl" />
         </PageSidebarLayout>
       ) : error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+        <ErrorState
+          title="Couldn’t load your accounts"
+          message={error}
+          onRetry={retry}
+        />
       ) : accounts.length === 0 ? (
-        <Card className="items-center px-6 py-14 text-center">
-          <h2 className="font-heading text-xl">No accounts in this budget</h2>
-        </Card>
+        <EmptyState
+          title="No accounts in this budget"
+          description="Connect a bank account or add a manual account in Lunch Money to track balances here."
+        />
       ) : (
         <PageSidebarLayout>
           <section aria-label="Account list" className="min-w-0">
