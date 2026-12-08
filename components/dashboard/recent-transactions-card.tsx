@@ -40,13 +40,17 @@ export function RecentTransactionsCard({
       <CardContent>
         {loading ? (
           <div role="status" className="flex flex-col gap-2">
-            <p className="text-sm text-bento-subtle">Loading transactions…</p>
+            <p className="text-sm text-muted-foreground">
+              Loading transactions…
+            </p>
             {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} className="h-10 rounded-xl" />
             ))}
           </div>
         ) : transactions.length === 0 ? (
-          <p className="text-sm text-bento-subtle">No transactions found.</p>
+          <p className="text-sm text-muted-foreground">
+            No transactions found.
+          </p>
         ) : (
           <ul className="flex flex-col gap-1">
             {transactions.map((tx) => {
@@ -88,13 +92,13 @@ export function RecentTransactionsCard({
                         >
                           <Repeat2
                             aria-hidden="true"
-                            className="size-3.5 text-bento-subtle"
+                            className="size-3.5 text-muted-foreground"
                           />
                           <span className="sr-only">Recurring transaction</span>
                         </span>
                       )}
                     </div>
-                    <p className="truncate text-(length:--text-caption) text-bento-subtle">
+                    <p className="truncate text-(length:--text-caption) text-muted-foreground">
                       {formatShortDate(tx.date)} ·{" "}
                       <span className={cn(isUncategorized && "text-cat-3")}>
                         {categoryName}
@@ -104,7 +108,7 @@ export function RecentTransactionsCard({
                   <span
                     className={cn(
                       "shrink-0 font-mono text-xs tabular-nums",
-                      isIncome && "text-bento-positive"
+                      isIncome && "text-positive"
                     )}
                   >
                     {isIncome ? "+" : "−"}
@@ -119,7 +123,7 @@ export function RecentTransactionsCard({
       <CardFooter>
         <Link
           href={transactionsHref}
-          className="text-sm text-bento-subtle transition-colors hover:text-bento-default"
+          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           View all transactions →
         </Link>

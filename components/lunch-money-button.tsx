@@ -42,7 +42,7 @@ export function LunchMoneyButton({
       size="lg"
       variant="outline"
       aria-label={loading ? "Opening Lunch Money" : `${label} Lunch Money`}
-      className="h-16 w-full justify-between rounded-2xl border-bento-hairline bg-bento-surface px-3 text-left shadow-sm hover:border-bento-brand/40 hover:bg-bento-raised sm:px-5 dark:bg-bento-surface dark:hover:bg-bento-raised"
+      className="h-16 w-full justify-between rounded-2xl border-border bg-card px-3 text-left shadow-sm hover:border-primary/40 hover:bg-muted sm:px-5 dark:bg-card dark:hover:bg-muted"
       onClick={onClick}
       disabled={loading}
     >
@@ -52,7 +52,7 @@ export function LunchMoneyButton({
         </span>
         <LunchMoneyLogo />
       </span>
-      <ArrowRight className="size-4 text-bento-subtle transition-transform duration-150 group-hover/button:translate-x-0.5 sm:size-5" />
+      <ArrowRight className="size-4 text-muted-foreground transition-transform duration-150 group-hover/button:translate-x-0.5 sm:size-5" />
     </Button>
   );
 }

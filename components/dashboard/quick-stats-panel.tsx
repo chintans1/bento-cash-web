@@ -39,7 +39,7 @@ function StatTile({
       className={cn(
         "relative gap-2",
         onClick && "cursor-pointer transition-shadow hover:shadow-md",
-        open && "ring-2 ring-bento-brand/60"
+        open && "ring-2 ring-primary/60"
       )}
     >
       {onClick && (
@@ -53,20 +53,20 @@ function StatTile({
           <ChevronDown
             aria-hidden="true"
             className={cn(
-              "absolute top-4 right-3 size-3.5 text-bento-subtle transition-transform",
+              "absolute top-4 right-3 size-3.5 text-muted-foreground transition-transform",
               open && "rotate-180"
             )}
           />
         </button>
       )}
       <CardContent>
-        <p className="text-(length:--text-caption) font-medium tracking-stat text-bento-subtle uppercase">
+        <p className="text-(length:--text-caption) font-medium tracking-stat text-muted-foreground uppercase">
           {label}
         </p>
         <p className="mt-1.5 font-heading text-2xl font-semibold tabular-nums @2xl/main:text-3xl">
           {value}
         </p>
-        <p className="mt-0.5 truncate text-(length:--text-caption) text-bento-subtle">
+        <p className="mt-0.5 truncate text-(length:--text-caption) text-muted-foreground">
           {hint}
         </p>
       </CardContent>
@@ -151,11 +151,8 @@ export function QuickStatsPanel({
         className="mb-page-gap"
       >
         {openPanel && quickStats && (
-          <div
-            id="quick-stats-details"
-            className="overflow-hidden rounded-2xl glass"
-          >
-            <div className="flex items-center justify-between border-b border-bento-hairline px-4 py-3">
+          <Card id="quick-stats-details" className="gap-0 py-0">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <span className="text-sm font-semibold">
                 {openPanel === "income" && "Income Transactions"}
                 {openPanel === "spend" && "Spend Transactions"}
@@ -167,7 +164,7 @@ export function QuickStatsPanel({
                 size="icon-lg"
                 aria-label="Close transaction details"
                 onClick={() => setOpenPanel(null)}
-                className="text-bento-subtle hover:text-bento-default"
+                className="text-muted-foreground hover:text-foreground"
               >
                 <X className="size-3.5" />
               </Button>
@@ -186,7 +183,7 @@ export function QuickStatsPanel({
                   const isIncome = amt < 0;
                   return (
                     <TableRow key={tx.id}>
-                      <TableCell className="w-14 font-mono text-xs text-bento-subtle">
+                      <TableCell className="w-14 font-mono text-xs text-muted-foreground">
                         {formatShortDate(tx.date)}
                       </TableCell>
                       <TableCell className="text-xs font-medium">
@@ -197,8 +194,8 @@ export function QuickStatsPanel({
                           <span
                             className={
                               isCategorized
-                                ? "text-bento-subtle"
-                                : "text-bento-brand"
+                                ? "text-muted-foreground"
+                                : "text-primary"
                             }
                           >
                             {catName}
@@ -208,9 +205,7 @@ export function QuickStatsPanel({
                       <TableCell
                         className={cn(
                           "w-24 text-right font-mono text-xs tabular-nums",
-                          isIncome
-                            ? "text-bento-positive"
-                            : "text-bento-default"
+                          isIncome ? "text-positive" : "text-foreground"
                         )}
                       >
                         {isIncome ? "+" : ""}
@@ -221,7 +216,7 @@ export function QuickStatsPanel({
                 })}
               </TableBody>
             </Table>
-          </div>
+          </Card>
         )}
       </Collapsible>
     </>

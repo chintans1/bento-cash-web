@@ -76,7 +76,7 @@ export function AccountRow({
   }
 
   return (
-    <li className="border-b border-bento-hairline/50 py-3 last:border-0">
+    <li className="border-b border-border/50 py-3 last:border-0">
       {editing ? (
         <div className="flex flex-col gap-3">
           <span className="min-w-0 text-sm font-medium wrap-anywhere">
@@ -84,7 +84,7 @@ export function AccountRow({
           </span>
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-bento-subtle">Type</label>
+              <label className="text-xs text-muted-foreground">Type</label>
               <Select
                 value={editType}
                 onValueChange={(v) => setEditType(v as AccountType)}
@@ -107,7 +107,7 @@ export function AccountRow({
               </Select>
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-bento-subtle">Subtype</label>
+              <label className="text-xs text-muted-foreground">Subtype</label>
               <Select
                 value={editSubtype}
                 onValueChange={(v) => setEditSubtype(v ?? "")}
@@ -168,7 +168,7 @@ export function AccountRow({
                 title={account.name}
                 className={cn(
                   "min-w-0 truncate text-sm font-medium",
-                  isInactive && "text-bento-subtle"
+                  isInactive && "text-muted-foreground"
                 )}
               >
                 {account.name}
@@ -188,13 +188,13 @@ export function AccountRow({
                   onClick={startEdit}
                   title="Edit type / subtype"
                   aria-label={`Edit classification for ${account.name}`}
-                  className="text-bento-subtle/60 hover:text-bento-default"
+                  className="text-muted-foreground/60 hover:text-foreground"
                 >
                   <Pencil className="h-3 w-3" />
                 </Button>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-bento-subtle capitalize">
+            <p className="mt-0.5 text-xs text-muted-foreground capitalize">
               {account.type}
             </p>
           </div>
@@ -207,15 +207,15 @@ export function AccountRow({
                     : formatCurrency(account.toBase, primaryCurrency, true)}
                 </span>
                 {showNative && (
-                  <span className="font-mono text-xs text-bento-subtle tabular-nums">
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
                     ≈ {formatCurrency(account.toBase, primaryCurrency, true)}
                   </span>
                 )}
               </>
             ) : (
-              <span className="text-sm text-bento-subtle">—</span>
+              <span className="text-sm text-muted-foreground">—</span>
             )}
-            <span className="text-xs text-bento-subtle">
+            <span className="text-xs text-muted-foreground">
               {formatUpdated(account.lastUpdated)}
             </span>
           </div>
@@ -223,7 +223,7 @@ export function AccountRow({
       )}
 
       {error && (
-        <p role="alert" className="mt-2 text-sm text-bento-negative">
+        <p role="alert" className="mt-2 text-sm text-negative">
           {error}
         </p>
       )}

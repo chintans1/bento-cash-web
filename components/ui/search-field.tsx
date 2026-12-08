@@ -26,7 +26,7 @@ export function SearchField({
     <div className={cn("relative min-w-0", className)}>
       <Search
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-4 -translate-y-1/2 text-bento-subtle"
+        className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-4 -translate-y-1/2 text-muted-foreground"
       />
       <Input
         ref={ref}

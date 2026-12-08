@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function ReportMetric({
@@ -14,25 +13,25 @@ export function ReportMetric({
   tone?: "default" | "positive" | "negative";
 }) {
   return (
-    <div className="min-w-0 rounded-xl bg-bento-raised p-4">
-      <p className="text-xs font-medium text-bento-subtle">{label}</p>
+    <div className="min-w-0 rounded-xl bg-muted p-4">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p
         className={cn(
           "mt-1 font-heading text-xl font-semibold break-words tabular-nums @2xl/main:text-2xl",
-          tone === "positive" && "text-bento-positive",
-          tone === "negative" && "text-bento-negative"
+          tone === "positive" && "text-positive",
+          tone === "negative" && "text-negative"
         )}
       >
         {value}
       </p>
-      <p className="mt-1 text-xs text-bento-subtle">{note}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{note}</p>
     </div>
   );
 }
 
 export function EmptyBreakdown({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-xl bg-bento-raised px-6 py-10 text-center text-sm text-bento-subtle">
+    <div className="rounded-xl bg-muted px-6 py-10 text-center text-sm text-muted-foreground">
       {children}
     </div>
   );

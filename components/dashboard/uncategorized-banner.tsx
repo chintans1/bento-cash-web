@@ -12,14 +12,14 @@ export function UncategorizedBanner({
   href: string;
 }) {
   return (
-    <Alert className="mb-page-gap border-0 glass bg-cat-3/30 pl-4">
-      <AlertTriangle className="text-cat-3" />
-      <AlertTitle className="text-bento-default">
+    <Alert className="mb-page-gap border-warning/30 bg-warning/10 pl-4">
+      <AlertTriangle className="text-warning-foreground" />
+      <AlertTitle className="text-foreground">
         <span className="font-semibold">
           {count} uncategorized transaction{count !== 1 ? "s" : ""}
         </span>
         {" — "}
-        <Link href={href} className="underline">
+        <Link href={href} className="underline underline-offset-4">
           assign categories →
         </Link>
       </AlertTitle>

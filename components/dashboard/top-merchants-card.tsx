@@ -28,15 +28,15 @@ export function TopMerchantsCard({
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">Top merchants</CardTitle>
-        <p className="mt-1 text-xs text-bento-subtle">
+        <p className="mt-1 text-xs text-muted-foreground">
           Excludes recurring payments
         </p>
       </CardHeader>
       <CardContent>
         {loading ? (
-          <p className="text-sm text-bento-subtle">Loading…</p>
+          <p className="text-sm text-muted-foreground">Loading…</p>
         ) : merchantTotals.length === 0 ? (
-          <p className="text-sm text-bento-subtle">
+          <p className="text-sm text-muted-foreground">
             No flexible spending found.
           </p>
         ) : (
@@ -60,11 +60,11 @@ export function TopMerchantsCard({
                       >
                         {m.payee}
                       </span>
-                      <span className="ml-3 shrink-0 font-mono text-xs text-bento-subtle tabular-nums">
+                      <span className="ml-3 shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
                         {formatCurrency(m.spend, primaryCurrency, false)}
                       </span>
                     </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-bento-hairline">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-border">
                       <div
                         className="h-full w-(--progress-width) rounded-full bg-series-1"
                         style={
@@ -74,7 +74,7 @@ export function TopMerchantsCard({
                         }
                       />
                     </div>
-                    <p className="mt-0.5 text-(length:--text-micro) text-bento-subtle">
+                    <p className="mt-0.5 text-(length:--text-micro) text-muted-foreground">
                       {m.txCount} transaction{m.txCount !== 1 ? "s" : ""}
                     </p>
                   </div>
@@ -87,7 +87,7 @@ export function TopMerchantsCard({
       <CardFooter>
         <Link
           href={transactionsHref}
-          className="text-sm text-bento-subtle transition-colors hover:text-bento-default"
+          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           View all transactions →
         </Link>

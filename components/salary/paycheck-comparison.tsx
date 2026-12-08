@@ -32,14 +32,14 @@ export function PaycheckComparison({
   }
 
   return (
-    <details className="group border-b border-bento-hairline/50 last:border-0">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-(--card-spacing) py-2 transition-colors duration-150 hover:bg-bento-raised/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/40 [&::-webkit-details-marker]:hidden">
+    <details className="group border-b border-border/50 last:border-0">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-(--card-spacing) py-2 transition-colors duration-150 hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/40 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1 text-sm font-medium">{date}</span>
         <span className="text-right text-sm tabular-nums">
           {money(net)} net
         </span>
         {comparison && (
-          <span className="text-right text-xs text-bento-subtle tabular-nums">
+          <span className="text-right text-xs text-muted-foreground tabular-nums">
             {comparison.netDifference === 0
               ? "Matches forecast"
               : `${signed(comparison.netDifference)} vs forecast`}
@@ -47,7 +47,7 @@ export function PaycheckComparison({
         )}
         <ChevronDown
           aria-hidden="true"
-          className="size-4 shrink-0 text-bento-subtle transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+          className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
         />
       </summary>
       {comparison ? (
@@ -102,7 +102,7 @@ export function PaycheckComparison({
           </TableBody>
         </Table>
       ) : (
-        <p className="px-(--card-spacing) pb-panel-row text-sm text-bento-subtle">
+        <p className="px-(--card-spacing) pb-panel-row text-sm text-muted-foreground">
           {money(check.gross)} gross. No regular-pay forecast for this check.
         </p>
       )}

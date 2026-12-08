@@ -36,6 +36,7 @@ import { ConnectionPrompt } from "@/components/connection-prompt";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
 import { isCurrentOrFutureMonth } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { SearchField } from "@/components/ui/search-field";
 import { PageTitle } from "@/components/ui/page-title";
 import {
@@ -77,7 +78,7 @@ const NO_SELECTION = new Set<number>();
 const TRANSACTIONS_PER_PAGE = 60;
 const CASH_ACCOUNT = { id: "cash", name: "Cash transaction" };
 const selectionBarGhost =
-  "text-bento-base hover:bg-bento-base/15 hover:text-bento-base dark:hover:bg-bento-base/15";
+  "text-background hover:bg-background/15 hover:text-background dark:hover:bg-background/15";
 
 /**
  * Arrow next to the active sort column. Declared at module scope rather than
@@ -102,7 +103,9 @@ function parseCategoryFilter(value: string | null): number | null {
 function TransactionListLoading() {
   return (
     <div role="status" className="flex flex-col gap-2">
-      <p className="mb-1 text-sm text-bento-subtle">Loading transactions…</p>
+      <p className="mb-1 text-sm text-muted-foreground">
+        Loading transactions…
+      </p>
       {Array.from({ length: 12 }).map((_, i) => (
         <Skeleton key={i} className="h-9 rounded-lg" />
       ))}
@@ -666,7 +669,7 @@ function TransactionsPage() {
                   title="Sort transactions"
                   className="w-8 justify-center p-0 @lg/ledger:w-full @lg/ledger:justify-between @lg/ledger:px-2.5 @lg/ledger:text-xs [&>svg:last-child]:hidden @lg/ledger:[&>svg:last-child]:block"
                 >
-                  <span className="text-bento-subtle @lg/ledger:hidden">
+                  <span className="text-muted-foreground @lg/ledger:hidden">
                     <ArrowDownUp aria-hidden="true" className="size-3.5" />
                   </span>
                   <span className="hidden @lg/ledger:block">
@@ -703,7 +706,7 @@ function TransactionsPage() {
           {(payeeParam !== null ||
             directionParam !== null ||
             throughDate !== null) && (
-            <div className="mb-2 flex items-center gap-2 text-xs text-bento-subtle">
+            <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
               <span>
                 {[
                   directionParam === "income"
@@ -727,7 +730,7 @@ function TransactionsPage() {
           {/* Table header */}
           <div
             className={cn(
-              "grid items-center gap-x-1 px-2 text-xs font-semibold text-bento-subtle @xl/ledger:gap-x-2",
+              "grid items-center gap-x-1 px-2 text-xs font-semibold text-muted-foreground @xl/ledger:gap-x-2",
               TRANSACTION_GRID_COLUMNS
             )}
           >
@@ -763,7 +766,7 @@ function TransactionsPage() {
                 className={cn(
                   "flex size-4 items-center justify-center rounded border",
                   allSelected &&
-                    "border-bento-brand bg-bento-brand text-bento-brand-fg"
+                    "border-primary bg-primary text-primary-foreground"
                 )}
               >
                 {allSelected ? (
@@ -774,7 +777,7 @@ function TransactionsPage() {
               </span>
             </button>
             <button
-              className="hidden min-h-8 pl-10 text-left hover:text-bento-default @xl/ledger:block"
+              className="hidden min-h-8 pl-10 text-left hover:text-foreground @xl/ledger:block"
               onClick={() => toggleSort("payee")}
             >
               Description{" "}
@@ -783,13 +786,13 @@ function TransactionsPage() {
             <span className="pl-10 @xl/ledger:hidden">Description</span>
             <span className="hidden pl-2 @xl/ledger:block">Category</span>
             <button
-              className="hidden min-h-8 text-center hover:text-bento-default @xl/ledger:block"
+              className="hidden min-h-8 text-center hover:text-foreground @xl/ledger:block"
               onClick={() => toggleSort("date")}
             >
               Date <SortIcon active={sortKey === "date"} dir={sortDir} />
             </button>
             <button
-              className="hidden min-h-8 text-right hover:text-bento-default @xl/ledger:block"
+              className="hidden min-h-8 text-right hover:text-foreground @xl/ledger:block"
               onClick={() => toggleSort("amount")}
             >
               Amount <SortIcon active={sortKey === "amount"} dir={sortDir} />
@@ -801,9 +804,9 @@ function TransactionsPage() {
           {loading ? (
             <TransactionListLoading />
           ) : error ? (
-            <p className="text-sm text-bento-danger">{error}</p>
+            <p className="text-sm text-destructive">{error}</p>
           ) : filtered.length === 0 ? (
-            <div className="rounded-2xl border border-bento-hairline bg-card px-6 py-12 text-center">
+            <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
               <p className="font-medium">
                 {transactions.length === 0
                   ? "No transactions this month"
@@ -811,7 +814,7 @@ function TransactionsPage() {
                     ? "You’re all caught up"
                     : "No matching transactions"}
               </p>
-              <p className="mt-2 text-sm text-bento-subtle">
+              <p className="mt-2 text-sm text-muted-foreground">
                 {transactions.length === 0
                   ? "Choose another month to review your activity."
                   : reviewFilter === "unreviewed" && counts.unreviewed === 0
@@ -839,10 +842,10 @@ function TransactionsPage() {
             </div>
           ) : (
             <>
-              <div
+              <Card
                 aria-busy={refreshing || pending}
                 inert={refreshing || pending}
-                className="relative divide-y divide-bento-hairline/50 overflow-hidden rounded-2xl glass"
+                className="relative gap-0 divide-y divide-border/50 py-0"
               >
                 {visibleTransactions.map((tx) => (
                   <TransactionRow
@@ -875,9 +878,9 @@ function TransactionsPage() {
                     onReview={handleReview}
                   />
                 ))}
-              </div>
+              </Card>
 
-              <div className="mt-page-gap flex flex-wrap items-center justify-between gap-2 text-xs text-bento-subtle tabular-nums">
+              <div className="mt-page-gap flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
                 <span>
                   {filtered.length > visibleLimit && `${visibleLimit} of `}
                   {filtered.length}{" "}
@@ -886,7 +889,7 @@ function TransactionsPage() {
                 {hasFilters && (
                   <span>
                     Matching spend{" "}
-                    <span className="font-semibold text-bento-default">
+                    <span className="font-semibold text-foreground">
                       {formatCurrency(matchingSpend, primaryCurrency, true)}
                     </span>
                   </span>
@@ -916,7 +919,7 @@ function TransactionsPage() {
             <div
               role="group"
               aria-label="Selected transaction actions"
-              className="sticky bottom-3 z-10 mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-bento-default px-3 py-2 text-sm text-bento-base shadow-xl ring-1 ring-bento-base/25"
+              className="sticky bottom-3 z-10 mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-foreground px-3 py-2 text-sm text-background shadow-xl ring-1 ring-background/25"
             >
               <span
                 role="status"
@@ -924,7 +927,7 @@ function TransactionsPage() {
               >
                 {selectedTransactions.length} selected
                 {hiddenCount > 0 && (
-                  <span className="ml-1.5 text-xs text-bento-base/75">
+                  <span className="ml-1.5 text-xs text-background/75">
                     · {hiddenCount} hidden
                   </span>
                 )}

@@ -67,7 +67,7 @@ function SectionHeading({
 function Line({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <dt className="text-sm text-bento-subtle">{label}</dt>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="text-right text-sm font-medium tabular-nums">{value}</dd>
     </div>
   );
@@ -92,8 +92,8 @@ function SpendingCategoryRow({
   return (
     <TableRow
       className={cn(
-        "group/budget-row border-0 focus-within:bg-bento-raised/40 hover:bg-bento-raised/40",
-        isGroup && "bg-bento-raised/50 font-semibold hover:bg-bento-raised/50"
+        "group/budget-row border-0 focus-within:bg-muted/40 hover:bg-muted/40",
+        isGroup && "bg-muted/50 font-semibold hover:bg-muted/50"
       )}
     >
       <TableCell className="py-0 pr-1.5 pl-(--card-spacing) whitespace-normal">
@@ -137,7 +137,7 @@ function SpendingCategoryRow({
             <Pencil
               aria-hidden="true"
               strokeWidth={1.5}
-              className="size-3 text-bento-subtle transition-opacity group-focus-within/budget-row:opacity-100 group-hover/budget-row:opacity-100 pointer-fine:opacity-0"
+              className="size-3 text-muted-foreground transition-opacity group-focus-within/budget-row:opacity-100 group-hover/budget-row:opacity-100 pointer-fine:opacity-0"
             />
             {money(category.planned)}
           </Button>
@@ -214,7 +214,7 @@ export function SalaryFlow({
       id: "pay",
       label: "Take-home pay",
       amount: flow.takeHome,
-      color: "var(--bento-positive)",
+      color: "var(--positive)",
     },
     {
       id: "tax",
@@ -320,7 +320,7 @@ export function SalaryFlow({
                   emphasizePositive={available >= 0}
                 />
                 <details className="group mt-2">
-                  <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-xs font-medium text-bento-subtle hover:text-bento-default focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                     How it’s calculated{" "}
                     <ChevronDown
                       aria-hidden="true"
@@ -345,7 +345,7 @@ export function SalaryFlow({
                       value={money(0 - cashSavingsTarget)}
                     />
                   </dl>
-                  <p className="pb-2 text-xs text-bento-subtle">
+                  <p className="pb-2 text-xs text-muted-foreground">
                     Future spending in categories without a budget can reduce
                     this amount.
                   </p>
@@ -353,7 +353,7 @@ export function SalaryFlow({
               </>
             ) : flow.postedCash === null ? (
               <div className="space-y-2">
-                <p className="text-sm text-bento-subtle">
+                <p className="text-sm text-muted-foreground">
                   {paycheckCategorySelected
                     ? "No paycheck deposits posted this month."
                     : "Link a paycheck category to calculate savings from posted deposits."}
@@ -381,7 +381,7 @@ export function SalaryFlow({
               aria-expanded={summaryExpanded}
               aria-controls={summaryDetailsId}
               onClick={() => setSummaryExpanded((expanded) => !expanded)}
-              className="group flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border-t border-bento-hairline text-left text-xs font-medium text-bento-subtle hover:text-bento-default focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none @page-sidebar/main:hidden"
+              className="group flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border-t border-border text-left text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none @page-sidebar/main:hidden"
             >
               Planned and posted cash flow
               <ChevronDown
@@ -449,14 +449,14 @@ export function SalaryFlow({
                 </TableBody>
               </Table>
               {flow.recordedPay !== null && (
-                <p className="mt-3 text-xs text-pretty text-bento-subtle">
+                <p className="mt-3 text-xs text-pretty text-muted-foreground">
                   {flow.usesPaycheckRecords
                     ? "Gross pay and payroll investments come from your saved paychecks."
                     : "Gross pay and payroll investments are estimated from the days with a posted paycheck."}
                 </p>
               )}
               {hasSummaryDetails && (
-                <dl className="mt-panel space-y-2 border-t border-bento-hairline pt-panel">
+                <dl className="mt-panel space-y-2 border-t border-border pt-panel">
                   {flow.cashAfterBills !== null &&
                     flow.recurringRemaining > 0 && (
                       <Line
@@ -563,7 +563,7 @@ export function SalaryFlow({
               budgetAligned === false ||
               flow.plannedSpending === null) && (
               <p
-                className="border-b border-bento-hairline px-(--card-spacing) py-panel-row text-xs text-bento-subtle"
+                className="border-b border-border px-(--card-spacing) py-panel-row text-xs text-muted-foreground"
                 role="status"
               >
                 {budgetLoading
@@ -588,10 +588,10 @@ export function SalaryFlow({
             {!budgetError &&
               !budgetLoading &&
               (flow.recurring > 0 || flow.unplannedSpending > 0) && (
-                <dl className="flex flex-wrap gap-x-5 gap-y-1 border-b border-bento-hairline px-(--card-spacing) py-panel-row text-xs">
+                <dl className="flex flex-wrap gap-x-5 gap-y-1 border-b border-border px-(--card-spacing) py-panel-row text-xs">
                   {flow.recurring > 0 && (
                     <div className="flex items-baseline gap-2">
-                      <dt className="text-bento-subtle">Recurring bills</dt>
+                      <dt className="text-muted-foreground">Recurring bills</dt>
                       <dd className="font-medium tabular-nums">
                         {money(flow.recurring)}
                       </dd>
@@ -599,7 +599,7 @@ export function SalaryFlow({
                   )}
                   {isCurrentMonth && flow.recurringRemaining > 0 && (
                     <div className="flex items-baseline gap-2">
-                      <dt className="text-bento-subtle">Still expected</dt>
+                      <dt className="text-muted-foreground">Still expected</dt>
                       <dd className="font-medium tabular-nums">
                         {money(flow.recurringRemaining)}
                       </dd>
@@ -608,7 +608,7 @@ export function SalaryFlow({
                   {flow.plannedSpending !== null &&
                     flow.unplannedSpending > 0 && (
                       <div className="flex items-baseline gap-2">
-                        <dt className="text-bento-subtle">
+                        <dt className="text-muted-foreground">
                           Posted without a plan
                         </dt>
                         <dd className="font-medium tabular-nums">
@@ -625,7 +625,7 @@ export function SalaryFlow({
                   className="border-separate border-spacing-0"
                 >
                   <TableHeader>
-                    <TableRow className="hover:bg-transparent [&>th]:border-b [&>th]:border-bento-hairline [&>th]:text-xs [&>th]:text-bento-subtle">
+                    <TableRow className="hover:bg-transparent [&>th]:border-b [&>th]:border-border [&>th]:text-xs [&>th]:text-muted-foreground">
                       <TableHead
                         scope="col"
                         className="h-9 pl-(--card-spacing)"
@@ -672,7 +672,7 @@ export function SalaryFlow({
                   </TableBody>
                 </Table>
                 {categoryCount > pageSize && (
-                  <div className="flex flex-wrap justify-end gap-2 border-t border-bento-hairline px-(--card-spacing) py-1.5">
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-border px-(--card-spacing) py-1.5">
                     <Button
                       ref={categoryControl}
                       type="button"
@@ -706,7 +706,7 @@ export function SalaryFlow({
                 )}
               </>
             ) : (
-              <p className="px-(--card-spacing) py-panel text-sm text-bento-subtle">
+              <p className="px-(--card-spacing) py-panel text-sm text-muted-foreground">
                 No spending posted this month.
               </p>
             )}
@@ -733,18 +733,18 @@ export function SalaryFlow({
             }
           />
           {paycheckSaved && (
-            <p role="status" className="mb-2 text-xs text-bento-subtle">
+            <p role="status" className="mb-2 text-xs text-muted-foreground">
               Paycheck saved.
             </p>
           )}
           <Card className="gap-0 py-0">
             {flow.paycheckRecords.length === 0 ? (
-              <p className="px-(--card-spacing) py-panel text-sm text-bento-subtle">
+              <p className="px-(--card-spacing) py-panel text-sm text-muted-foreground">
                 No paychecks recorded this month.
               </p>
             ) : (
               <>
-                <p className="border-b border-bento-hairline px-(--card-spacing) py-panel-row text-xs text-bento-subtle">
+                <p className="border-b border-border px-(--card-spacing) py-panel-row text-xs text-muted-foreground">
                   {flow.usesPaycheckRecords
                     ? "Compared with your current regular pay forecast."
                     : "Recorded checks and bank deposits differ. The month summary uses bank deposits."}
@@ -780,12 +780,12 @@ export function SalaryFlow({
           <Card>
             <CardContent>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <p className="text-xs text-bento-subtle">Gross pay</p>
+                <p className="text-xs text-muted-foreground">Gross pay</p>
                 <p className="font-heading text-lg font-semibold tabular-nums">
                   {money(flow.gross)}
                 </p>
               </div>
-              <p className="mt-1 text-xs text-bento-subtle">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {flow.checks} scheduled{" "}
                 {flow.checks === 1 ? "paycheck" : "paychecks"}
                 {automaticTax && flow.taxes !== null
@@ -793,7 +793,7 @@ export function SalaryFlow({
                   : ""}
               </p>
               {flow.taxes === null ? (
-                <p className="mt-3 text-sm text-bento-subtle">
+                <p className="mt-3 text-sm text-muted-foreground">
                   Federal tables are unavailable for {year}. Enter withholding
                   manually in payroll settings to estimate take-home pay.
                 </p>
@@ -806,7 +806,7 @@ export function SalaryFlow({
                 />
               )}
               {flow.deductions.some((line) => line.monthly > 0) && (
-                <section className="mt-panel border-t border-bento-hairline pt-panel">
+                <section className="mt-panel border-t border-border pt-panel">
                   <h3 className="text-sm font-semibold">Deduction details</h3>
                   <dl className="mt-3 space-y-2">
                     {flow.deductions

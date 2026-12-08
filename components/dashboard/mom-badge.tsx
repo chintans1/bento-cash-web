@@ -13,9 +13,7 @@ export function MoMBadge({ delta }: { delta: MoMDelta | undefined }) {
       title="vs last month"
       className={cn(
         "shrink-0 text-(length:--text-micro) tabular-nums",
-        isUp
-          ? "bg-bento-negative/15 text-bento-negative"
-          : "bg-bento-positive/15 text-bento-positive"
+        isUp ? "bg-negative/15 text-negative" : "bg-positive/15 text-positive"
       )}
     >
       {label}

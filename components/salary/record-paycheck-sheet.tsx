@@ -79,7 +79,7 @@ export function RecordPaycheckSheet({
         finalFocus={finalFocus}
         className="bg-card text-card-foreground data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
       >
-        <SheetHeader className="shrink-0 border-b border-bento-hairline px-panel py-panel pr-14">
+        <SheetHeader className="shrink-0 border-b border-border px-panel py-panel pr-14">
           <SheetTitle>Record paycheck</SheetTitle>
           <SheetDescription>
             Enter the current amounts from your pay stub.
@@ -104,15 +104,15 @@ export function RecordPaycheckSheet({
               disabled={saving}
             />
             {error && (
-              <p role="alert" className="mt-3 text-sm text-bento-negative">
+              <p role="alert" className="mt-3 text-sm text-negative">
                 {error}
               </p>
             )}
           </fieldset>
-          <SheetFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t border-bento-hairline px-panel py-panel-row">
-            <p className="text-xs text-bento-subtle">
+          <SheetFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t border-border px-panel py-panel-row">
+            <p className="text-xs text-muted-foreground">
               Net pay{" "}
-              <strong className="ml-1 text-bento-default tabular-nums">
+              <strong className="ml-1 text-foreground tabular-nums">
                 {formatCurrency(paycheckNet(draft), currency, true)}
               </strong>
             </p>

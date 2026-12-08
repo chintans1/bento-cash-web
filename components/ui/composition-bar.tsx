@@ -45,7 +45,7 @@ export function CompositionBar<Id extends string | number>({
     <div
       aria-hidden="true"
       className={cn(
-        "flex h-3 gap-px overflow-hidden rounded-full bg-bento-raised",
+        "flex h-3 gap-px overflow-hidden rounded-full bg-muted",
         className
       )}
       onPointerLeave={() => onHover?.(null)}

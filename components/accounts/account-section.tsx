@@ -51,17 +51,17 @@ export function AccountSection({
   return (
     <section
       aria-label={title}
-      className="border-b border-bento-hairline last:border-0"
+      className="border-b border-border last:border-0"
     >
-      <div className="flex items-center gap-3 bg-bento-raised/50 px-(--card-spacing) py-panel-row">
+      <div className="flex items-center gap-3 bg-muted/50 px-(--card-spacing) py-panel-row">
         <Icon
-          className="size-4 shrink-0 text-bento-subtle"
+          className="size-4 shrink-0 text-muted-foreground"
           strokeWidth={1.7}
           aria-hidden="true"
         />
         <h2 className="min-w-0 flex-1 text-sm font-semibold">
           {title}{" "}
-          <span className="ml-1 text-xs font-normal text-bento-subtle">
+          <span className="ml-1 text-xs font-normal text-muted-foreground">
             {accounts.length}
           </span>
         </h2>
@@ -69,7 +69,7 @@ export function AccountSection({
           <p className="shrink-0 pr-8 text-right text-sm font-medium tabular-nums">
             {formatCurrency(total, primaryCurrency, true)}
             {isLiability && (
-              <span className="ml-1 text-xs font-normal text-bento-subtle">
+              <span className="ml-1 text-xs font-normal text-muted-foreground">
                 owed
               </span>
             )}

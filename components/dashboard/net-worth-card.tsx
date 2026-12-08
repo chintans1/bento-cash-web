@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   ChartContainer,
   ChartTooltip,
+  ChartTooltipFrame,
   type ChartConfig,
 } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
@@ -85,12 +86,12 @@ export function NetWorthCard({
     <Card className="gap-3 overflow-hidden">
       <CardContent className="pb-1">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-medium tracking-eyebrow text-bento-subtle uppercase">
+          <p className="text-xs font-medium tracking-eyebrow text-muted-foreground uppercase">
             Net worth
           </p>
           <Link
             href="/accounts"
-            className="pointer-press -my-3 inline-flex min-h-10 items-center pl-3 text-xs text-bento-subtle transition-link hover:text-bento-default"
+            className="pointer-press -my-3 inline-flex min-h-10 items-center pl-3 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             Explore →
           </Link>
@@ -109,7 +110,7 @@ export function NetWorthCard({
             {formatCurrency(shown.netWorth, primaryCurrency, true)}
           </p>
         ) : (
-          <p className="mt-2 text-sm text-bento-subtle">
+          <p className="mt-2 text-sm text-muted-foreground">
             No balance recorded for {MONTH_NAMES[month - 1]} {year}.
           </p>
         )}
@@ -119,7 +120,7 @@ export function NetWorthCard({
             <span
               className={cn(
                 "flex items-center gap-1 font-medium tabular-nums",
-                up ? "text-bento-positive" : "text-bento-negative"
+                up ? "text-positive" : "text-negative"
               )}
             >
               <Arrow className="size-4" />
@@ -132,7 +133,7 @@ export function NetWorthCard({
                 </span>
               )}
             </span>
-            <span className="text-bento-subtle">
+            <span className="text-muted-foreground">
               since {formatMonthKey(previous.month)}
             </span>
           </div>
@@ -141,14 +142,14 @@ export function NetWorthCard({
         {shown && (
           <div className="mt-4 flex items-center gap-6 text-xs">
             <div>
-              <p className="text-bento-subtle">Assets</p>
+              <p className="text-muted-foreground">Assets</p>
               <p className="font-medium tabular-nums">
                 {formatCurrency(shown.totalAssets, primaryCurrency)}
               </p>
             </div>
             <Separator orientation="vertical" className="h-8" />
             <div>
-              <p className="text-bento-subtle">Liabilities</p>
+              <p className="text-muted-foreground">Liabilities</p>
               <p className="font-medium tabular-nums">
                 {formatCurrency(shown.totalLiabilities, primaryCurrency)}
               </p>
@@ -156,7 +157,7 @@ export function NetWorthCard({
           </div>
         )}
 
-        <p className="mt-4 text-(length:--text-caption) text-pretty text-bento-subtle">
+        <p className="mt-4 text-(length:--text-caption) text-pretty text-muted-foreground">
           {historyError ? (
             historyError
           ) : charted && latest ? (
@@ -196,23 +197,21 @@ export function NetWorthCard({
               </defs>
               <YAxis hide domain={["auto", "auto"]} />
               {/* Only worth drawing when the series actually goes negative. */}
-              {crossesZero && (
-                <ReferenceLine y={0} stroke="var(--bento-hairline)" />
-              )}
+              {crossesZero && <ReferenceLine y={0} stroke="var(--border)" />}
               <ChartTooltip
-                cursor={{ stroke: "var(--bento-hairline)" }}
+                cursor={{ stroke: "var(--border)" }}
                 content={({ active, payload }) => {
                   if (!active || !payload?.length) return null;
                   const point = payload[0].payload as NetWorthPoint;
                   return (
-                    <div className="rounded-xl glass px-2.5 py-1.5 text-xs">
-                      <p className="text-bento-subtle">
+                    <ChartTooltipFrame>
+                      <p className="text-muted-foreground">
                         {formatMonthKey(point.month)}
                       </p>
                       <p className="font-medium tabular-nums">
                         {formatCurrency(point.netWorth, primaryCurrency, true)}
                       </p>
-                    </div>
+                    </ChartTooltipFrame>
                   );
                 }}
               />

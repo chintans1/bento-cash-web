@@ -25,7 +25,7 @@ export function AccountStatusBadge({
           ? "bg-warning/10 text-warning-foreground"
           : tone === "syncing"
             ? "bg-primary/10 text-primary"
-            : "bg-bento-raised text-bento-subtle",
+            : "bg-muted text-muted-foreground",
         className
       )}
     >

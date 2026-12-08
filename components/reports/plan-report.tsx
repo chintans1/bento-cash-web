@@ -63,7 +63,7 @@ export function PlanReport({
           Plan vs. actual for {formatMonthKey(key)}
         </CardTitle>
         {data && data.rows.length > 0 && (
-          <p className="text-sm text-bento-subtle">
+          <p className="text-sm text-muted-foreground">
             {data.over === 0
               ? "Every planned category stayed within its budget."
               : `${data.over} ${data.over === 1 ? "category went" : "categories went"} over budget.`}
@@ -107,7 +107,7 @@ export function PlanReport({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs tabular-nums">
                 <thead>
-                  <tr className="border-b border-bento-hairline text-bento-subtle">
+                  <tr className="border-b border-border text-muted-foreground">
                     {["Category", "Planned", "Spent", "Remaining"].map(
                       (label, index) => (
                         <th
@@ -125,7 +125,7 @@ export function PlanReport({
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-bento-hairline">
+                <tbody className="divide-y divide-border">
                   {data.rows.map((row) => (
                     <tr key={row.id}>
                       <th scope="row" className="py-3 font-medium">
@@ -158,7 +158,7 @@ export function PlanReport({
                 </tbody>
               </table>
             </div>
-            <p className="text-xs text-bento-subtle">
+            <p className="text-xs text-muted-foreground">
               Actuals come from the Lunch Money budget summary and include
               recurring activity. The totals cover categories with a budget.
             </p>

@@ -82,7 +82,7 @@ export function UpcomingBillsCard({
       <CardHeader>
         <div className="flex items-baseline justify-between gap-2">
           <CardTitle className="text-lg">Upcoming bills</CardTitle>
-          <span className="font-mono text-xs text-bento-subtle tabular-nums">
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {formatCurrency(total, primaryCurrency)}/mo
           </span>
         </div>
@@ -105,7 +105,7 @@ export function UpcomingBillsCard({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{bill.name}</p>
-                  <p className="text-(length:--text-caption) text-bento-subtle">
+                  <p className="text-(length:--text-caption) text-muted-foreground">
                     {bill.nextDate
                       ? `${bill.cadence} · next ${formatShortDate(bill.nextDate)}`
                       : bill.cadence}
@@ -113,7 +113,7 @@ export function UpcomingBillsCard({
                 </div>
                 <span className="shrink-0 font-mono text-xs tabular-nums">
                   {formatCurrency(bill.monthlyAmount, primaryCurrency)}
-                  <span className="text-bento-subtle">/mo</span>
+                  <span className="text-muted-foreground">/mo</span>
                 </span>
               </li>
             );

@@ -49,7 +49,7 @@ function CategoryBreakdown({
             (sum, category) => sum + category.txCount,
             0
           ),
-          color: "var(--bento-subtle)",
+          color: "var(--muted-foreground)",
         }
       : null;
   const segments = other ? [...entries, other] : entries;
@@ -138,7 +138,9 @@ export function MonthSummary({
           <Skeleton className="h-12 w-full" />
         </div>
       ) : error ? (
-        <p className="text-sm text-bento-subtle">Month summary unavailable.</p>
+        <p className="text-sm text-muted-foreground">
+          Month summary unavailable.
+        </p>
       ) : (
         <>
           <SummaryAmount
@@ -165,7 +167,7 @@ export function MonthSummary({
           />
           <div className="hidden @page-sidebar/main:block">{breakdown}</div>
           <details className="group/breakdown @page-sidebar/main:hidden">
-            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-xs font-medium text-bento-subtle focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-xs font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
               Income and spending breakdown
               <ChevronDown
                 aria-hidden="true"

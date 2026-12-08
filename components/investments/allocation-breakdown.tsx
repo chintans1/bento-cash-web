@@ -46,7 +46,7 @@ export function AllocationBreakdown({
           {
             bucket: {
               label: "Other",
-              color: "var(--bento-subtle)",
+              color: "var(--muted-foreground)",
             },
             bucketAccounts: otherAccounts,
             amount: otherAmount,
@@ -72,11 +72,11 @@ export function AllocationBreakdown({
                 }
               >
                 <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-sm text-bento-subtle">
+                  <span className="text-sm text-muted-foreground">
                     {bucket.label}
                   </span>
                   <div className="flex shrink-0 items-baseline gap-2">
-                    <span className="font-mono text-xs text-bento-subtle tabular-nums">
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
                       {pct.toFixed(1)}%
                     </span>
                     <span className="font-mono text-sm font-medium tabular-nums">
@@ -84,7 +84,7 @@ export function AllocationBreakdown({
                     </span>
                   </div>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-bento-hairline">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-border">
                   <div
                     className="h-full w-(--progress-width) rounded-full bg-(--allocation-color)"
                     style={
@@ -97,7 +97,7 @@ export function AllocationBreakdown({
                 </div>
               </PopoverTrigger>
               <PopoverContent side="bottom" align="start" sideOffset={8}>
-                <p className="mb-2 text-xs font-semibold tracking-wide text-bento-subtle uppercase">
+                <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                   {bucket.label}
                 </p>
                 <ul className="space-y-1.5">
@@ -116,8 +116,8 @@ export function AllocationBreakdown({
                   ))}
                 </ul>
                 {bucketAccounts.length > 1 && (
-                  <div className="mt-2 flex justify-between border-t border-bento-hairline pt-2">
-                    <span className="text-xs text-bento-subtle">Total</span>
+                  <div className="mt-2 flex justify-between border-t border-border pt-2">
+                    <span className="text-xs text-muted-foreground">Total</span>
                     <span className="font-mono text-xs font-medium tabular-nums">
                       {formatCurrency(amount, primaryCurrency, true)}
                     </span>

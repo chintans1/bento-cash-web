@@ -74,7 +74,7 @@ function AccountComposition({
       footer={
         composition.length > 0 &&
         Math.abs(compositionTotal - total) > 0.01 && (
-          <p className="mt-4 text-xs text-bento-subtle">
+          <p className="mt-4 text-xs text-muted-foreground">
             {isLiability
               ? "Shares use positive liability groups. Credit balances are included in net worth."
               : "Shares use positive asset groups. Negative balances are included in net worth."}

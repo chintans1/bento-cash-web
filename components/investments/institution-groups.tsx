@@ -20,12 +20,9 @@ export function InstitutionGroups({
   onSaved: (id: string, type: AccountType, subtype: string) => void;
 }) {
   return groups.map(([institution, accounts], i) => (
-    <div
-      key={institution}
-      className={cn(i > 0 && "border-t border-bento-hairline")}
-    >
-      <div className="flex items-baseline justify-between bg-bento-raised px-(--card-spacing) py-2">
-        <span className="text-xs font-semibold tracking-wide text-bento-subtle uppercase">
+    <div key={institution} className={cn(i > 0 && "border-t border-border")}>
+      <div className="flex items-baseline justify-between bg-muted px-(--card-spacing) py-2">
+        <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
           {institution}
         </span>
         {showTotals && (

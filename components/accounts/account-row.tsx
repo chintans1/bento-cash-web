@@ -42,7 +42,7 @@ export function AccountRow({
     .join(" · ");
 
   return (
-    <li className="group/account relative cursor-pointer px-(--card-spacing) py-panel-row before:pointer-events-none before:absolute before:inset-x-(--card-spacing) before:bottom-0 before:h-px before:bg-bento-hairline/60 last:before:hidden hover:bg-bento-raised/40">
+    <li className="group/account relative cursor-pointer px-(--card-spacing) py-panel-row before:pointer-events-none before:absolute before:inset-x-(--card-spacing) before:bottom-0 before:h-px before:bg-border/60 last:before:hidden hover:bg-muted/40">
       <div className="flex items-center gap-4">
         <div className="min-w-0 flex-1 space-y-0.5">
           <button
@@ -51,7 +51,7 @@ export function AccountRow({
             onClick={(event) => onSelect(account, event.currentTarget)}
             className={cn(
               "block max-w-full text-left text-sm leading-5 font-medium outline-none after:absolute after:inset-0 focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
-              isInactive && !status.tone && "text-bento-subtle"
+              isInactive && !status.tone && "text-muted-foreground"
             )}
           >
             <span className="block truncate">{account.name}</span>
@@ -63,7 +63,7 @@ export function AccountRow({
                 className="max-w-full shrink-0 whitespace-nowrap"
               />
             )}
-            <p className="truncate text-xs text-bento-subtle">{detail}</p>
+            <p className="truncate text-xs text-muted-foreground">{detail}</p>
           </div>
         </div>
         <div className="max-w-3/5 min-w-0 space-y-0.5 text-right">
@@ -75,17 +75,17 @@ export function AccountRow({
                   : formatCurrency(account.toBase, primaryCurrency, true)}
               </span>
               {showNative && (
-                <span className="truncate text-xs text-bento-subtle tabular-nums">
+                <span className="truncate text-xs text-muted-foreground tabular-nums">
                   {formatCurrency(account.toBase, primaryCurrency, true)}
                 </span>
               )}
             </div>
           ) : (
-            <p className="truncate text-sm leading-5 text-bento-subtle">
+            <p className="truncate text-sm leading-5 text-muted-foreground">
               Balance unavailable
             </p>
           )}
-          <p className="truncate text-xs leading-5 text-bento-subtle tabular-nums">
+          <p className="truncate text-xs leading-5 text-muted-foreground tabular-nums">
             {account.type === "credit" &&
               usage &&
               `${Math.round(usage.percentUsed)}% used · `}
@@ -94,7 +94,7 @@ export function AccountRow({
         </div>
         <ChevronRight
           aria-hidden="true"
-          className="pointer-events-none size-4 shrink-0 text-bento-subtle group-hover/account:text-bento-default"
+          className="pointer-events-none size-4 shrink-0 text-muted-foreground group-hover/account:text-foreground"
         />
       </div>
     </li>

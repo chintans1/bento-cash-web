@@ -362,8 +362,25 @@ function getPayloadConfigFromPayload(
   return configLabelKey in config ? config[configLabelKey] : config[key];
 }
 
+function ChartTooltipFrame({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="chart-tooltip-frame"
+      className={cn(
+        "rounded-xl bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md ring-1 ring-border",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
 export {
   ChartContainer,
+  ChartTooltipFrame,
   ChartTooltip,
   ChartTooltipContent,
   ChartLegend,

@@ -18,7 +18,7 @@ function BudgetGauge({ pct, over }: { pct: number; over: boolean }) {
           cy="32"
           r={radius}
           fill="none"
-          stroke="var(--bento-hairline)"
+          stroke="var(--border)"
           strokeWidth="7"
         />
         <circle
@@ -26,7 +26,7 @@ function BudgetGauge({ pct, over }: { pct: number; over: boolean }) {
           cy="32"
           r={radius}
           fill="none"
-          stroke={over ? "var(--bento-negative)" : "var(--bento-positive)"}
+          stroke={over ? "var(--negative)" : "var(--positive)"}
           strokeWidth="7"
           strokeLinecap="round"
           strokeDasharray={`${filled} ${circumference}`}
@@ -35,7 +35,7 @@ function BudgetGauge({ pct, over }: { pct: number; over: boolean }) {
       <span
         className={cn(
           "absolute inset-0 flex items-center justify-center font-mono text-xs font-semibold tabular-nums",
-          over && "text-bento-negative"
+          over && "text-negative"
         )}
       >
         {Math.round(pct)}%
@@ -98,23 +98,23 @@ export function BudgetProgressCard({
         <div className="mb-5 flex items-center gap-4">
           <div className="grid flex-1 grid-cols-3 gap-2 text-xs">
             <div>
-              <p className="text-bento-subtle">Budget</p>
+              <p className="text-muted-foreground">Budget</p>
               <p className="mt-0.5 font-mono text-sm font-medium tabular-nums">
                 {formatCurrency(totalBudget, primaryCurrency)}
               </p>
             </div>
             <div>
-              <p className="text-bento-subtle">Actual</p>
+              <p className="text-muted-foreground">Actual</p>
               <p className="mt-0.5 font-mono text-sm font-medium tabular-nums">
                 {formatCurrency(totalSpent, primaryCurrency)}
               </p>
             </div>
             <div>
-              <p className="text-bento-subtle">Remaining</p>
+              <p className="text-muted-foreground">Remaining</p>
               <p
                 className={cn(
                   "mt-0.5 font-mono text-sm font-medium tabular-nums",
-                  remaining < 0 ? "text-bento-negative" : "text-bento-positive"
+                  remaining < 0 ? "text-negative" : "text-positive"
                 )}
               >
                 {formatCurrency(remaining, primaryCurrency)}
@@ -138,21 +138,21 @@ export function BudgetProgressCard({
                   <span
                     className={cn(
                       "font-mono tabular-nums",
-                      over && "text-bento-negative"
+                      over && "text-negative"
                     )}
                   >
                     {formatCurrency(item.spent, primaryCurrency, false)}{" "}
-                    <span className="text-bento-subtle">
+                    <span className="text-muted-foreground">
                       / {formatCurrency(item.budget, primaryCurrency, false)}
                     </span>
                   </span>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-bento-hairline">
+                <div className="h-1.5 overflow-hidden rounded-full bg-border">
                   <div
                     className={cn(
                       "w-(--progress-width)",
                       "h-full rounded-full",
-                      over ? "bg-bento-negative/85" : "bg-bento-brand"
+                      over ? "bg-negative/85" : "bg-primary"
                     )}
                     style={
                       { "--progress-width": `${pct}%` } as React.CSSProperties

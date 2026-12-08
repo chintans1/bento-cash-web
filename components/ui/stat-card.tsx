@@ -12,9 +12,9 @@ type StatCardProps = {
   /** Extra classes applied to the sub element. */
   subClassName?: string;
   onClick?: () => void;
-  /** Adds a ring when true. */
+  /** Adds an active ring when true. */
   active?: boolean;
-  /** Classes for the active ring, e.g. "ring-2 ring-green-500/50". */
+  /** Classes for the active ring, e.g. "ring-2 ring-primary/50". */
   activeClassName?: string;
   className?: string;
 };
@@ -33,10 +33,11 @@ export function StatCard({
 }: StatCardProps) {
   return (
     <Card
+      size="sm"
       className={cn(
         "relative gap-0 py-0",
         onClick &&
-          "pointer-press cursor-pointer transition-card hover:shadow-lg",
+          "pointer-press cursor-pointer transition-shadow hover:shadow-lg",
         active && activeClassName,
         className
       )}
@@ -50,19 +51,31 @@ export function StatCard({
           className="absolute inset-0 z-10 rounded-inherit"
         />
       )}
-      <div className="px-4 py-4">
+      <div className="p-(--card-spacing)">
+        <p className="text-(length:--text-caption) font-medium tracking-stat text-muted-foreground uppercase">
+          {label}
+        </p>
         {loading ? (
-          <Skeleton className="h-10 w-24 rounded-md" />
+          <Skeleton className="mt-1.5 h-8 w-24 rounded-md" />
         ) : (
-          <p className={cn("font-heading tabular-nums", valueClassName)}>
+          <p
+            className={cn(
+              "mt-1 font-heading text-2xl font-semibold tabular-nums",
+              valueClassName
+            )}
+          >
             {value}
           </p>
         )}
-        <p className="mt-0.5 text-sm font-medium tracking-wide text-bento-subtle">
-          {label}
-        </p>
         {!loading && sub && (
-          <p className={cn("text-xs text-bento-subtle", subClassName)}>{sub}</p>
+          <p
+            className={cn(
+              "mt-0.5 text-(length:--text-caption) text-muted-foreground",
+              subClassName
+            )}
+          >
+            {sub}
+          </p>
         )}
       </div>
     </Card>

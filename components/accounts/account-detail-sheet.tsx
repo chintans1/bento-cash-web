@@ -3,7 +3,11 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
-import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipFrame,
+} from "@/components/ui/chart";
 import {
   Sheet,
   SheetContent,
@@ -35,7 +39,7 @@ const compactAmount = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 3,
 });
 const tabClass =
-  "flex min-h-10 items-center border-b-2 border-transparent px-1 text-sm font-medium text-bento-subtle hover:text-bento-default focus-visible:rounded-sm focus-visible:outline-ring data-active:border-foreground data-active:text-bento-default";
+  "flex min-h-10 items-center border-b-2 border-transparent px-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:rounded-sm focus-visible:outline-ring data-active:border-foreground data-active:text-foreground";
 const panelClass =
   "min-h-0 flex-1 overflow-y-auto overscroll-contain px-panel pt-panel-row pb-panel focus-visible:outline-ring";
 
@@ -84,7 +88,7 @@ function AccountBalanceHistory({
     <section aria-label="Balance history" className="space-y-2">
       <h3 className="font-semibold">Balance history</h3>
       {error ? (
-        <p role="alert" className="text-xs text-bento-danger">
+        <p role="alert" className="text-xs text-destructive">
           {error}
         </p>
       ) : !history ? (
@@ -94,7 +98,7 @@ function AccountBalanceHistory({
           className="h-32 w-full"
         />
       ) : !points.length ? (
-        <p className="text-xs text-bento-subtle">
+        <p className="text-xs text-muted-foreground">
           No monthly balances available.
         </p>
       ) : (
@@ -105,10 +109,7 @@ function AccountBalanceHistory({
                 data={chartPoints}
                 margin={{ left: 0, right: 14, top: 8, bottom: 0 }}
               >
-                <CartesianGrid
-                  vertical={false}
-                  stroke="var(--bento-hairline)"
-                />
+                <CartesianGrid vertical={false} stroke="var(--border)" />
                 <XAxis
                   dataKey="month"
                   tickFormatter={monthLabel}
@@ -126,8 +127,8 @@ function AccountBalanceHistory({
                 <ChartTooltip
                   content={({ active, payload }) =>
                     active && payload?.length ? (
-                      <div className="rounded-lg border border-bento-hairline bg-popover p-2 text-xs shadow-sm">
-                        <p className="text-bento-subtle">
+                      <ChartTooltipFrame>
+                        <p className="text-muted-foreground">
                           {monthLabel(payload[0].payload.month)}
                         </p>
                         <p className="font-medium tabular-nums">
@@ -137,7 +138,7 @@ function AccountBalanceHistory({
                             true
                           )}
                         </p>
-                      </div>
+                      </ChartTooltipFrame>
                     ) : null
                   }
                 />
@@ -153,16 +154,16 @@ function AccountBalanceHistory({
             </ChartContainer>
           )}
           <details open={points.length === 1} className="text-xs">
-            <summary className="cursor-pointer rounded-sm text-bento-subtle hover:text-bento-default focus-visible:outline-ring">
+            <summary className="cursor-pointer rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-ring">
               Monthly balances · {points.length}
             </summary>
-            <ul className="mt-1 divide-y divide-bento-hairline">
+            <ul className="mt-1 divide-y divide-border">
               {points.toReversed().map((entry) => (
                 <li
                   key={entry.month}
                   className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-1.5"
                 >
-                  <span className="text-bento-subtle">
+                  <span className="text-muted-foreground">
                     {monthLabel(entry.month)}
                     {entry.type === "current" && " · Current"}
                   </span>
@@ -174,7 +175,7 @@ function AccountBalanceHistory({
                     )}
                     {entry.currency.toLowerCase() !==
                       primaryCurrency.toLowerCase() && (
-                      <span className="ml-2 text-bento-subtle">
+                      <span className="ml-2 text-muted-foreground">
                         {formatCurrency(entry.to_base, primaryCurrency, true)}{" "}
                         {primaryCurrency.toUpperCase()}
                       </span>
@@ -218,7 +219,7 @@ function LiabilityDetails({ account }: { account: NormalizedAccount }) {
           ]}
         />
       ) : (
-        <p className="text-xs text-bento-subtle">
+        <p className="text-xs text-muted-foreground">
           No additional liability details available.
         </p>
       )}
@@ -336,7 +337,7 @@ export function AccountDetailSheet({
           <SheetTitle className="font-heading text-xl leading-tight wrap-break-word">
             {account.name}
           </SheetTitle>
-          <SheetDescription className="mt-1 text-xs text-bento-subtle">
+          <SheetDescription className="mt-1 text-xs text-muted-foreground">
             {subtitle}
           </SheetDescription>
         </div>
@@ -349,7 +350,7 @@ export function AccountDetailSheet({
         >
           <Tabs.List
             aria-label="Account detail views"
-            className="flex shrink-0 gap-5 border-b border-bento-hairline px-panel"
+            className="flex shrink-0 gap-5 border-b border-border px-panel"
           >
             <Tabs.Tab value="overview" className={tabClass}>
               Overview
@@ -362,7 +363,7 @@ export function AccountDetailSheet({
             <div className="space-y-page-gap py-panel-row">
               <section aria-label="Current balance">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-medium text-bento-subtle">
+                  <h3 className="text-xs font-medium text-muted-foreground">
                     {nativeBalance &&
                     (!account.balanceValid || status.tone === "attention")
                       ? "Last reported balance"
@@ -373,12 +374,12 @@ export function AccountDetailSheet({
                 <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
                   {nativeBalance ?? "Balance unavailable"}
                   {alternateCurrency && nativeBalance && (
-                    <span className="ml-2 text-xs tracking-normal text-bento-subtle">
+                    <span className="ml-2 text-xs tracking-normal text-muted-foreground">
                       {account.currency.toUpperCase()}
                     </span>
                   )}
                 </p>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-bento-subtle">
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                   {alternateCurrency &&
                     nativeBalance &&
                     Number.isFinite(account.toBase) && (
@@ -394,7 +395,7 @@ export function AccountDetailSheet({
                   )}
                 </div>
                 {status.guidance && (
-                  <p className="mt-2 text-xs text-bento-subtle">
+                  <p className="mt-2 text-xs text-muted-foreground">
                     {status.guidance}
                   </p>
                 )}

@@ -71,7 +71,7 @@ function CategoryComboboxPopup({
 }) {
   return (
     <ComboboxContent finalFocus={finalFocus} className="w-128 min-w-0">
-      <div className="border-b border-bento-hairline/60 p-1.5">
+      <div className="border-b border-border/60 p-1.5">
         <ComboboxInput
           showTrigger={false}
           placeholder="Search categories…"
@@ -95,7 +95,7 @@ function CategoryComboboxPopup({
             <span
               className={cn(
                 "min-w-0 flex-1 truncate",
-                option.id === -1 && "font-medium text-bento-negative"
+                option.id === -1 && "font-medium text-negative"
               )}
             >
               {option.name}
@@ -185,10 +185,10 @@ export function CategoryPicker({
         disabled={disabled}
         aria-disabled={saving || undefined}
         className={cn(
-          "group/cat flex w-full items-center gap-1.5 text-left outline-none [&>svg]:ml-auto [&>svg]:shrink-0 [&>svg]:text-bento-subtle",
+          "group/cat flex w-full items-center gap-1.5 text-left outline-none [&>svg]:ml-auto [&>svg]:shrink-0 [&>svg]:text-muted-foreground",
           appearance === "field"
             ? fieldStyles
-            : "min-h-8 rounded-lg pr-1.5 pl-2 text-xs transition-colors hover:bg-bento-raised focus-visible:ring-2 focus-visible:ring-ring/40",
+            : "min-h-8 rounded-lg pr-1.5 pl-2 text-xs transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40",
           appearance !== "field" &&
             "[&>svg]:size-3 [&>svg]:opacity-65 [&>svg]:transition-opacity hover:[&>svg]:opacity-100 focus-visible:[&>svg]:opacity-100 aria-expanded:[&>svg]:opacity-100",
           (saving || (disabled && appearance !== "field")) && "opacity-60"
@@ -198,10 +198,10 @@ export function CategoryPicker({
           className={cn(
             "truncate",
             isUncategorized
-              ? "font-medium text-bento-negative"
+              ? "font-medium text-negative"
               : appearance === "field"
-                ? "text-bento-default"
-                : "text-bento-subtle"
+                ? "text-foreground"
+                : "text-muted-foreground"
           )}
         >
           {categoryName}

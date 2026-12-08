@@ -25,7 +25,7 @@ export function DetailFields({
       {fields.map(([label, value]) =>
         value === null || value === undefined || value === "" ? null : (
           <div key={label} className="contents">
-            <dt className="text-bento-subtle">{label}</dt>
+            <dt className="text-muted-foreground">{label}</dt>
             <dd className="text-right font-medium wrap-break-word tabular-nums">
               {value}
             </dd>
@@ -45,11 +45,11 @@ export function Metadata({ label, data }: { label: string; data: unknown }) {
       className="mt-2 text-xs"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="cursor-pointer rounded-sm text-bento-subtle hover:text-bento-default focus-visible:outline-ring">
+      <summary className="cursor-pointer rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-ring">
         {label}
       </summary>
       {open && (
-        <pre className="mt-2 max-h-60 overflow-auto rounded-lg bg-bento-raised p-3 wrap-break-word whitespace-pre-wrap">
+        <pre className="mt-2 max-h-60 overflow-auto rounded-lg bg-muted p-3 wrap-break-word whitespace-pre-wrap">
           {JSON.stringify(data, null, 2)}
         </pre>
       )}

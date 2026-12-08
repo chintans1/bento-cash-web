@@ -8,6 +8,7 @@ import { signInWithPrimaryIdentityProvider } from "@/lib/auth-client";
 import { primaryIdentityProvider } from "@/lib/auth/identity-provider";
 import { useAuth } from "@/hooks/use-auth";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 
 export function AuthPrompt() {
   const { enterDemo } = useAuth();
@@ -29,7 +30,7 @@ export function AuthPrompt() {
 
   return (
     <div className="mx-auto w-full max-w-115 px-3 pt-10 pb-14 text-center sm:px-4 sm:pt-16">
-      <section className="flex w-full flex-col gap-6 rounded-4xl glass px-4 py-8 sm:px-9 sm:py-10">
+      <Card className="w-full gap-6 px-4 py-8 sm:px-9 sm:py-10">
         <BentoCashMark />
         <h1 className="font-heading text-4xl font-bold tracking-tight sm:text-5xl">
           Bento Cash
@@ -45,21 +46,21 @@ export function AuthPrompt() {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <p className="text-xs leading-5 text-bento-subtle">
+        <p className="text-xs leading-5 text-muted-foreground">
           {primaryIdentityProvider.explanation}
         </p>
 
-        <div className="border-t border-bento-hairline pt-4">
+        <div className="border-t border-border pt-4">
           <button
             type="button"
-            className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-medium text-bento-subtle transition-colors hover:text-bento-default"
+            className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             onClick={enterDemo}
           >
             Explore with demo data
             <ArrowRight className="size-4" />
           </button>
         </div>
-      </section>
+      </Card>
     </div>
   );
 }

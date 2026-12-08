@@ -72,7 +72,7 @@ export function CashOverview({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="h-2 w-2 shrink-0 rounded-full bg-cat-2" />
-                <span className="text-sm text-bento-subtle">Checking</span>
+                <span className="text-sm text-muted-foreground">Checking</span>
               </div>
               <span className="font-mono text-sm font-medium tabular-nums">
                 {formatCurrency(checkingTotal, primaryCurrency, true)}
@@ -83,7 +83,7 @@ export function CashOverview({
                 {checkingAccounts.map((a) => (
                   <li
                     key={a.id}
-                    className="flex items-baseline justify-between gap-2 text-xs text-bento-subtle"
+                    className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground"
                   >
                     <span className="min-w-0 truncate">{a.name}</span>
                     <span className="shrink-0 font-mono tabular-nums">
@@ -103,7 +103,7 @@ export function CashOverview({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="h-2 w-2 shrink-0 rounded-full bg-cat-4" />
-                <span className="text-sm text-bento-subtle">Savings</span>
+                <span className="text-sm text-muted-foreground">Savings</span>
               </div>
               <span className="font-mono text-sm font-medium tabular-nums">
                 {formatCurrency(savingsTotal, primaryCurrency, true)}
@@ -114,7 +114,7 @@ export function CashOverview({
                 {savingsAccounts.map((a) => (
                   <li
                     key={a.id}
-                    className="flex items-baseline justify-between gap-2 text-xs text-bento-subtle"
+                    className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground"
                   >
                     <span className="min-w-0 truncate">{a.name}</span>
                     <span className="shrink-0 font-mono tabular-nums">

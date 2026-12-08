@@ -49,13 +49,13 @@ function AccountDisclosure({
 }) {
   return (
     <details ref={ref} className="group/disclosure mt-2">
-      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg text-xs text-bento-subtle hover:text-bento-default focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden">
         <ChevronRight
           aria-hidden="true"
           className="size-4 group-open/disclosure:rotate-90"
         />
         {label}
-        <span className="rounded-md bg-bento-raised px-1.5 py-0.5 tabular-nums">
+        <span className="rounded-md bg-muted px-1.5 py-0.5 tabular-nums">
           {count}
         </span>
       </summary>
@@ -167,7 +167,7 @@ export default function AccountsPage() {
           <Skeleton className="h-120 rounded-4xl" />
         </PageSidebarLayout>
       ) : error ? (
-        <p role="alert" className="text-sm text-bento-danger">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       ) : accounts.length === 0 ? (
@@ -179,10 +179,12 @@ export default function AccountsPage() {
           <section aria-label="Account list" className="min-w-0">
             <h2 className="mb-panel-row flex min-h-6 items-center text-sm font-semibold">
               All accounts{" "}
-              <span className="ml-2 text-bento-subtle">{accounts.length}</span>
+              <span className="ml-2 text-muted-foreground">
+                {accounts.length}
+              </span>
             </h2>
             <Card className="gap-0 py-0">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-bento-hairline px-(--card-spacing) py-panel-row">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-(--card-spacing) py-panel-row">
                 <SegmentedControl
                   label="Group accounts by"
                   options={[
@@ -200,7 +202,7 @@ export default function AccountsPage() {
                 />
               </div>
               {(needsAttention.length > 0 || showRefresh) && (
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-bento-hairline px-(--card-spacing) py-panel-row">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-(--card-spacing) py-panel-row">
                   {needsAttention.length > 0 && (
                     <Button
                       type="button"
@@ -256,7 +258,7 @@ export default function AccountsPage() {
                       : "No active accounts to show"}
                   </p>
                   {search && (
-                    <p className="mt-2 text-xs text-bento-subtle">
+                    <p className="mt-2 text-xs text-muted-foreground">
                       {matchCount > 0
                         ? "Matching accounts are in the sections below."
                         : "Try another account name, institution, type, or status."}
@@ -264,7 +266,7 @@ export default function AccountsPage() {
                   )}
                 </div>
               )}
-              <div className="border-t border-bento-hairline px-(--card-spacing) py-panel-row text-xs text-bento-subtle">
+              <div className="border-t border-border px-(--card-spacing) py-panel-row text-xs text-muted-foreground">
                 {search
                   ? `${matchCount} of ${accounts.length} accounts`
                   : "Balances shown in " + primaryCurrency.toUpperCase()}
@@ -290,7 +292,7 @@ export default function AccountsPage() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="px-5 py-8 text-center text-sm text-bento-subtle">
+                  <p className="px-5 py-8 text-center text-sm text-muted-foreground">
                     No matching accounts that need attention.
                   </p>
                 )}
@@ -315,7 +317,7 @@ export default function AccountsPage() {
                   />
                 ))}
                 {inactiveGroups.length === 0 && (
-                  <p className="px-5 py-8 text-center text-sm text-bento-subtle">
+                  <p className="px-5 py-8 text-center text-sm text-muted-foreground">
                     No matching inactive accounts.
                   </p>
                 )}

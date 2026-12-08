@@ -45,7 +45,7 @@ export function PlaidRefreshButton({
           size="sm"
           static
           disabled
-          className="relative gap-2 overflow-hidden rounded-xl text-xs disabled:border-bento-hairline disabled:bg-bento-raised/50 disabled:text-bento-subtle disabled:opacity-100 dark:disabled:bg-bento-raised/50"
+          className="relative gap-2 overflow-hidden rounded-xl text-xs disabled:border-border disabled:bg-muted/50 disabled:text-muted-foreground disabled:opacity-100 dark:disabled:bg-muted/50"
         >
           <Icon
             aria-hidden="true"
@@ -53,7 +53,7 @@ export function PlaidRefreshButton({
               "size-4 shrink-0",
               (checking || pending) && "motion-safe:animate-spin",
               queued &&
-                "text-bento-positive motion-safe:animate-in motion-safe:duration-200 motion-safe:zoom-in-75"
+                "text-positive motion-safe:animate-in motion-safe:duration-200 motion-safe:zoom-in-75"
             )}
           />
           <span
@@ -62,7 +62,7 @@ export function PlaidRefreshButton({
           >
             {label}
             {coolingDown && (
-              <span className="ml-1 font-normal text-bento-subtle tabular-nums">
+              <span className="ml-1 font-normal text-muted-foreground tabular-nums">
                 {label !== "Available in" && (
                   <>
                     <span aria-hidden="true">· </span>

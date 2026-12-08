@@ -50,10 +50,10 @@ export function ReportBreakdown({
     );
   return (
     <div className="space-y-3">
-      <p className="text-xs text-bento-subtle">
+      <p className="text-xs text-muted-foreground">
         Compared with {previousLabel}.
       </p>
-      <ul className="divide-y divide-bento-hairline">
+      <ul className="divide-y divide-border">
         {(expanded ? rows : rows.slice(0, 6)).map((row) => {
           const params = new URLSearchParams();
           params.set("direction", kind === "source" ? "income" : "spending");
@@ -64,7 +64,7 @@ export function ReportBreakdown({
             <li key={row.key} className="grid grid-cols-2 gap-x-4 gap-y-1 py-3">
               <div className="min-w-0">
                 <p className="font-medium wrap-anywhere">{row.name}</p>
-                <p className="mt-0.5 text-xs text-bento-subtle">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {row.amount > 0 && total > 0
                     ? `${Math.round((row.amount / total) * 100)}% of ${kind === "source" ? "income" : "spending"}`
                     : "No activity in this period"}
@@ -76,7 +76,7 @@ export function ReportBreakdown({
                 <p className="font-semibold">
                   {formatCurrency(row.amount, currency, true)}
                 </p>
-                <p className="mt-0.5 text-xs text-bento-subtle">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {amountChange(row.amount - row.previous, currency)}
                   {" · "}
                   {formatCurrency(row.previous, currency, true)} before
@@ -84,12 +84,12 @@ export function ReportBreakdown({
               </div>
               <details className="col-span-2">
                 <summary
-                  className="w-fit cursor-pointer rounded-sm py-1 text-xs font-medium text-bento-subtle hover:text-bento-default focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="w-fit cursor-pointer rounded-sm py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   aria-label={`View monthly activity for ${row.name}`}
                 >
                   View monthly activity
                 </summary>
-                <ul className="mt-2 divide-y divide-bento-hairline rounded-xl bg-bento-raised px-3">
+                <ul className="mt-2 divide-y divide-border rounded-xl bg-muted px-3">
                   {[...row.months]
                     .sort(([a], [b]) => b.localeCompare(a))
                     .map(([month, amount]) => {
@@ -106,7 +106,7 @@ export function ReportBreakdown({
                             <span>
                               {label}
                               {month < periodStart && (
-                                <span className="ml-2 text-bento-subtle">
+                                <span className="ml-2 text-muted-foreground">
                                   Previous period
                                 </span>
                               )}

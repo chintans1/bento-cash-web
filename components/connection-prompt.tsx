@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { BentoCashMark } from "@/components/bento-cash-mark";
 import { LunchMoneyButton } from "@/components/lunch-money-button";
 import { signInWithPrimaryIdentityProvider } from "@/lib/auth-client";
-import { ArrowRight } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 
 export function ConnectionPrompt() {
   const { user, enterDemo } = useAuth();
@@ -25,14 +27,14 @@ export function ConnectionPrompt() {
 
   return (
     <div className="mx-auto w-full max-w-115 px-3 pt-10 pb-14 text-center sm:px-4 sm:pt-16">
-      <section className="flex w-full flex-col gap-6 rounded-4xl glass px-4 py-8 sm:px-9 sm:py-10">
+      <Card className="w-full gap-6 px-4 py-8 sm:px-9 sm:py-10">
         <BentoCashMark />
         <div className="flex flex-col gap-2">
           <h1 className="font-heading text-4xl font-bold">
             Connect Lunch Money
           </h1>
           {user && (
-            <p className="text-xs text-bento-subtle">
+            <p className="text-xs text-muted-foreground">
               Signed in as {user.email}
             </p>
           )}
@@ -43,19 +45,23 @@ export function ConnectionPrompt() {
           loading={connecting}
           onClick={connect}
         />
-        {error && <p className="text-sm text-bento-danger">{error}</p>}
+        {error && (
+          <Alert variant="destructive" className="text-left">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
 
-        <div className="border-t border-bento-hairline pt-3">
+        <div className="border-t border-border pt-3">
           <button
             type="button"
-            className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-medium text-bento-subtle transition-colors hover:text-bento-default"
+            className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             onClick={enterDemo}
           >
             Use demo data instead
             <ArrowRight className="size-4" />
           </button>
         </div>
-      </section>
+      </Card>
     </div>
   );
 }

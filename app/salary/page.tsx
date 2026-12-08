@@ -231,7 +231,7 @@ function SalaryWorkspace({
               Set up paycheck
             </Button>
             {error && (
-              <p role="alert" className="mt-3 text-bento-negative">
+              <p role="alert" className="mt-3 text-negative">
                 Couldn’t load your Lunch Money categories.
               </p>
             )}

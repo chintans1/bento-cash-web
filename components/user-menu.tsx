@@ -13,10 +13,10 @@ import {
 import { cn } from "@/lib/utils";
 
 const menuItemClassName =
-  "flex min-h-10 w-full items-center gap-2.5 rounded-2xl px-3 text-left text-sm text-bento-subtle transition-colors hover:bg-bento-raised hover:text-bento-default focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none";
+  "flex min-h-10 w-full items-center gap-2.5 rounded-2xl px-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none";
 
 const avatarClassName =
-  "flex size-9 shrink-0 items-center justify-center rounded-full bg-bento-muted font-medium";
+  "flex size-9 shrink-0 items-center justify-center rounded-full bg-muted font-medium";
 
 export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
   const {
@@ -58,7 +58,7 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
             aria-label={
               isDemo ? "Open demo menu" : `Open account menu for ${displayName}`
             }
-            className="h-14 w-full justify-start gap-2.5 rounded-xl px-2 text-bento-subtle group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 hover:text-bento-default aria-expanded:text-bento-default"
+            className="h-14 w-full justify-start gap-2.5 rounded-xl px-2 text-muted-foreground group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 hover:text-foreground aria-expanded:text-foreground"
           />
         }
       >
@@ -68,7 +68,7 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
         <span className="flex min-w-0 flex-1 flex-col items-start text-left group-data-[collapsible=icon]:hidden">
           <span className="w-full truncate">{displayName}</span>
           <span
-            className="w-full truncate text-xs font-normal text-bento-subtle"
+            className="w-full truncate text-xs font-normal text-muted-foreground"
             title={isDemo ? "Sample budget" : activeConnection?.label}
           >
             {isDemo
@@ -83,7 +83,7 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
         side="top"
         align="start"
         sideOffset={8}
-        className="w-72 gap-1 p-1.5 text-bento-subtle"
+        className="w-72 gap-1 p-1.5 text-muted-foreground"
       >
         <div className="flex items-center gap-3 px-3 py-2.5">
           <div className={avatarClassName}>
@@ -91,14 +91,14 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
           </div>
           <div className="min-w-0">
             <p className="truncate font-medium">{displayName}</p>
-            <p className="truncate text-xs text-bento-subtle">{email}</p>
+            <p className="truncate text-xs text-muted-foreground">{email}</p>
           </div>
         </div>
 
         {!isDemo && connections.length > 0 && (
           <>
-            <div className="mx-1.5 h-px bg-bento-hairline" />
-            <p className="px-3 pt-2 pb-1 text-xs font-medium text-bento-subtle">
+            <div className="mx-1.5 h-px bg-border" />
+            <p className="px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground">
               Switch budget
             </p>
             {connections.map((connection) => {
@@ -111,7 +111,7 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
                   className={cn(
                     menuItemClassName,
                     active &&
-                      "bg-bento-brand text-bento-brand-fg hover:bg-bento-brand hover:text-bento-brand-fg"
+                      "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
                   )}
                   onClick={() => selectConnection(connection.id)}
                 >
@@ -126,7 +126,7 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
           </>
         )}
 
-        <div className="mx-1.5 my-1 h-px bg-bento-hairline" />
+        <div className="mx-1.5 my-1 h-px bg-border" />
         <ThemeToggle variant="menu" />
         <button
           type="button"

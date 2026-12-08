@@ -10,7 +10,7 @@ export default function PrivacyPolicyPage() {
     <article className="mx-auto max-w-3xl space-y-8 px-5 py-12 text-sm leading-7 sm:py-16">
       <header className="space-y-2">
         <h1 className="font-heading text-4xl font-bold">Privacy policy</h1>
-        <p className="text-bento-subtle">Last updated November 6, 2026</p>
+        <p className="text-muted-foreground">Last updated November 6, 2026</p>
       </header>
 
       <p>
@@ -50,7 +50,7 @@ export default function PrivacyPolicyPage() {
           email{" "}
           <a
             href="mailto:chintans98@gmail.com"
-            className="text-bento-brand underline underline-offset-4"
+            className="text-primary underline underline-offset-4"
           >
             chintans98@gmail.com
           </a>

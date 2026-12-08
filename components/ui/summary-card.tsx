@@ -30,12 +30,12 @@ export function SummaryAmount({
 }) {
   return (
     <div>
-      <h3 className="text-sm text-bento-subtle">{label}</h3>
+      <h3 className="text-sm text-muted-foreground">{label}</h3>
       <p
         className={cn(
           "mt-2 font-heading text-4xl font-semibold tracking-tight wrap-anywhere tabular-nums",
-          amount < 0 && "text-bento-negative",
-          emphasizePositive && amount > 0 && "text-bento-positive"
+          amount < 0 && "text-negative",
+          emphasizePositive && amount > 0 && "text-positive"
         )}
       >
         {formatCurrency(amount, primaryCurrency, true)}
@@ -56,22 +56,22 @@ export function SummaryTotals({
   footer?: ReactNode;
 }) {
   return (
-    <div className="mt-panel border-b border-bento-hairline pb-panel">
+    <div className="mt-panel border-b border-border pb-panel">
       <dl className="grid grid-cols-2 gap-4">
         {[first, second].map(({ label, amount }, index) => (
           <div
             key={label}
             className={cn(
               "min-w-0",
-              index === 1 && "border-l border-bento-hairline pl-4"
+              index === 1 && "border-l border-border pl-4"
             )}
           >
-            <dt className="flex items-center gap-1.5 text-xs text-bento-subtle">
+            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span
                 aria-hidden="true"
                 className={cn(
                   "size-1.5 shrink-0 rounded-full",
-                  index === 0 ? "bg-bento-positive" : "bg-bento-negative"
+                  index === 0 ? "bg-positive" : "bg-negative"
                 )}
               />
               {label}
