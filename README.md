@@ -10,9 +10,15 @@ A richer analytics interface for [Lunch Money](https://lunchmoney.app) — faste
 
 ## Try the demo
 
-[Watch the Bento Cash walkthrough (MP4)](docs/bento-cash-demo.mp4) to see the dashboard, transaction editing, budget previews, reports, accounts, and investment projections.
+Select **Explore with demo data** from the home screen to try Bento Cash without an account.
 
-Select **Explore with demo data** from the home screen to try these flows without an account.
+### 4K feature clips
+
+- [Compare three months of cash flow](docs/demos/cash-flow.mp4)
+- [Recategorize a transaction](docs/demos/categorize.mp4)
+- [Preview how a budget change affects savings](docs/demos/budget-preview.mp4)
+- [Switch a spending report to a full year](docs/demos/spending-report.mp4)
+- [Model investment growth with monthly contributions](docs/demos/investment-growth.mp4)
 
 ## What it does
 
