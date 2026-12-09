@@ -10,7 +10,9 @@ A richer analytics interface for [Lunch Money](https://lunchmoney.app) — faste
 
 ## Try the demo
 
-No account needed — hit **Try Demo** from the home screen to explore with sample data.
+[Watch the Bento Cash walkthrough (MP4)](docs/bento-cash-demo.mp4) to see the dashboard, transaction editing, budget previews, reports, accounts, and investment projections.
+
+Select **Explore with demo data** from the home screen to try these flows without an account.
 
 ## What it does
 
