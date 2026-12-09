@@ -1,7 +1,6 @@
 "use client";
 
 import type { CSSProperties, MouseEventHandler, ReactNode } from "react";
-import Link from "next/link";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -45,13 +44,11 @@ export function SummaryLine({
 
 export function SpendingCategoryRow({
   category,
-  monthKey,
   money,
   isChild,
   editBudget,
 }: {
   category: SpendingCategory;
-  monthKey: string;
   money: (value: number | null) => string;
   isChild?: boolean;
   editBudget?: MouseEventHandler<HTMLButtonElement>;
@@ -77,19 +74,10 @@ export function SpendingCategoryRow({
           >
             <CategoryIcon name={category.label} className="size-3.5" />
           </span>
-          {!isGroup && category.amount > 0 ? (
-            <Link
-              href={`/transactions?month=${monthKey}&category=${category.id}`}
-              className="inline-flex min-h-10 min-w-0 items-center rounded-sm font-medium wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none"
-            >
-              {category.label}
-            </Link>
-          ) : (
-            <span className="inline-flex min-h-10 min-w-0 items-center wrap-anywhere">
-              {isGroup && <span className="sr-only">Category group: </span>}
-              {category.label}
-            </span>
-          )}
+          <span className="inline-flex min-h-10 min-w-0 items-center wrap-anywhere">
+            {isGroup && <span className="sr-only">Category group: </span>}
+            {category.label}
+          </span>
         </div>
       </TableCell>
       <TableCell className="py-0 pr-2 pl-1.5 text-right text-xs tabular-nums sm:text-sm">

@@ -560,7 +560,6 @@ export function BudgetFlow({
                         <Fragment key={category.id}>
                           <SpendingCategoryRow
                             category={category}
-                            monthKey={monthKey}
                             money={money}
                             editBudget={budgetAction(category.id)}
                           />
@@ -568,7 +567,6 @@ export function BudgetFlow({
                             <SpendingCategoryRow
                               key={child.id}
                               category={child}
-                              monthKey={monthKey}
                               money={money}
                               editBudget={budgetAction(child.id)}
                               isChild
