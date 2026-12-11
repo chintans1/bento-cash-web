@@ -149,7 +149,8 @@ export function CategoryPicker({
     [options, categoryId]
   );
 
-  const isUncategorized = categoryId == null;
+  const isUncategorized = categoryId == null && selected?.id === -1;
+  const isPlaceholder = categoryId == null && !isUncategorized;
   const matches = useMemo(
     () => rankCategoryMatches(options, query),
     [options, query]
@@ -199,9 +200,11 @@ export function CategoryPicker({
             "truncate",
             isUncategorized
               ? "font-medium text-negative"
-              : appearance === "field"
-                ? "text-foreground"
-                : "text-muted-foreground"
+              : isPlaceholder
+                ? "text-muted-foreground"
+                : appearance === "field"
+                  ? "text-foreground"
+                  : "text-muted-foreground"
           )}
         >
           {categoryName}

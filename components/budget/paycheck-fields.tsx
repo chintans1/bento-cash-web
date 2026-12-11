@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
+import { Field, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { formatShortDate } from "@/lib/format";
 import {
   paycheckSuggestions,
@@ -45,6 +46,7 @@ export function PaycheckFields({
   plan?: SalaryPlan;
   disabled?: boolean;
 }) {
+  const id = useId();
   const suggestions =
     plan &&
     paycheckSuggestions(plan, check.date || referenceDate, !!check.date);
@@ -53,8 +55,8 @@ export function PaycheckFields({
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <div className="space-y-1 text-xs font-medium sm:col-span-2">
-        <p>Check date</p>
+      <Field className="sm:col-span-2">
+        <FieldTitle>Check date</FieldTitle>
         <DatePicker
           label="Check date"
           value={check.date}
@@ -62,7 +64,7 @@ export function PaycheckFields({
           disabled={disabled}
           onChange={(date) => onChange({ ...check, date })}
         />
-      </div>
+      </Field>
       {suggestions && (suggestions.previous || suggestions.estimate) && (
         <div className="space-y-2 border-b border-border pb-panel-row sm:col-span-2">
           <div className="flex flex-wrap gap-2">
@@ -110,9 +112,10 @@ export function PaycheckFields({
         </div>
       )}
       {fields.map(([key, label]) => (
-        <label key={key} className="space-y-1 text-xs font-medium">
-          <span>{label}</span>
+        <Field key={key}>
+          <FieldLabel htmlFor={`${id}-${key}`}>{label}</FieldLabel>
           <Input
+            id={`${id}-${key}`}
             type="number"
             min={0}
             step="0.01"
@@ -122,7 +125,7 @@ export function PaycheckFields({
               onChange({ ...check, [key]: Number(event.target.value) })
             }
           />
-        </label>
+        </Field>
       ))}
     </div>
   );

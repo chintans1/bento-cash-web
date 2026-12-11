@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { X } from "lucide-react";
 import type { Transaction, GroupInput } from "@/lib/lunchmoney/client";
 import { groupTransactions } from "@/lib/lunchmoney/client";
 import { groupError } from "@/lib/lunchmoney/transaction-structure";
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -28,6 +29,7 @@ export function GroupEditor({
   onClose: () => void;
   onCommitted: () => Promise<void>;
 }) {
+  const id = useId();
   const first = transactions[0];
   const [payee, setPayee] = useState(first?.payee ?? "");
   const [date, setDate] = useState(first?.date ?? "");
@@ -123,25 +125,27 @@ export function GroupEditor({
             className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6"
           >
             <div className="space-y-4">
-              <label className="block space-y-1 text-xs font-medium">
-                Group payee
+              <Field>
+                <FieldLabel htmlFor={`${id}-payee`}>Group payee</FieldLabel>
                 <Input
+                  id={`${id}-payee`}
                   aria-label="Group payee"
                   value={payee}
                   onChange={(e) => setPayee(e.target.value)}
                 />
-              </label>
-              <label className="block space-y-1 text-xs font-medium">
-                Group date
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-date`}>Group date</FieldLabel>
                 <Input
+                  id={`${id}-date`}
                   aria-label="Group date"
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                 />
-              </label>
-              <div className="space-y-1 text-xs font-medium">
-                Category
+              </Field>
+              <Field>
+                <FieldTitle>Category</FieldTitle>
                 <CategoryPicker
                   categoryId={categoryId}
                   categoryName={
@@ -152,16 +156,17 @@ export function GroupEditor({
                   appearance="field"
                   onChange={setCategoryId}
                 />
-              </div>
-              <label className="block space-y-1 text-xs font-medium">
-                Notes
+              </Field>
+              <Field>
+                <FieldLabel htmlFor={`${id}-notes`}>Notes</FieldLabel>
                 <Textarea
+                  id={`${id}-notes`}
                   aria-label="Group notes"
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />
-              </label>
+              </Field>
             </div>
             <section>
               <h3 className="mb-2 text-sm font-semibold">

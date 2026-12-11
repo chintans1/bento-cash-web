@@ -37,6 +37,7 @@ import {
 } from "@/lib/lunchmoney/recurring-match";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -468,8 +469,8 @@ export function SplitEditor({
                     </Button>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="space-y-1 text-xs font-medium sm:col-span-2">
-                      Payee
+                    <Field className="sm:col-span-2">
+                      <FieldTitle>Payee</FieldTitle>
                       <Input
                         aria-label={`Split ${index + 1} payee`}
                         value={draft.payee}
@@ -477,9 +478,9 @@ export function SplitEditor({
                           change(index, { payee: e.target.value })
                         }
                       />
-                    </label>
-                    <div className="space-y-1 text-xs font-medium">
-                      <div className="flex items-center justify-between gap-2">
+                    </Field>
+                    <Field>
+                      <div className="flex items-center justify-between gap-2 px-1 text-xs font-medium">
                         <span>Amount</span>
                         {splitMode === "custom" && (
                           <button
@@ -500,9 +501,9 @@ export function SplitEditor({
                           change(index, { amount: e.target.value })
                         }
                       />
-                    </div>
-                    <label className="space-y-1 text-xs font-medium">
-                      Date
+                    </Field>
+                    <Field>
+                      <FieldTitle>Date</FieldTitle>
                       <Input
                         aria-label={`Split ${index + 1} date`}
                         type="date"
@@ -511,9 +512,9 @@ export function SplitEditor({
                           change(index, { date: e.target.value })
                         }
                       />
-                    </label>
-                    <div className="space-y-1 text-xs font-medium sm:col-span-2">
-                      Category
+                    </Field>
+                    <Field className="sm:col-span-2">
+                      <FieldTitle>Category</FieldTitle>
                       <CategoryPicker
                         categoryId={parts[index].category_id ?? null}
                         categoryName={
@@ -537,17 +538,17 @@ export function SplitEditor({
                         draft.recurringId,
                         recurringItems
                       ) != null && (
-                        <p className="font-normal text-muted-foreground">
+                        <FieldDescription>
                           Category is set by the recurring item. Choose Not
                           recurring to edit it.
-                        </p>
+                        </FieldDescription>
                       )}
-                    </div>
-                    <div className="space-y-2 text-xs font-medium sm:col-span-2">
-                      <span>Recurring item</span>
+                    </Field>
+                    <Field className="sm:col-span-2">
+                      <FieldTitle>Recurring item</FieldTitle>
                       {recurringSuggestions(draft).length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="mr-1 text-muted-foreground">
+                          <span className="mr-1 px-1 text-xs text-muted-foreground">
                             Suggested
                           </span>
                           {recurringSuggestions(draft).map((item) => (
@@ -622,7 +623,7 @@ export function SplitEditor({
                       </Select>
                       {recurringMatch(draft.recurringId, recurringItems) ===
                       "possible" ? (
-                        <p className="font-normal text-warning-foreground">
+                        <FieldDescription className="text-warning-foreground">
                           This recurring suggestion is awaiting review.
                           {!isDemo && (
                             <>
@@ -632,31 +633,30 @@ export function SplitEditor({
                                 href="https://my.lunchmoney.app/recurring/suggested"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="underline underline-offset-2"
                               >
                                 accept or dismiss it in Lunch Money
                               </a>
                               .
                             </>
                           )}
-                        </p>
+                        </FieldDescription>
                       ) : (
-                        <p className="font-normal text-muted-foreground">
+                        <FieldDescription>
                           Choose an existing recurring item to link when you
                           save.
-                        </p>
+                        </FieldDescription>
                       )}
-                    </div>
-                    <div className="space-y-1 text-xs font-medium sm:col-span-2">
-                      Tags
+                    </Field>
+                    <Field className="sm:col-span-2">
+                      <FieldTitle>Tags</FieldTitle>
                       <TagPicker
                         tags={tags}
                         value={draft.tag_ids}
                         onChange={(tag_ids) => change(index, { tag_ids })}
                       />
-                    </div>
-                    <label className="space-y-1 text-xs font-medium sm:col-span-2">
-                      Notes
+                    </Field>
+                    <Field className="sm:col-span-2">
+                      <FieldTitle>Notes</FieldTitle>
                       <Textarea
                         aria-label={`Split ${index + 1} notes`}
                         rows={2}
@@ -665,7 +665,7 @@ export function SplitEditor({
                           change(index, { notes: e.target.value })
                         }
                       />
-                    </label>
+                    </Field>
                   </div>
                 </section>
               ))}

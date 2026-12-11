@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Field, FieldTitle } from "@/components/ui/field";
 import { PaycheckRecords } from "@/components/budget/paycheck-records";
 import { WithholdingFields } from "@/components/budget/withholding-fields";
 import { DeductionsSection } from "./deductions-section";
@@ -44,15 +45,6 @@ import {
   type SalaryPlan,
 } from "@/lib/budget";
 import type { RecurringItem } from "@/lib/lunchmoney/client";
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0 space-y-1.5">
-      <p className="px-1 text-xs font-medium">{label}</p>
-      {children}
-    </div>
-  );
-}
 
 export function PayrollForm({
   plan,
@@ -182,9 +174,10 @@ export function PayrollForm({
           >
             <fieldset disabled={saving} className="space-y-5">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field
-                  label={`Annual gross salary (${currency.toUpperCase()})`}
-                >
+                <Field>
+                  <FieldTitle>
+                    Annual gross salary ({currency.toUpperCase()})
+                  </FieldTitle>
                   <Input
                     aria-label="Annual gross salary"
                     type="number"
@@ -199,7 +192,8 @@ export function PayrollForm({
                     }
                   />
                 </Field>
-                <Field label="Pay schedule">
+                <Field>
+                  <FieldTitle>Pay schedule</FieldTitle>
                   <Select
                     value={draft.schedule}
                     onValueChange={(schedule) =>
@@ -222,7 +216,8 @@ export function PayrollForm({
                 </Field>
                 {(draft.schedule === "weekly" ||
                   draft.schedule === "biweekly") && (
-                  <Field label="Known payday">
+                  <Field>
+                    <FieldTitle>Known payday</FieldTitle>
                     <Input
                       aria-label="Known payday"
                       type="date"
@@ -323,7 +318,8 @@ export function PayrollForm({
                   </p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Rent category (optional)">
+                  <Field>
+                    <FieldTitle>Rent category (optional)</FieldTitle>
                     <CategoryPicker
                       categoryId={draft.rentCategoryId}
                       categoryName={categoryName(
@@ -338,7 +334,8 @@ export function PayrollForm({
                       appearance="field"
                     />
                   </Field>
-                  <Field label="Paycheck category">
+                  <Field>
+                    <FieldTitle>Paycheck category</FieldTitle>
                     <CategoryPicker
                       categoryId={draft.paycheckCategoryId}
                       categoryName={categoryName(
@@ -356,7 +353,8 @@ export function PayrollForm({
                 </div>
               </div>
               <div className="grid gap-3 border-t border-border pt-panel sm:grid-cols-2">
-                <Field label="Monthly cash savings target">
+                <Field>
+                  <FieldTitle>Monthly cash savings target</FieldTitle>
                   <Input
                     aria-label="Monthly cash savings target"
                     type="number"
@@ -372,7 +370,8 @@ export function PayrollForm({
                     }
                   />
                 </Field>
-                <Field label="Employer contribution per paycheck">
+                <Field>
+                  <FieldTitle>Employer contribution per paycheck</FieldTitle>
                   <Input
                     aria-label="Employer contribution per paycheck"
                     type="number"
