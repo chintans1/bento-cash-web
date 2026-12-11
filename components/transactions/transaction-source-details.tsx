@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { getTransaction, type Transaction } from "@/lib/lunchmoney/client";
 import { parsePlaidMetadata } from "@/lib/lunchmoney/plaid-metadata";
-import { cn } from "@/lib/utils";
 import {
   detailDate,
   DetailFields,
@@ -96,26 +95,5 @@ export function TransactionSourceDetails({
         <p className="text-muted-foreground">Couldn’t load Plaid metadata.</p>
       )}
     </section>
-  );
-}
-
-export function Field({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn("block min-w-0", className)}
-    >
-      <span className="mb-1.5 block px-1 text-xs font-medium">{label}</span>
-      {children}
-    </div>
   );
 }

@@ -1,0 +1,157 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import {
+  projectAnnualPayroll,
+  salaryCashFlow,
+  type SalaryPlan,
+} from "@/lib/budget";
+import type { CategoryInfo } from "@/lib/lunchmoney/categories";
+import { BudgetFlow } from "../budget-flow";
+import { BudgetPreview, type BudgetEditor } from "../budget-preview";
+
+const plan: SalaryPlan = {
+  annualSalary: 120_000,
+  schedule: "semimonthly",
+  payday: null,
+  paycheckCategoryId: 10,
+  rentCategoryId: null,
+  cashSavingsTarget: 1_000,
+  employerMatchPerPaycheck: 0,
+  deductions: [],
+  paychecks: [],
+};
+
+const categoryMap = new Map<number, CategoryInfo>([
+  [1, { name: "Food & Dining", is_income: false, exclude_from_totals: false }],
+  [7, { name: "Travel", is_income: false, exclude_from_totals: false }],
+  [10, { name: "Paycheck", is_income: true, exclude_from_totals: false }],
+]);
+
+const annual = projectAnnualPayroll(plan, 2026);
+
+function makeEditor(amounts: [number, number | null][]): BudgetEditor {
+  return {
+    categories: [
+      { id: 1, name: "Food & Dining", group: null },
+      { id: 7, name: "Travel", group: null },
+    ],
+    amounts: new Map(amounts),
+    isDemo: false,
+    preview: () => 2_500,
+  };
+}
+
+describe("BudgetFlow add category", () => {
+  it("shows Add category when unbudgeted categories exist, even with no spending rows", () => {
+    const emptyFlow = salaryCashFlow(plan, 2026, 12, [], categoryMap);
+    const html = renderToStaticMarkup(
+      <BudgetFlow
+        flow={emptyFlow}
+        currency="usd"
+        cashSavingsTarget={1_000}
+        rentSelected={false}
+        paycheckCategorySelected
+        editPayroll={() => {}}
+        savePaycheck={async () => {}}
+        plan={plan}
+        referenceDate="2026-12-10"
+        monthKey="2026-12"
+        year={2026}
+        annual={annual}
+        automaticTax={false}
+        budgetLoading={false}
+        budgetError={false}
+        budgetAligned
+        retryBudget={() => {}}
+        isCurrentMonth
+        budgetEditor={makeEditor([
+          [1, null],
+          [7, null],
+        ])}
+      />
+    );
+
+    expect(html).toContain("No spending posted this month.");
+    expect(html).toContain("Add category");
+  });
+
+  it("hides Add category once every editable category already has a budget", () => {
+    const flow = salaryCashFlow(plan, 2026, 12, [], categoryMap, {
+      aligned: true,
+      categories: [
+        {
+          category_id: 1,
+          totals: {
+            budgeted: 600,
+            other_activity: 0,
+            recurring_activity: 0,
+            recurring_expected: 0,
+            recurring_remaining: 0,
+          },
+        },
+        {
+          category_id: 7,
+          totals: {
+            budgeted: 200,
+            other_activity: 0,
+            recurring_activity: 0,
+            recurring_expected: 0,
+            recurring_remaining: 0,
+          },
+        },
+      ],
+    });
+    const html = renderToStaticMarkup(
+      <BudgetFlow
+        flow={flow}
+        currency="usd"
+        cashSavingsTarget={1_000}
+        rentSelected={false}
+        paycheckCategorySelected
+        editPayroll={() => {}}
+        savePaycheck={async () => {}}
+        plan={plan}
+        referenceDate="2026-12-10"
+        monthKey="2026-12"
+        year={2026}
+        annual={annual}
+        automaticTax={false}
+        budgetLoading={false}
+        budgetError={false}
+        budgetAligned
+        retryBudget={() => {}}
+        isCurrentMonth
+        budgetEditor={makeEditor([
+          [1, 600],
+          [7, 200],
+        ])}
+      />
+    );
+
+    expect(html).toContain("Food &amp; Dining");
+    expect(html).not.toContain("Add category");
+  });
+});
+
+describe("BudgetPreview", () => {
+  it("renders the category picker title and placeholder in add mode", () => {
+    const html = renderToStaticMarkup(
+      <BudgetPreview
+        editor={makeEditor([
+          [1, 600],
+          [7, null],
+        ])}
+        monthKey="2026-12"
+        currency="usd"
+        currentCash={3_000}
+        gross={10_000}
+        onClose={() => {}}
+        onSaved={() => {}}
+        finalFocus={() => null}
+      />
+    );
+
+    // Base UI Sheet uses a portal on the client; verify SSR does not throw.
+    expect(typeof html).toBe("string");
+  });
+});

@@ -1,5 +1,5 @@
 import { Fragment, useId, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,6 +41,9 @@ import {
 } from "./payroll-breakdown-section";
 
 type Flow = BudgetFlowData;
+type BudgetSheet =
+  | { mode: "edit"; category: SpendingCategory }
+  | { mode: "add" };
 const pageSize = 8;
 const percent = new Intl.NumberFormat("en-US", {
   style: "percent",
@@ -97,7 +100,7 @@ export function BudgetFlow({
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const summaryDetailsId = useId();
   const [summaryExpanded, setSummaryExpanded] = useState(false);
-  const [budgetCategory, setBudgetCategory] = useState<SpendingCategory>();
+  const [budgetSheet, setBudgetSheet] = useState<BudgetSheet>();
   const budgetTrigger = useRef<HTMLButtonElement>(null);
   const paycheckTrigger = useRef<HTMLButtonElement>(null);
   const [recordingPaycheck, setRecordingPaycheck] = useState(false);
@@ -181,17 +184,36 @@ export function BudgetFlow({
     !budgetLoading &&
     !!recurringSync &&
     recurringSync.count > 0;
+  const hasAddableCategories =
+    !budgetError &&
+    !budgetLoading &&
+    !!budgetEditor &&
+    budgetEditor.categories.some(
+      ({ id }) => budgetEditor.amounts.get(id) === null
+    );
+  const plannedById = new Map<number, number | null>();
+  for (const category of flow.spendingCategories) {
+    plannedById.set(category.id, category.planned);
+    for (const child of category.children ?? []) {
+      plannedById.set(child.id, child.planned);
+    }
+  }
 
   function openBudget(
     category: SpendingCategory,
     event: React.MouseEvent<HTMLButtonElement>
   ) {
     budgetTrigger.current = event.currentTarget;
-    setBudgetCategory(category);
+    setBudgetSheet({ mode: "edit", category });
+  }
+
+  function openAddCategory(event: React.MouseEvent<HTMLButtonElement>) {
+    budgetTrigger.current = event.currentTarget;
+    setBudgetSheet({ mode: "add" });
   }
 
   function closeBudget() {
-    setBudgetCategory(undefined);
+    setBudgetSheet(undefined);
   }
 
   function budgetAction(category: SpendingCategory) {
@@ -573,58 +595,72 @@ export function BudgetFlow({
                 </dl>
               )}
             {flow.spendingCategories.length > 0 ? (
-              <>
-                <Table
-                  aria-label="Spending by category"
-                  className="border-separate border-spacing-0"
-                >
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent [&>th]:border-b [&>th]:border-border [&>th]:text-xs [&>th]:text-muted-foreground">
-                      <TableHead
-                        scope="col"
-                        className="h-9 pl-(--card-spacing)"
-                      >
-                        Category
-                      </TableHead>
-                      <TableHead
-                        scope="col"
-                        className="h-9 pr-2 pl-1.5 text-right"
-                      >
-                        Plan
-                      </TableHead>
-                      <TableHead
-                        scope="col"
-                        className="h-9 pr-(--card-spacing) pl-1.5 text-right"
-                      >
-                        Posted
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {flow.spendingCategories
-                      .slice(0, visibleCount)
-                      .map((category) => (
-                        <Fragment key={category.id}>
+              <Table
+                aria-label="Spending by category"
+                className="border-separate border-spacing-0"
+              >
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent [&>th]:border-b [&>th]:border-border [&>th]:text-xs [&>th]:text-muted-foreground">
+                    <TableHead scope="col" className="h-9 pl-(--card-spacing)">
+                      Category
+                    </TableHead>
+                    <TableHead
+                      scope="col"
+                      className="h-9 pr-2 pl-1.5 text-right"
+                    >
+                      Plan
+                    </TableHead>
+                    <TableHead
+                      scope="col"
+                      className="h-9 pr-(--card-spacing) pl-1.5 text-right"
+                    >
+                      Posted
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {flow.spendingCategories
+                    .slice(0, visibleCount)
+                    .map((category) => (
+                      <Fragment key={category.id}>
+                        <SpendingCategoryRow
+                          category={category}
+                          money={money}
+                          editBudget={budgetAction(category)}
+                        />
+                        {category.children?.map((child) => (
                           <SpendingCategoryRow
-                            category={category}
+                            key={child.id}
+                            category={child}
                             money={money}
-                            editBudget={budgetAction(category)}
+                            editBudget={budgetAction(child)}
+                            isChild
                           />
-                          {category.children?.map((child) => (
-                            <SpendingCategoryRow
-                              key={child.id}
-                              category={child}
-                              money={money}
-                              editBudget={budgetAction(child)}
-                              isChild
-                            />
-                          ))}
-                        </Fragment>
-                      ))}
-                  </TableBody>
-                </Table>
+                        ))}
+                      </Fragment>
+                    ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p className="px-(--card-spacing) py-panel text-sm text-muted-foreground">
+                No spending posted this month.
+              </p>
+            )}
+            {(hasAddableCategories || categoryCount > pageSize) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-(--card-spacing) py-1.5">
+                {hasAddableCategories && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="rounded-lg"
+                    onClick={openAddCategory}
+                  >
+                    <Plus aria-hidden="true" strokeWidth={1.5} /> Add category
+                  </Button>
+                )}
                 {categoryCount > pageSize && (
-                  <div className="flex flex-wrap justify-end gap-2 border-t border-border px-(--card-spacing) py-1.5">
+                  <div className="ml-auto flex flex-wrap gap-2">
                     <Button
                       ref={categoryControl}
                       type="button"
@@ -646,6 +682,7 @@ export function BudgetFlow({
                         type="button"
                         variant="ghost"
                         size="sm"
+                        className="rounded-lg"
                         onClick={() => {
                           setVisibleCount(pageSize);
                           categoryControl.current?.focus();
@@ -656,11 +693,7 @@ export function BudgetFlow({
                     )}
                   </div>
                 )}
-              </>
-            ) : (
-              <p className="px-(--card-spacing) py-panel text-sm text-muted-foreground">
-                No spending posted this month.
-              </p>
+              </div>
             )}
           </Card>
         </section>
@@ -686,11 +719,18 @@ export function BudgetFlow({
           onEditPayroll={editPayroll}
         />
       </div>
-      {budgetEditor && budgetCategory !== undefined && (
+      {budgetEditor && budgetSheet !== undefined && (
         <BudgetPreview
-          key={budgetCategory.id}
+          key={
+            budgetSheet.mode === "edit"
+              ? `edit:${budgetSheet.category.id}`
+              : "add"
+          }
           editor={budgetEditor}
-          category={budgetCategory}
+          category={
+            budgetSheet.mode === "edit" ? budgetSheet.category : undefined
+          }
+          plannedById={budgetSheet.mode === "add" ? plannedById : undefined}
           monthKey={monthKey}
           currency={currency}
           currentCash={flow.projectedCash ?? flow.plannedCash}

@@ -187,6 +187,10 @@ function BudgetWorkspace({
     month.month,
     primaryCurrency,
   ]);
+  const budgetCategories = useMemo(
+    () => categories.filter(({ id }) => budgetAmounts.has(id)),
+    [categories, budgetAmounts]
+  );
   const recurringSyncTotal = recurringCandidates.reduce(
     (sum, item) => sum + item.amount,
     0
@@ -293,6 +297,7 @@ function BudgetWorkspace({
           budgetEditor={
             budgetSummary && budgetAmounts.size > 0
               ? {
+                  categories: budgetCategories,
                   amounts: budgetAmounts,
                   isDemo,
                   preview(categoryId, amount) {

@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Field, FieldDescription, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   InputGroup,
@@ -93,7 +94,6 @@ import {
   type Draft,
 } from "./transaction-editor-helpers";
 import {
-  Field,
   MerchantLogo,
   TransactionSourceDetails,
   usePlaidDetails,
@@ -611,7 +611,8 @@ export function TransactionEditor({
             )}
 
             <section className="grid gap-4 sm:grid-cols-2">
-              <Field label="Payee" className="sm:col-span-2">
+              <Field aria-label="Payee" className="sm:col-span-2">
+                <FieldTitle>Payee</FieldTitle>
                 {!structurallyLocked ? (
                   <Autocomplete.Root
                     items={payeeSuggestions}
@@ -633,12 +634,13 @@ export function TransactionEditor({
                 )}
                 {transaction.original_name &&
                   transaction.original_name !== transaction.payee && (
-                    <p className="mt-1.5 px-1 text-xs wrap-anywhere text-muted-foreground">
+                    <FieldDescription className="wrap-anywhere">
                       Statement: {transaction.original_name}
-                    </p>
+                    </FieldDescription>
                   )}
               </Field>
-              <Field label="Date">
+              <Field aria-label="Date">
+                <FieldTitle>Date</FieldTitle>
                 <DatePicker
                   label="Date"
                   value={draft.date}
@@ -646,15 +648,16 @@ export function TransactionEditor({
                   onChange={(value) => updateDraft("date", value)}
                 />
                 {plaid.authorizedDate && (
-                  <p className="mt-1.5 px-1 text-xs text-muted-foreground">
+                  <FieldDescription>
                     Authorized {detailDate(plaid.authorizedDate)}
                     {plaid.postedDate &&
                       plaid.postedDate !== plaid.authorizedDate &&
                       ` · Posted ${detailDate(plaid.postedDate)}`}
-                  </p>
+                  </FieldDescription>
                 )}
               </Field>
-              <Field label="Category">
+              <Field aria-label="Category">
+                <FieldTitle>Category</FieldTitle>
                 <CategoryPicker
                   categoryId={draft.categoryId}
                   categoryName={categoryName}
@@ -672,7 +675,7 @@ export function TransactionEditor({
                 {!structurallyLocked &&
                   draft.categoryId == null &&
                   plaidCategoryLabel && (
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 px-1 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-2 px-1 text-xs text-muted-foreground">
                       <span>Plaid suggests {plaidCategoryLabel}</span>
                       {plaidCategoryHint && (
                         <Button
@@ -689,12 +692,13 @@ export function TransactionEditor({
                     </div>
                   )}
                 {!categoryValid && (
-                  <p role="alert" className="mt-1 text-xs text-negative">
+                  <p role="alert" className="px-1 text-xs text-negative">
                     Choose a category or recurring item for this split part.
                   </p>
                 )}
               </Field>
-              <Field label="Amount">
+              <Field aria-label="Amount">
+                <FieldTitle>Amount</FieldTitle>
                 <InputGroup
                   className="rounded-3xl"
                   data-disabled={amountLocked}
@@ -752,12 +756,13 @@ export function TransactionEditor({
                   />
                 </InputGroup>
                 {!amountValid && (
-                  <p className="mt-1.5 px-1 text-xs text-negative">
+                  <p className="px-1 text-xs text-negative">
                     Enter a valid amount.
                   </p>
                 )}
               </Field>
-              <Field label="Currency">
+              <Field aria-label="Currency">
+                <FieldTitle>Currency</FieldTitle>
                 {canEditCurrency ? (
                   <Select
                     value={draft.currency}
@@ -795,7 +800,8 @@ export function TransactionEditor({
                   </div>
                 )}
               </Field>
-              <Field label="Account" className="sm:col-span-2">
+              <Field aria-label="Account" className="sm:col-span-2">
+                <FieldTitle>Account</FieldTitle>
                 <Select
                   value={draft.account}
                   onValueChange={(value) =>
@@ -830,18 +836,19 @@ export function TransactionEditor({
                   </SelectContent>
                 </Select>
                 {groupParent ? (
-                  <p className="mt-1.5 px-1 text-xs wrap-anywhere text-muted-foreground">
+                  <FieldDescription className="wrap-anywhere">
                     The group amount comes from its transactions. Its currency
                     and account cannot be changed here.
-                  </p>
+                  </FieldDescription>
                 ) : locked && !structurallyLocked ? (
-                  <p className="mt-1.5 px-1 text-xs wrap-anywhere text-muted-foreground">
+                  <FieldDescription className="wrap-anywhere">
                     Amount, currency, and account are locked by this synced
                     account.
-                  </p>
+                  </FieldDescription>
                 ) : null}
               </Field>
-              <Field label="Recurring item" className="sm:col-span-2">
+              <Field aria-label="Recurring item" className="sm:col-span-2">
+                <FieldTitle>Recurring item</FieldTitle>
                 <Select
                   value={selectedRecurringId?.toString() ?? "none"}
                   onOpenChange={(open) => {
@@ -903,25 +910,23 @@ export function TransactionEditor({
                   </SelectContent>
                 </Select>
                 {recurringItemsLoading ? (
-                  <p className="mt-2 px-1 text-xs text-muted-foreground">
-                    Loading recurring items…
-                  </p>
+                  <FieldDescription>Loading recurring items…</FieldDescription>
                 ) : recurringItemsError || recurringRefreshError ? (
-                  <p role="alert" className="mt-2 px-1 text-xs text-negative">
+                  <p role="alert" className="px-1 text-xs text-negative">
                     Couldn’t load recurring items:{" "}
                     {recurringRefreshError ?? recurringItemsError}
                   </p>
                 ) : approvedRecurringItems.length === 0 ? (
-                  <p className="mt-2 px-1 text-xs text-muted-foreground">
+                  <FieldDescription>
                     No accepted recurring items are available. Create one or
                     accept a suggestion in Lunch Money, then refresh this list.
-                  </p>
+                  </FieldDescription>
                 ) : null}
                 {(approvedRecurringItems.length === 0 ||
                   recurringItemsError ||
                   recurringRefreshError) &&
                   !recurringItemsLoading && (
-                    <div className="mt-2 flex flex-wrap items-center gap-2 px-1">
+                    <div className="flex flex-wrap items-center gap-2 px-1">
                       {!isDemo && (
                         <a
                           href="https://my.lunchmoney.app/recurring"
@@ -956,7 +961,8 @@ export function TransactionEditor({
                     </div>
                   )}
               </Field>
-              <Field label="Tags" className="sm:col-span-2">
+              <Field aria-label="Tags" className="sm:col-span-2">
+                <FieldTitle>Tags</FieldTitle>
                 <TagPicker
                   tags={tags}
                   value={draft.tagIds}
@@ -964,7 +970,8 @@ export function TransactionEditor({
                   onChange={(tagIds) => updateDraft("tagIds", tagIds)}
                 />
               </Field>
-              <Field label="Notes" className="sm:col-span-2">
+              <Field aria-label="Notes" className="sm:col-span-2">
+                <FieldTitle>Notes</FieldTitle>
                 <Textarea
                   rows={4}
                   aria-label="Notes"

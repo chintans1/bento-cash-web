@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
@@ -66,10 +67,10 @@ export function WithholdingFields({
               : `Federal tables are unavailable for ${year}. Use manual withholding for that year.`}
           </p>
           <div className="grid items-end gap-3 sm:grid-cols-2">
-            <div className="min-w-0 space-y-1.5">
-              <label className="text-sm font-medium" htmlFor={`${id}-status`}>
+            <Field>
+              <FieldLabel htmlFor={`${id}-status`}>
                 W-4 filing status
-              </label>
+              </FieldLabel>
               <Select
                 value={value.status}
                 onValueChange={(status) =>
@@ -89,7 +90,7 @@ export function WithholdingFields({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
             <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
               <input
                 className="size-4 accent-primary"
@@ -136,12 +137,10 @@ export function WithholdingFields({
                 Apply IRS nonresident alien wage adjustment
               </label>
               {adjustments.map(({ key, label }) => (
-                <label
-                  key={key}
-                  className="min-w-0 space-y-1.5 text-sm font-medium"
-                >
-                  <span>{label}</span>
+                <Field key={key}>
+                  <FieldLabel htmlFor={`${id}-${key}`}>{label}</FieldLabel>
                   <Input
+                    id={`${id}-${key}`}
                     type="number"
                     min={0}
                     step="0.01"
@@ -151,7 +150,7 @@ export function WithholdingFields({
                       onChange({ ...value, [key]: Number(event.target.value) })
                     }
                   />
-                </label>
+                </Field>
               ))}
             </div>
           </details>
@@ -160,9 +159,12 @@ export function WithholdingFields({
               Taxable benefits and year-to-date wages
             </summary>
             <div className="space-y-3 pb-3">
-              <label className="block space-y-1.5 text-sm font-medium">
-                <span>Taxable noncash benefits per paycheck</span>
+              <Field>
+                <FieldLabel htmlFor={`${id}-benefits`}>
+                  Taxable noncash benefits per paycheck
+                </FieldLabel>
                 <Input
+                  id={`${id}-benefits`}
                   type="number"
                   min={0}
                   step="0.01"
@@ -178,7 +180,7 @@ export function WithholdingFields({
                     })
                   }
                 />
-              </label>
+              </Field>
               <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -234,12 +236,12 @@ export function WithholdingFields({
                         ],
                       ] as const
                     ).map(([key, label, min, max, step]) => (
-                      <label
-                        key={key}
-                        className="space-y-1.5 text-sm font-medium"
-                      >
-                        <span>{label}</span>
+                      <Field key={key}>
+                        <FieldLabel htmlFor={`${id}-ytd-${key}`}>
+                          {label}
+                        </FieldLabel>
                         <Input
+                          id={`${id}-ytd-${key}`}
                           type="number"
                           min={min}
                           max={max}
@@ -255,7 +257,7 @@ export function WithholdingFields({
                             })
                           }
                         />
-                      </label>
+                      </Field>
                     ))}
                   </div>
                 </>

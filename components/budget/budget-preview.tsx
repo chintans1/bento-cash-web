@@ -1,5 +1,10 @@
-import { type CSSProperties, useRef, useState } from "react";
+import { type CSSProperties, useId, useRef, useState } from "react";
+import {
+  CategoryPicker,
+  type CategoryOption,
+} from "@/components/transactions/category-picker";
 import { Button } from "@/components/ui/button";
+import { Field, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
@@ -16,6 +21,7 @@ import { updateMonthlyBudget } from "@/lib/lunchmoney/client";
 import { formatEditableBudgetAmount } from "@/lib/lunchmoney/monthly-budget";
 
 export type BudgetEditor = {
+  categories: CategoryOption[];
   amounts: Map<number, number | null>;
   isDemo: boolean;
   preview: (categoryId: number, amount: number) => number | null;
@@ -24,6 +30,7 @@ export type BudgetEditor = {
 export function BudgetPreview({
   editor,
   category,
+  plannedById,
   monthKey,
   currency,
   currentCash,
@@ -33,7 +40,8 @@ export function BudgetPreview({
   finalFocus,
 }: {
   editor: BudgetEditor;
-  category: { id: number; label: string; planned: number | null };
+  category?: { id: number; label: string; planned: number | null };
+  plannedById?: ReadonlyMap<number, number | null>;
   monthKey: string;
   currency: string;
   currentCash: number | null;
@@ -42,8 +50,25 @@ export function BudgetPreview({
   onSaved: () => void;
   finalFocus: () => HTMLButtonElement | null;
 }) {
-  const savedAmount = editor.amounts.get(category.id) ?? null;
-  const initialAmount = savedAmount ?? category.planned;
+  const amountId = useId();
+  const isAdding = category === undefined;
+  const addableCategories = editor.categories.filter(
+    ({ id }) => editor.amounts.get(id) === null
+  );
+  const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
+    () => category?.id ?? null
+  );
+  const activeCategoryId = category?.id ?? selectedCategoryId;
+  const savedAmount =
+    activeCategoryId === null
+      ? null
+      : (editor.amounts.get(activeCategoryId) ?? null);
+  const plannedAmount = category
+    ? category.planned
+    : activeCategoryId === null
+      ? null
+      : (plannedById?.get(activeCategoryId) ?? null);
+  const initialAmount = savedAmount ?? plannedAmount;
   const [open, setOpen] = useState(true);
   const [amount, setAmount] = useState(() =>
     formatEditableBudgetAmount(initialAmount)
@@ -55,11 +80,18 @@ export function BudgetPreview({
   const editableAmount =
     /^(?:\d+\.?\d{0,4}|\.\d{1,4})$/.test(amount) &&
     Number(amount) <= 1_000_000_000;
-  const changed = editableAmount && Number(amount) !== savedAmount;
-  const previewChanged = editableAmount && Number(amount) !== initialAmount;
-  const preview = previewChanged
-    ? editor.preview(category.id, Number(amount))
-    : currentCash;
+  const changed =
+    activeCategoryId !== null &&
+    editableAmount &&
+    Number(amount) !== savedAmount;
+  const previewChanged =
+    activeCategoryId !== null &&
+    editableAmount &&
+    Number(amount) !== initialAmount;
+  const preview =
+    activeCategoryId !== null && previewChanged
+      ? editor.preview(activeCategoryId, Number(amount))
+      : currentCash;
   const difference =
     preview === null || currentCash === null ? null : preview - currentCash;
   const money = (value: number | null) =>
@@ -70,7 +102,7 @@ export function BudgetPreview({
   );
 
   async function save() {
-    if (!changed || savingRef.current) return;
+    if (activeCategoryId === null || !changed || savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
     setError(undefined);
@@ -79,7 +111,7 @@ export function BudgetPreview({
       await updateMonthlyBudget({
         year,
         month,
-        categoryId: category.id,
+        categoryId: activeCategoryId,
         amount: Number(amount),
       });
       saved.current = true;
@@ -109,7 +141,9 @@ export function BudgetPreview({
         className="bg-card text-card-foreground data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
       >
         <SheetHeader className="shrink-0 border-b border-border px-panel py-panel pr-14">
-          <SheetTitle>Preview budget change</SheetTitle>
+          <SheetTitle>
+            {isAdding ? "Add category to budget" : "Preview budget change"}
+          </SheetTitle>
           <SheetDescription>{monthLabel}</SheetDescription>
         </SheetHeader>
         <form
@@ -120,26 +154,56 @@ export function BudgetPreview({
           }}
         >
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-panel">
-            <div className="space-y-1.5">
-              <span className="text-sm font-medium">Category</span>
-              <div className="flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="grid size-6 shrink-0 place-items-center rounded-full bg-item-tint text-(--item-color)"
-                  style={
-                    {
-                      "--item-color": categoryColor(category.label),
-                    } as CSSProperties
+            <Field>
+              <FieldTitle>Category</FieldTitle>
+              {isAdding ? (
+                <CategoryPicker
+                  categoryId={selectedCategoryId}
+                  categoryName={
+                    addableCategories.find(
+                      ({ id }) => id === selectedCategoryId
+                    )?.name ?? "Choose a category"
                   }
-                >
-                  <CategoryIcon name={category.label} className="size-3.5" />
-                </span>
-                <span className="text-sm font-medium">{category.label}</span>
-              </div>
-            </div>
-            <label className="block space-y-1.5 text-sm font-medium">
-              <span>Budget amount ({currency.toUpperCase()})</span>
+                  options={addableCategories}
+                  appearance="field"
+                  disabled={saving}
+                  onChange={(id) => {
+                    if (id === null) return;
+                    const prevInitial =
+                      formatEditableBudgetAmount(initialAmount);
+                    const nextInitial = formatEditableBudgetAmount(
+                      editor.amounts.get(id) ?? plannedById?.get(id) ?? null
+                    );
+                    setSelectedCategoryId(id);
+                    if (amount === "" || amount === prevInitial) {
+                      setAmount(nextInitial);
+                    }
+                    setError(undefined);
+                  }}
+                />
+              ) : (
+                <div className="flex items-center gap-2 px-1">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-6 shrink-0 place-items-center rounded-full bg-item-tint text-(--item-color)"
+                    style={
+                      {
+                        "--item-color": categoryColor(category.label),
+                      } as CSSProperties
+                    }
+                  >
+                    <CategoryIcon name={category.label} className="size-3.5" />
+                  </span>
+                  <span className="text-sm font-medium">{category.label}</span>
+                </div>
+              )}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={amountId}>
+                Budget amount ({currency.toUpperCase()})
+              </FieldLabel>
               <Input
+                id={amountId}
                 inputMode="decimal"
                 value={amount}
                 placeholder={
@@ -148,7 +212,7 @@ export function BudgetPreview({
                 disabled={saving}
                 onChange={(event) => setAmount(event.target.value)}
               />
-            </label>
+            </Field>
             <div aria-live="polite" className="rounded-2xl bg-muted/50 p-3">
               <p className="text-sm text-muted-foreground">
                 {previewChanged
