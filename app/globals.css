@@ -113,7 +113,8 @@
 
 @theme inline {
   --font-sans: var(--font-sans);
-  --font-heading: var(--font-heading);
+  --font-heading: var(--font-sans);
+  --font-brand: var(--font-brand);
 
   /* Standard shadcn semantic colors */
   --color-background: var(--background);
@@ -183,8 +184,6 @@
   --radius-4xl: calc(var(--radius) * 2.6);
   --text-micro: 10px;
   --text-caption: 11px;
-  --tracking-eyebrow: 0.14em;
-  --tracking-stat: 0.12em;
   --ease-expand: cubic-bezier(0.25, 1, 0.5, 1);
 }
 
@@ -199,20 +198,6 @@
   --spacing-panel-gap: 0.875rem;
   --spacing-panel-row: 0.625rem;
   --container-page-sidebar: 56rem;
-}
-
-[data-slot="sheet-overlay"] {
-  background: linear-gradient(120deg, rgb(0 0 0 / 0.15), rgb(0 0 0 / 0.25));
-  -webkit-backdrop-filter: blur(10px) saturate(125%);
-  backdrop-filter: blur(10px) saturate(125%);
-}
-
-@supports not (
-  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
-) {
-  [data-slot="sheet-overlay"] {
-    background: rgb(0 0 0 / 0.3);
-  }
 }
 
 @layer base {

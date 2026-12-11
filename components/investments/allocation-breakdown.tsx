@@ -97,7 +97,7 @@ export function AllocationBreakdown({
                 </div>
               </PopoverTrigger>
               <PopoverContent side="bottom" align="start" sideOffset={8}>
-                <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <p className="mb-2 text-xs font-semibold text-muted-foreground">
                   {bucket.label}
                 </p>
                 <ul className="space-y-1.5">

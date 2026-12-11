@@ -37,9 +37,9 @@ function StatTile({
     <Card
       size="sm"
       className={cn(
-        "relative gap-2",
-        onClick && "cursor-pointer transition-shadow hover:shadow-md",
-        open && "ring-2 ring-primary/60"
+        "relative gap-2 rounded-none ring-0 focus-within:inset-ring-2 focus-within:inset-ring-ring",
+        onClick && "cursor-pointer transition-colors hover:bg-muted",
+        open && "bg-accent inset-ring-2 inset-ring-primary"
       )}
     >
       {onClick && (
@@ -60,9 +60,7 @@ function StatTile({
         </button>
       )}
       <CardContent>
-        <p className="text-(length:--text-caption) font-medium tracking-stat text-muted-foreground uppercase">
-          {label}
-        </p>
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
         <p className="mt-1.5 font-heading text-2xl font-semibold tabular-nums @2xl/main:text-3xl">
           {value}
         </p>
@@ -105,11 +103,10 @@ export function QuickStatsPanel({
 
   return (
     <>
-      {/* 4-card grid */}
-      <div className="mb-page-gap grid grid-cols-2 gap-3 @2xl/main:grid-cols-4 @2xl/main:gap-page-gap">
+      <div className="mb-page-gap grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-border ring-1 ring-border @2xl/main:grid-cols-4">
         {loading ? (
           Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-2xl" />
+            <Skeleton key={i} className="h-24 rounded-none" />
           ))
         ) : quickStats ? (
           <>
@@ -128,7 +125,7 @@ export function QuickStatsPanel({
               onClick={() => toggle("spend")}
             />
             <StatTile
-              label="Avg / day"
+              label="Daily average"
               value={formatCurrency(quickStats.avgSpendPerDay, primaryCurrency)}
               hint={`This ${MONTH_NAMES[selectedMonth - 1]}`}
             />

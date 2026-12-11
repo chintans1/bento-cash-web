@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 const fontHeading = Playfair_Display({
   subsets: ["latin"],
-  variable: "--font-heading",
+  variable: "--font-brand",
 });
 
 const fontSans = Public_Sans({ subsets: ["latin"], variable: "--font-sans" });

@@ -86,14 +86,12 @@ export function NetWorthCard({
     <Card className="gap-3 overflow-hidden">
       <CardContent className="pb-1">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-medium tracking-eyebrow text-muted-foreground uppercase">
-            Net worth
-          </p>
+          <p className="text-sm font-medium text-muted-foreground">Net worth</p>
           <Link
             href="/accounts"
             className="pointer-press -my-3 inline-flex min-h-10 items-center pl-3 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
-            Explore →
+            View accounts
           </Link>
         </div>
 
