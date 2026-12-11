@@ -350,7 +350,7 @@ export function GrowthProjection({
             {MILESTONES.map((yr) => (
               <div
                 key={yr}
-                className="text-center font-semibold tracking-wide text-muted-foreground uppercase"
+                className="text-center font-semibold text-muted-foreground"
               >
                 Year {yr}
               </div>
@@ -384,7 +384,7 @@ export function GrowthProjection({
         <div className="mt-5 border-t border-border pt-5">
           <div className="mb-3 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              <p className="text-xs font-semibold text-muted-foreground">
                 Goal planner
               </p>
               <div className="flex items-center gap-1">

@@ -22,7 +22,7 @@ export function InstitutionGroups({
   return groups.map(([institution, accounts], i) => (
     <div key={institution} className={cn(i > 0 && "border-t border-border")}>
       <div className="flex items-baseline justify-between bg-muted px-(--card-spacing) py-2">
-        <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <span className="text-xs font-semibold text-muted-foreground">
           {institution}
         </span>
         {showTotals && (

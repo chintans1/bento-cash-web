@@ -34,9 +34,9 @@ export function StatsStrip({
       : null;
 
   return (
-    <div className="mb-page-gap grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="mb-page-gap grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-border ring-1 ring-border sm:grid-cols-4">
       <StatCard
-        label="Net Worth"
+        label="Net worth"
         value={formatCurrency(netWorth, primaryCurrency, false)}
         sub="investments + cash − liabilities"
         valueClassName="text-xl"
@@ -48,7 +48,7 @@ export function StatsStrip({
         valueClassName="text-xl"
       />
       <StatCard
-        label="Avg Monthly Income"
+        label="Monthly income"
         value={
           avgMonthlyIncome != null
             ? formatCurrency(avgMonthlyIncome, primaryCurrency, false)
@@ -59,9 +59,9 @@ export function StatsStrip({
         loading={avgMonthlyIncome == null}
       />
       <StatCard
-        label="Savings Rate"
+        label="Savings rate"
         value={savingsRate != null ? `${savingsRate.toFixed(0)}%` : "—"}
-        sub="of income → surplus"
+        sub="of income saved"
         valueClassName="text-xl"
         loading={avgMonthlyIncome == null}
       />

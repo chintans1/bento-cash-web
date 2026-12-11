@@ -77,7 +77,7 @@ export function MintImportReview({
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {summary.map(([label, value]) => (
-          <div key={label} className="rounded-xl bg-muted p-3">
+          <div key={label}>
             <p className="text-xs text-muted-foreground">{label}</p>
             <p className="mt-1 font-medium tabular-nums">{value}</p>
           </div>

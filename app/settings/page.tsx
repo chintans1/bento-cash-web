@@ -1,17 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Check,
-  KeyRound,
-  Plus,
-  ShieldCheck,
-  Trash2,
-  WalletCards,
-} from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { signInWithPrimaryIdentityProvider } from "@/lib/auth-client";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -99,10 +91,7 @@ export default function SettingsPage() {
 
   return (
     <div className="w-full">
-      <PageHeader
-        title="Settings"
-        description="Manage connected Lunch Money budgets and cash reserve targets."
-      />
+      <PageHeader title="Settings" />
 
       <div className="grid items-start gap-page-gap @4xl/main:grid-cols-settings">
         <div className="flex min-w-0 flex-col gap-page-gap">
@@ -202,13 +191,7 @@ export default function SettingsPage() {
           {!isDemo && (
             <Card id="connections" className="scroll-mt-28">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-xl">
-                  <WalletCards
-                    className="size-5 text-primary"
-                    strokeWidth={1.5}
-                  />
-                  Lunch Money budgets
-                </CardTitle>
+                <CardTitle className="text-xl">Lunch Money budgets</CardTitle>
                 <CardAction>
                   <Button size="sm" onClick={addBudget} disabled={adding}>
                     <Plus data-icon="inline-start" />
@@ -227,23 +210,17 @@ export default function SettingsPage() {
                   return (
                     <div
                       key={connection.id}
-                      className="flex min-h-16 items-center gap-3 rounded-2xl bg-muted p-3 inset-ring inset-ring-border"
+                      className="flex min-h-16 items-center gap-3 border-b py-2"
                     >
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card shadow-sm">
-                        <KeyRound
-                          className="size-4 text-primary"
-                          strokeWidth={1.5}
-                        />
-                      </div>
                       <div className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
                           <span className="truncate text-sm font-medium">
                             {connection.label}
                           </span>
                           {selected && (
-                            <Badge className="shrink-0">
-                              <Check data-icon="inline-start" /> Active
-                            </Badge>
+                            <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                              <Check className="size-3.5" /> Active
+                            </span>
                           )}
                         </span>
                       </div>
@@ -276,12 +253,7 @@ export default function SettingsPage() {
                   );
                 })}
                 <p className="mt-2 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
-                  <ShieldCheck
-                    className="mt-0.5 size-3.5 shrink-0 text-primary"
-                    strokeWidth={1.5}
-                  />
-                  Lunch Money tokens are encrypted at rest and used by the
-                  server for API requests.
+                  Bento Cash encrypts your saved Lunch Money tokens.
                 </p>
               </CardContent>
             </Card>
