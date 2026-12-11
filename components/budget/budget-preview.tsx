@@ -1,8 +1,4 @@
-import { useRef, useState } from "react";
-import {
-  CategoryPicker,
-  type CategoryOption,
-} from "@/components/transactions/category-picker";
+import { type CSSProperties, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,10 +10,12 @@ import {
   SheetFooter,
 } from "@/components/ui/sheet";
 import { formatCurrency } from "@/lib/format";
+import { categoryColor } from "@/lib/lunchmoney/category-colors";
+import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { updateMonthlyBudget } from "@/lib/lunchmoney/client";
+import { formatEditableBudgetAmount } from "@/lib/lunchmoney/monthly-budget";
 
 export type BudgetEditor = {
-  categories: CategoryOption[];
   amounts: Map<number, number | null>;
   isDemo: boolean;
   preview: (categoryId: number, amount: number) => number | null;
@@ -25,7 +23,7 @@ export type BudgetEditor = {
 
 export function BudgetPreview({
   editor,
-  initialCategory,
+  category,
   monthKey,
   currency,
   currentCash,
@@ -35,7 +33,7 @@ export function BudgetPreview({
   finalFocus,
 }: {
   editor: BudgetEditor;
-  initialCategory: number;
+  category: { id: number; label: string; planned: number | null };
   monthKey: string;
   currency: string;
   currentCash: number | null;
@@ -44,10 +42,11 @@ export function BudgetPreview({
   onSaved: () => void;
   finalFocus: () => HTMLButtonElement | null;
 }) {
+  const savedAmount = editor.amounts.get(category.id) ?? null;
+  const initialAmount = savedAmount ?? category.planned;
   const [open, setOpen] = useState(true);
-  const [categoryId, setCategoryId] = useState(initialCategory);
-  const [amount, setAmount] = useState(
-    () => editor.amounts.get(initialCategory)?.toString() ?? ""
+  const [amount, setAmount] = useState(() =>
+    formatEditableBudgetAmount(initialAmount)
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -56,10 +55,10 @@ export function BudgetPreview({
   const editableAmount =
     /^(?:\d+\.?\d{0,4}|\.\d{1,4})$/.test(amount) &&
     Number(amount) <= 1_000_000_000;
-  const changed =
-    editableAmount && Number(amount) !== editor.amounts.get(categoryId);
-  const preview = changed
-    ? editor.preview(categoryId, Number(amount))
+  const changed = editableAmount && Number(amount) !== savedAmount;
+  const previewChanged = editableAmount && Number(amount) !== initialAmount;
+  const preview = previewChanged
+    ? editor.preview(category.id, Number(amount))
     : currentCash;
   const difference =
     preview === null || currentCash === null ? null : preview - currentCash;
@@ -80,7 +79,7 @@ export function BudgetPreview({
       await updateMonthlyBudget({
         year,
         month,
-        categoryId,
+        categoryId: category.id,
         amount: Number(amount),
       });
       saved.current = true;
@@ -123,36 +122,36 @@ export function BudgetPreview({
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-panel">
             <div className="space-y-1.5">
               <span className="text-sm font-medium">Category</span>
-              <CategoryPicker
-                categoryId={categoryId}
-                categoryName={
-                  editor.categories.find(({ id }) => id === categoryId)?.name ??
-                  "Choose a category"
-                }
-                options={editor.categories}
-                appearance="field"
-                disabled={saving}
-                onChange={(id) => {
-                  if (id === null) return;
-                  setCategoryId(id);
-                  setAmount(editor.amounts.get(id)?.toString() ?? "");
-                  setError(undefined);
-                }}
-              />
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="grid size-6 shrink-0 place-items-center rounded-full bg-item-tint text-(--item-color)"
+                  style={
+                    {
+                      "--item-color": categoryColor(category.label),
+                    } as CSSProperties
+                  }
+                >
+                  <CategoryIcon name={category.label} className="size-3.5" />
+                </span>
+                <span className="text-sm font-medium">{category.label}</span>
+              </div>
             </div>
             <label className="block space-y-1.5 text-sm font-medium">
               <span>Budget amount ({currency.toUpperCase()})</span>
               <Input
                 inputMode="decimal"
                 value={amount}
-                placeholder="0.00"
+                placeholder={
+                  formatEditableBudgetAmount(initialAmount) || "0.00"
+                }
                 disabled={saving}
                 onChange={(event) => setAmount(event.target.value)}
               />
             </label>
             <div aria-live="polite" className="rounded-2xl bg-muted/50 p-3">
               <p className="text-sm text-muted-foreground">
-                {changed
+                {previewChanged
                   ? "Cash savings with this budget"
                   : "Cash savings with current budget"}
               </p>
@@ -168,7 +167,7 @@ export function BudgetPreview({
                   </span>
                 )}
               </p>
-              {difference !== null && changed && (
+              {difference !== null && previewChanged && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {difference === 0
                     ? "Same as current estimate"

@@ -60,6 +60,9 @@ export type MonthlyBudgetUpdate = RecurringMonth & {
   categoryId: number;
   amount: number;
 };
+export type RecurringBudgetSyncResult = {
+  synced: number;
+};
 
 function monthDateRange(year: number, month: number) {
   const prefix = `${year}-${String(month).padStart(2, "0")}`;
@@ -111,6 +114,9 @@ export interface LMClient {
     month: number
   ): Promise<AlignedSummaryResponse>;
   updateMonthlyBudget(input: MonthlyBudgetUpdate): Promise<void>;
+  syncRecurringBudgets(
+    input: RecurringMonth
+  ): Promise<RecurringBudgetSyncResult>;
   createManualAccount(data: CreateManualAccountBody): Promise<ManualAccount>;
   createTransactions(
     data: CreateTransactionsBody
@@ -149,7 +155,10 @@ export interface LMClient {
   ungroupTransaction(id: number): Promise<void>;
 }
 
-export interface ServerLMClient extends Omit<LMClient, "updateMonthlyBudget"> {
+export interface ServerLMClient extends Omit<
+  LMClient,
+  "updateMonthlyBudget" | "syncRecurringBudgets"
+> {
   upsertBudget(input: UpsertBudgetBody): Promise<void>;
   triggerPlaidFetch(): Promise<
     { queued: true } | { queued: false; retryAt: number | null }
@@ -560,6 +569,8 @@ export function createRemoteClient(connectionId: string): LMClient {
       remoteRequest(connectionId, `budget-summary?year=${year}&month=${month}`),
     updateMonthlyBudget: (input) =>
       remoteRequest(connectionId, "budget-summary", "PUT", input),
+    syncRecurringBudgets: (input) =>
+      remoteRequest(connectionId, "budget-summary", "POST", input),
     createManualAccount: (data) =>
       remoteRequest(connectionId, "accounts/manual", "POST", { data }),
     createTransactions: (data) =>
@@ -692,6 +703,17 @@ export async function updateMonthlyBudget(input: MonthlyBudgetUpdate) {
   const client = activeClient();
   await client.updateMonthlyBudget(input);
   if (client === _activeClient) invalidate(KEY.allBudgets);
+}
+
+export async function syncRecurringBudgets(
+  input: RecurringMonth
+): Promise<RecurringBudgetSyncResult> {
+  const client = activeClient();
+  try {
+    return await client.syncRecurringBudgets(input);
+  } finally {
+    if (client === _activeClient) invalidate(KEY.allBudgets);
+  }
 }
 
 export const updateManualAccount = async (

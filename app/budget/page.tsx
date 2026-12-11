@@ -32,9 +32,12 @@ import {
   salaryCashFlow,
 } from "@/lib/budget";
 import { monthKeyOf } from "@/lib/date-utils";
+import { syncRecurringBudgets } from "@/lib/lunchmoney/client";
 import {
+  monthlyBudgetAmount,
   monthlyBudgetOccurrence,
   previewBudgetAmount,
+  recurringOnlyBudgetCandidates,
 } from "@/lib/lunchmoney/monthly-budget";
 
 function BudgetPageContent() {
@@ -135,10 +138,13 @@ function BudgetWorkspace({
     [plan, month.year]
   );
   const budgetSummary = budget.summary;
-  const budgetAmounts = useMemo(() => {
+  const { budgetAmounts, recurringCandidates } = useMemo(() => {
     const amounts = new Map<number, number | null>();
-    if (!budgetSummary?.aligned) return amounts;
+    if (!budgetSummary?.aligned) {
+      return { budgetAmounts: amounts, recurringCandidates: [] };
+    }
     const leafIds = new Set(categories.map(({ id }) => id));
+    const primary = primaryCurrency.toLowerCase();
     for (const category of budgetSummary.categories) {
       const id = category.category_id;
       const info = categoryMap.get(id);
@@ -156,14 +162,23 @@ function BudgetWorkspace({
         month.year,
         month.month
       );
+      const occurrenceCurrency = occurrence?.budgeted_currency?.toLowerCase();
       if (
         occurrence &&
-        (!occurrence.budgeted_currency ||
-          occurrence.budgeted_currency === primaryCurrency)
-      )
-        amounts.set(id, occurrence.budgeted);
+        (!occurrenceCurrency || occurrenceCurrency === primary)
+      ) {
+        amounts.set(id, monthlyBudgetAmount(category, occurrence));
+      }
     }
-    return amounts;
+    const candidates = recurringOnlyBudgetCandidates(
+      budgetSummary,
+      categoryMap,
+      month.year,
+      month.month,
+      primaryCurrency,
+      leafIds
+    );
+    return { budgetAmounts: amounts, recurringCandidates: candidates };
   }, [
     budgetSummary,
     categories,
@@ -172,7 +187,10 @@ function BudgetWorkspace({
     month.month,
     primaryCurrency,
   ]);
-  const budgetCategories = categories.filter(({ id }) => budgetAmounts.has(id));
+  const recurringSyncTotal = recurringCandidates.reduce(
+    (sum, item) => sum + item.amount,
+    0
+  );
 
   return (
     <div>
@@ -258,10 +276,23 @@ function BudgetWorkspace({
           budgetAligned={budget.summary?.aligned}
           retryBudget={budget.retry}
           isCurrentMonth={!!through}
-          budgetEditor={
-            budgetSummary && budgetCategories.length > 0
+          recurringSync={
+            recurringCandidates.length > 0
               ? {
-                  categories: budgetCategories,
+                  count: recurringCandidates.length,
+                  total: recurringSyncTotal,
+                  sync: async () => {
+                    await syncRecurringBudgets({
+                      year: month.year,
+                      month: month.month,
+                    });
+                  },
+                }
+              : undefined
+          }
+          budgetEditor={
+            budgetSummary && budgetAmounts.size > 0
+              ? {
                   amounts: budgetAmounts,
                   isDemo,
                   preview(categoryId, amount) {
