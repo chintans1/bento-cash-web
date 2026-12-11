@@ -1,5 +1,5 @@
 import { Fragment, useId, useRef, useState } from "react";
-import { ChevronDown, Pencil } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +33,7 @@ import {
   SpendingCategoryRow,
   SummaryLine,
   type BudgetFlowData,
+  type SpendingCategory,
 } from "./flow-primitives";
 import {
   PayrollBreakdownSection,
@@ -65,6 +66,7 @@ export function BudgetFlow({
   budgetAligned,
   retryBudget,
   isCurrentMonth,
+  recurringSync,
   budgetEditor,
 }: {
   flow: Flow;
@@ -85,17 +87,24 @@ export function BudgetFlow({
   budgetAligned?: boolean;
   retryBudget: () => void;
   isCurrentMonth: boolean;
+  recurringSync?: {
+    count: number;
+    total: number;
+    sync: () => Promise<void>;
+  };
   budgetEditor?: BudgetEditor;
 }) {
   const [visibleCount, setVisibleCount] = useState(pageSize);
   const summaryDetailsId = useId();
   const [summaryExpanded, setSummaryExpanded] = useState(false);
-  const [budgetCategory, setBudgetCategory] = useState<number>();
+  const [budgetCategory, setBudgetCategory] = useState<SpendingCategory>();
   const budgetTrigger = useRef<HTMLButtonElement>(null);
-  const budgetToolbar = useRef<HTMLButtonElement>(null);
   const paycheckTrigger = useRef<HTMLButtonElement>(null);
   const [recordingPaycheck, setRecordingPaycheck] = useState(false);
   const [paycheckSaved, setPaycheckSaved] = useState(false);
+  const [syncingRecurring, setSyncingRecurring] = useState(false);
+  const [syncError, setSyncError] = useState<string>();
+  const syncingRef = useRef(false);
   const categoryControl = useRef<HTMLButtonElement>(null);
   const categoryCount = flow.spendingCategories.length;
   const hasMoreCategories = visibleCount < categoryCount;
@@ -167,24 +176,50 @@ export function BudgetFlow({
       posted: flow.actualSavings,
     },
   ];
+  const hasRecurringSync =
+    !budgetError &&
+    !budgetLoading &&
+    !!recurringSync &&
+    recurringSync.count > 0;
 
   function openBudget(
-    categoryId: number,
+    category: SpendingCategory,
     event: React.MouseEvent<HTMLButtonElement>
   ) {
     budgetTrigger.current = event.currentTarget;
-    setBudgetCategory(categoryId);
+    setBudgetCategory(category);
   }
 
   function closeBudget() {
     setBudgetCategory(undefined);
   }
 
-  function budgetAction(categoryId: number) {
-    return budgetEditor?.amounts.has(categoryId)
+  function budgetAction(category: SpendingCategory) {
+    return budgetEditor?.amounts.has(category.id)
       ? (event: React.MouseEvent<HTMLButtonElement>) =>
-          openBudget(categoryId, event)
+          openBudget(category, event)
       : undefined;
+  }
+
+  async function handleSyncRecurring() {
+    if (!recurringSync || syncingRef.current) return;
+    syncingRef.current = true;
+    setSyncingRecurring(true);
+    setSyncError(undefined);
+    try {
+      await recurringSync.sync();
+      retryBudget();
+    } catch (cause) {
+      retryBudget();
+      setSyncError(
+        cause instanceof Error
+          ? cause.message
+          : "Couldn’t sync recurring budgets."
+      );
+    } finally {
+      syncingRef.current = false;
+      setSyncingRecurring(false);
+    }
   }
 
   return (
@@ -446,29 +481,12 @@ export function BudgetFlow({
       </PageSidebar>
       <div className="contents min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1 @page-sidebar/main:block @page-sidebar/main:space-y-page-gap">
         <section aria-label="Budget and spending" className="min-w-0">
-          <SectionHeading
-            title="Budget and spending"
-            action={
-              budgetEditor && (
-                <Button
-                  ref={budgetToolbar}
-                  variant="ghost"
-                  size="sm"
-                  className="rounded-lg"
-                  onClick={(event) =>
-                    openBudget(budgetEditor.categories[0].id, event)
-                  }
-                >
-                  <Pencil aria-hidden="true" strokeWidth={1.5} /> Edit budget
-                </Button>
-              )
-            }
-          />
+          <SectionHeading title="Budget and spending" />
           <Card aria-busy={budgetLoading} className="gap-0 py-0">
             {(budgetLoading ||
               budgetError ||
               budgetAligned === false ||
-              flow.plannedSpending === null) && (
+              (flow.plannedSpending === null && !hasRecurringSync)) && (
               <p
                 className="border-b border-border px-(--card-spacing) py-panel-row text-xs text-muted-foreground"
                 role="status"
@@ -491,6 +509,35 @@ export function BudgetFlow({
               >
                 Retry budget
               </Button>
+            )}
+            {hasRecurringSync && recurringSync && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-(--card-spacing) py-panel-row">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-medium text-foreground">
+                    {recurringSync.count === 1
+                      ? `1 category has recurring bills (${money(recurringSync.total)}) without a Lunch Money budget.`
+                      : `${recurringSync.count} categories have recurring bills (${money(recurringSync.total)}) without a Lunch Money budget.`}
+                  </p>
+                  {syncError && (
+                    <p role="alert" className="text-xs text-negative">
+                      {syncError}
+                    </p>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={syncingRecurring}
+                  onClick={() => void handleSyncRecurring()}
+                >
+                  {syncingRecurring
+                    ? "Syncing…"
+                    : budgetEditor?.isDemo
+                      ? "Sync demo budgets"
+                      : "Sync to Lunch Money"}
+                </Button>
+              </div>
             )}
             {!budgetError &&
               !budgetLoading &&
@@ -561,14 +608,14 @@ export function BudgetFlow({
                           <SpendingCategoryRow
                             category={category}
                             money={money}
-                            editBudget={budgetAction(category.id)}
+                            editBudget={budgetAction(category)}
                           />
                           {category.children?.map((child) => (
                             <SpendingCategoryRow
                               key={child.id}
                               category={child}
                               money={money}
-                              editBudget={budgetAction(child.id)}
+                              editBudget={budgetAction(child)}
                               isChild
                             />
                           ))}
@@ -641,16 +688,15 @@ export function BudgetFlow({
       </div>
       {budgetEditor && budgetCategory !== undefined && (
         <BudgetPreview
+          key={budgetCategory.id}
           editor={budgetEditor}
-          initialCategory={budgetCategory}
+          category={budgetCategory}
           monthKey={monthKey}
           currency={currency}
           currentCash={flow.projectedCash ?? flow.plannedCash}
           gross={flow.gross}
           finalFocus={() =>
-            budgetTrigger.current?.isConnected
-              ? budgetTrigger.current
-              : budgetToolbar.current
+            budgetTrigger.current?.isConnected ? budgetTrigger.current : null
           }
           onClose={closeBudget}
           onSaved={() => {

@@ -18,6 +18,7 @@ import type {
   GroupInput,
 } from "./client";
 import { ACCOUNT_ACTIVITY_PAGE_SIZE } from "./client";
+import { recurringOnlyBudgetCandidates } from "./monthly-budget";
 import {
   splitCategoryError,
   splitError,
@@ -833,6 +834,89 @@ export function createDemoClient(): LMClient {
     };
   }
 
+  function budgetSummaryForMonth(
+    year: number,
+    month: number
+  ): AlignedSummaryResponse {
+    const now = new Date();
+    const isCurrent =
+      now.getFullYear() === year && now.getMonth() + 1 === month;
+    const through = isCurrent ? now.getDate() : 31;
+    const monthKey = `${year}-${String(month).padStart(2, "0")}`;
+    const endDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const categories = new Map(
+      DEMO_CATEGORIES.flatMap((category) => [
+        category,
+        ...(category.children ?? []),
+      ])
+        .filter(
+          (category) =>
+            !category.is_income &&
+            !category.exclude_from_budget &&
+            !category.exclude_from_totals
+        )
+        .map(({ id }) => [
+          id,
+          {
+            budgeted:
+              monthlyBudgetOverrides.get(`${monthKey}:${id}`) ??
+              DEMO_CATEGORY_BUDGETS.get(id) ??
+              null,
+            other_activity: 0,
+            recurring_activity: 0,
+            recurring_expected: 0,
+            recurring_remaining: 0,
+          },
+        ])
+    );
+    const recurring = new Map(
+      DEMO_RECURRING.filter((item) => item.status === "reviewed").map(
+        (item) => [item.id, item.transaction_criteria.to_base]
+      )
+    );
+    const matched = new Set<number>();
+    for (const transaction of transactionsForMonth(year, month).transactions) {
+      const { category_id: id, recurring_id: recurringId } = transaction;
+      if (id == null || transaction.status === "delete_pending") continue;
+      const totals = categories.get(id);
+      if (!totals) continue;
+      const posted =
+        !transaction.is_pending && Number(transaction.date.slice(8)) <= through;
+      const expected =
+        recurringId == null || matched.has(recurringId)
+          ? undefined
+          : recurring.get(recurringId);
+      if (expected !== undefined && recurringId != null) {
+        matched.add(recurringId);
+        totals.recurring_expected += expected;
+        if (posted) totals.recurring_activity += transaction.to_base;
+        else totals.recurring_remaining += expected;
+      } else if (posted) {
+        totals.other_activity += transaction.to_base;
+      }
+    }
+    return {
+      aligned: true,
+      categories: [...categories].map(([category_id, totals]) => ({
+        category_id,
+        totals,
+        occurrences: [
+          {
+            in_range: true,
+            start_date: `${monthKey}-01`,
+            end_date: `${monthKey}-${endDay}`,
+            other_activity: totals.other_activity,
+            recurring_activity: totals.recurring_activity,
+            budgeted: totals.budgeted,
+            budgeted_amount: totals.budgeted?.toString() ?? null,
+            budgeted_currency: totals.budgeted === null ? null : "usd",
+            notes: null,
+          },
+        ],
+      })),
+    };
+  }
+
   return {
     getMe: () => Promise.resolve(DEMO_USER),
 
@@ -895,90 +979,33 @@ export function createDemoClient(): LMClient {
 
     getBalanceHistory: () => Promise.resolve(demoBalanceHistory()),
 
-    async getBudgetSummary(year, month): Promise<AlignedSummaryResponse> {
-      const now = new Date();
-      const isCurrent =
-        now.getFullYear() === year && now.getMonth() + 1 === month;
-      const through = isCurrent ? now.getDate() : 31;
-      const monthKey = `${year}-${String(month).padStart(2, "0")}`;
-      const endDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-      const categories = new Map(
-        DEMO_CATEGORIES.flatMap((category) => [
-          category,
-          ...(category.children ?? []),
-        ])
-          .filter(
-            (category) =>
-              !category.is_income &&
-              !category.exclude_from_budget &&
-              !category.exclude_from_totals
-          )
-          .map(({ id }) => [
-            id,
-            {
-              budgeted:
-                monthlyBudgetOverrides.get(`${monthKey}:${id}`) ??
-                DEMO_CATEGORY_BUDGETS.get(id) ??
-                null,
-              other_activity: 0,
-              recurring_activity: 0,
-              recurring_expected: 0,
-              recurring_remaining: 0,
-            },
-          ])
-      );
-      const recurring = new Map(
-        DEMO_RECURRING.filter((item) => item.status === "reviewed").map(
-          (item) => [item.id, item.transaction_criteria.to_base]
-        )
-      );
-      const matched = new Set<number>();
-      for (const transaction of transactionsForMonth(year, month)
-        .transactions) {
-        const { category_id: id, recurring_id: recurringId } = transaction;
-        if (id == null || transaction.status === "delete_pending") continue;
-        const totals = categories.get(id);
-        if (!totals) continue;
-        const posted =
-          !transaction.is_pending &&
-          Number(transaction.date.slice(8)) <= through;
-        const expected =
-          recurringId == null || matched.has(recurringId)
-            ? undefined
-            : recurring.get(recurringId);
-        if (expected !== undefined && recurringId != null) {
-          matched.add(recurringId);
-          totals.recurring_expected += expected;
-          if (posted) totals.recurring_activity += transaction.to_base;
-          else totals.recurring_remaining += expected;
-        } else if (posted) {
-          totals.other_activity += transaction.to_base;
-        }
-      }
-      return {
-        aligned: true,
-        categories: [...categories].map(([category_id, totals]) => ({
-          category_id,
-          totals,
-          occurrences: [
-            {
-              in_range: true,
-              start_date: `${monthKey}-01`,
-              end_date: `${monthKey}-${endDay}`,
-              other_activity: totals.other_activity,
-              recurring_activity: totals.recurring_activity,
-              budgeted: totals.budgeted,
-              budgeted_amount: totals.budgeted?.toString() ?? null,
-              budgeted_currency: totals.budgeted === null ? null : "usd",
-              notes: null,
-            },
-          ],
-        })),
-      };
-    },
+    getBudgetSummary: async (year, month) => budgetSummaryForMonth(year, month),
     updateMonthlyBudget: async ({ year, month, categoryId, amount }) => {
       const monthKey = `${year}-${String(month).padStart(2, "0")}`;
       monthlyBudgetOverrides.set(`${monthKey}:${categoryId}`, amount);
+    },
+    syncRecurringBudgets: async ({ year, month }) => {
+      const monthKey = `${year}-${String(month).padStart(2, "0")}`;
+      const categoryById = new Map(
+        DEMO_CATEGORIES.flatMap((category) => [
+          category,
+          ...(category.children ?? []),
+        ]).map((category) => [category.id, category])
+      );
+      const candidates = recurringOnlyBudgetCandidates(
+        budgetSummaryForMonth(year, month),
+        categoryById,
+        year,
+        month,
+        DEMO_USER.primary_currency
+      );
+      for (const item of candidates) {
+        monthlyBudgetOverrides.set(
+          `${monthKey}:${item.categoryId}`,
+          item.amount
+        );
+      }
+      return { synced: candidates.length };
     },
 
     createManualAccount: () =>

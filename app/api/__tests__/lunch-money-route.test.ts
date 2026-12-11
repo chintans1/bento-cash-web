@@ -44,6 +44,7 @@ import {
 } from "@/app/api/lunch-money/balance-history/route";
 import {
   GET as getBudgetSummary,
+  POST as syncRecurringBudgets,
   PUT as saveBudget,
 } from "@/app/api/lunch-money/budget-summary/route";
 
@@ -158,6 +159,124 @@ describe("authenticated Lunch Money routes", () => {
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({
       error: "Couldn’t save this budget in Lunch Money.",
+    });
+  });
+
+  it("syncs recurring-only expense categories into Lunch Money budgets in one request", async () => {
+    client.getMe.mockResolvedValueOnce({ primary_currency: "usd" });
+    client.getCategories.mockResolvedValueOnce({
+      categories: [
+        { id: 7 },
+        { id: 100, is_group: true, children: [{ id: 8 }] },
+        { id: 9 },
+        { id: 10, is_income: true },
+      ],
+    });
+    client.getBudgetSummary.mockResolvedValueOnce({
+      aligned: true,
+      categories: [
+        {
+          category_id: 7,
+          totals: { budgeted: null, recurring_expected: 125.5 },
+          occurrences: [{ ...budgetPeriod, budgeted: null }],
+        },
+        {
+          category_id: 100,
+          totals: { budgeted: null, recurring_expected: 49.99 },
+          occurrences: [
+            {
+              ...budgetPeriod,
+              budgeted: null,
+              budgeted_currency: null,
+              notes: null,
+            },
+          ],
+        },
+        {
+          category_id: 8,
+          totals: { budgeted: null, recurring_expected: 49.99 },
+          occurrences: [
+            {
+              ...budgetPeriod,
+              budgeted: null,
+              budgeted_currency: null,
+              notes: null,
+            },
+          ],
+        },
+        {
+          category_id: 9,
+          totals: { budgeted: 200, recurring_expected: 150 },
+          occurrences: [{ ...budgetPeriod, budgeted: 200 }],
+        },
+        {
+          category_id: 10,
+          totals: { budgeted: null, recurring_expected: 5000 },
+          occurrences: [{ ...budgetPeriod, budgeted: null }],
+        },
+      ],
+    });
+
+    const response = await syncRecurringBudgets(
+      request("budget-summary", "POST", { year: 2026, month: 9 })
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    await expect(response.json()).resolves.toEqual({ data: { synced: 2 } });
+    expect(client.upsertBudget).toHaveBeenCalledTimes(2);
+    expect(client.upsertBudget).toHaveBeenNthCalledWith(1, {
+      start_date: "2026-09-01",
+      category_id: 7,
+      amount: 125.5,
+      currency: "usd",
+      notes: "Keep this note",
+    });
+    expect(client.upsertBudget).toHaveBeenNthCalledWith(2, {
+      start_date: "2026-09-01",
+      category_id: 8,
+      amount: 49.99,
+      notes: null,
+    });
+  });
+
+  it("rejects recurring budget sync when the budget period is unaligned", async () => {
+    client.getMe.mockResolvedValueOnce({ primary_currency: "usd" });
+    client.getCategories.mockResolvedValueOnce({ categories: [{ id: 7 }] });
+    client.getBudgetSummary.mockResolvedValueOnce({
+      aligned: false,
+      categories: [],
+    });
+
+    const response = await syncRecurringBudgets(
+      request("budget-summary", "POST", { year: 2026, month: 9 })
+    );
+    expect(response.status).toBe(400);
+    expect(client.upsertBudget).not.toHaveBeenCalled();
+  });
+
+  it("maps rate limits during recurring budget sync cleanly", async () => {
+    client.getMe.mockResolvedValueOnce({ primary_currency: "usd" });
+    client.getCategories.mockResolvedValueOnce({ categories: [{ id: 7 }] });
+    client.getBudgetSummary.mockResolvedValueOnce({
+      aligned: true,
+      categories: [
+        {
+          category_id: 7,
+          totals: { budgeted: null, recurring_expected: 80 },
+          occurrences: [{ ...budgetPeriod, budgeted: null }],
+        },
+      ],
+    });
+    client.upsertBudget.mockRejectedValueOnce(
+      new LunchMoneyError("Too many requests", 429)
+    );
+
+    const response = await syncRecurringBudgets(
+      request("budget-summary", "POST", { year: 2026, month: 9 })
+    );
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toEqual({
+      error: "Lunch Money is busy. Try again shortly.",
     });
   });
   it("rejects an incomplete recurring schedule month", async () => {
