@@ -118,6 +118,45 @@ describe("transaction structure validation", () => {
     ).toEqual([]);
   });
 
+  it("does not suggest unrelated payees from account and date proximity alone, and supports fuzzy payee edit distance", async () => {
+    const [template] = await createDemoClient().getRecurringItems();
+    const googleOne = {
+      ...template,
+      id: 9001,
+      overrides: {},
+      transaction_criteria: {
+        ...template.transaction_criteria,
+        payee: "Google One",
+        amount: "21.24",
+        anchor_date: "2025-01-10",
+        plaid_account_id: 1101,
+      },
+    };
+    const costcoDraft = {
+      payee: "Costco",
+      amount: "84.50",
+      currency: "usd" as const,
+      date: "2026-12-11",
+      manual_account_id: null,
+      plaid_account_id: 1101,
+    };
+
+    // Same card + nearby day of month should not suggest an unrelated merchant.
+    expect(suggestRecurringItems([googleOne], costcoDraft)).toEqual([]);
+    // Coincidental ±5% amount overlap without a payee match should not suggest either.
+    expect(
+      suggestRecurringItems([googleOne], { ...costcoDraft, amount: "21.50" })
+    ).toEqual([]);
+    // Small typo within edit distance should still match.
+    expect(
+      suggestRecurringItems([googleOne], {
+        ...costcoDraft,
+        payee: "Gogle One",
+        amount: "22.99",
+      })[0]?.id
+    ).toBe(9001);
+  });
+
   it("keeps successful recurring links when another split child fails", async () => {
     const update = vi
       .fn()

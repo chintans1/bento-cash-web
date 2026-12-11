@@ -89,12 +89,42 @@ export function splitCategoryId(
   return item ? (item.overrides.category_id ?? null) : categoryId;
 }
 
-function normalizedWords(value: string): string[] {
+function normalizePayee(value: string): string {
   return value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function normalizedWords(value: string): string[] {
+  return normalizePayee(value)
     .split(" ")
     .filter((word) => word.length >= 4);
+}
+
+function editDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  let curr = new Array<number>(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    [prev, curr] = [curr, prev];
+  }
+  return prev[b.length];
+}
+
+function isWithinEditDistance(a: string, b: string, maxCap: number): boolean {
+  const shortest = Math.min(a.length, b.length);
+  if (shortest < 4) return false;
+  const maxDistance = Math.min(maxCap, Math.floor(shortest / 3));
+  if (Math.abs(a.length - b.length) > maxDistance) return false;
+  return editDistance(a, b) <= maxDistance;
 }
 
 /** Transparent suggestions based on existing items; the user always chooses the link. */
@@ -112,8 +142,8 @@ export function suggestRecurringItems(
   limit = 3
 ): RecurringItem[] {
   const draftUnits = amountUnits(draft.amount);
+  const draftName = normalizePayee(draft.payee);
   const draftWords = normalizedWords(draft.payee);
-  const draftName = draftWords.join(" ");
   return items
     .filter((item) => {
       const criteria = item.transaction_criteria;
@@ -127,27 +157,45 @@ export function suggestRecurringItems(
       );
     })
     .map((item) => {
-      const name = normalizedWords(recurringItemName(item)).join(" ");
+      const itemLabel = recurringItemName(item);
+      const name = normalizePayee(itemLabel);
+      const itemWords = normalizedWords(itemLabel);
       const itemUnits = amountUnits(item.transaction_criteria.amount);
-      let score = 0;
-      if (draftName && draftName === name) score += 6;
+      let payeeScore = 0;
+      if (draftName && draftName === name) payeeScore = 6;
       else if (
-        draftName &&
-        name &&
+        draftName.length >= 4 &&
+        name.length >= 4 &&
         (draftName.includes(name) || name.includes(draftName))
       )
-        score += 4;
-      else if (draftWords.some((word) => name.split(" ").includes(word)))
-        score += 3;
+        payeeScore = 4;
+      else if (draftWords.some((word) => itemWords.includes(word)))
+        payeeScore = 3;
+      else if (
+        isWithinEditDistance(draftName, name, 5) ||
+        draftWords.some((draftWord) =>
+          itemWords.some((itemWord) =>
+            isWithinEditDistance(draftWord, itemWord, 2)
+          )
+        )
+      )
+        payeeScore = 2;
+
+      let amountScore = 0;
       if (
         draftUnits !== null &&
         itemUnits !== null &&
+        itemUnits !== 0 &&
         Math.sign(draftUnits) === Math.sign(itemUnits)
       ) {
         const difference = Math.abs(draftUnits - itemUnits);
-        if (difference === 0) score += 4;
-        else if (difference <= Math.abs(itemUnits) * 0.05) score += 2;
+        if (difference === 0) amountScore = 4;
+        else if (difference <= Math.abs(itemUnits) * 0.05) amountScore = 2;
       }
+
+      if (payeeScore === 0 && amountScore < 4) return { item, score: 0 };
+
+      let score = payeeScore + amountScore;
       const day = Number(draft.date.slice(8, 10));
       const expectedDay = Number(
         item.transaction_criteria.anchor_date.slice(8, 10)
