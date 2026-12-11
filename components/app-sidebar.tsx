@@ -99,7 +99,7 @@ export function AppSidebar() {
           >
             <BentoCashMark className="mx-0 size-10 shrink-0 sm:size-10" />
             <span className="flex min-w-0 flex-col gap-0.5 group-data-[collapsible=icon]:hidden">
-              <span className="font-heading text-xl font-bold whitespace-nowrap">
+              <span className="font-brand text-xl font-bold whitespace-nowrap">
                 Bento Cash
               </span>
               <span
@@ -129,7 +129,7 @@ export function AppSidebar() {
           <nav aria-label="Main navigation" className="flex flex-col gap-1">
             {NAV_GROUPS.map((group) => (
               <SidebarGroup key={group.label} className="py-1.5">
-                <SidebarGroupLabel className="px-3 text-(length:--text-caption) font-medium tracking-stat text-muted-foreground/80 uppercase">
+                <SidebarGroupLabel className="px-3 text-xs font-medium text-muted-foreground">
                   {group.label}
                 </SidebarGroupLabel>
                 <SidebarGroupContent>

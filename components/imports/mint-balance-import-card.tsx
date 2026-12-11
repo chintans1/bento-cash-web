@@ -173,7 +173,7 @@ export function MintBalanceImportCard({
         </CardTitle>
         {!isDemo && (
           <CardAction>
-            <span className="inline-flex h-7 items-center rounded-full bg-muted px-3 font-mono text-xs font-medium text-muted-foreground uppercase tabular-nums">
+            <span className="text-sm text-muted-foreground uppercase">
               {currency}
             </span>
           </CardAction>

@@ -100,7 +100,7 @@ export function GroupEditor({
         <div className="flex h-full flex-col" aria-busy={busy}>
           <header className="flex items-start gap-3 border-b border-border px-5 py-4 sm:px-6">
             <div className="min-w-0 flex-1">
-              <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
                 Transaction group
               </p>
               <SheetTitle className="font-heading text-xl font-bold">

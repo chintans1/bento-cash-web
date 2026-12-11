@@ -35,9 +35,9 @@ export function StatCard({
     <Card
       size="sm"
       className={cn(
-        "relative gap-0 py-0",
+        "relative gap-0 rounded-none py-0 ring-0",
         onClick &&
-          "pointer-press cursor-pointer transition-shadow hover:shadow-lg",
+          "pointer-press cursor-pointer transition-colors hover:bg-muted",
         active && activeClassName,
         className
       )}
@@ -52,9 +52,7 @@ export function StatCard({
         />
       )}
       <div className="p-(--card-spacing)">
-        <p className="text-(length:--text-caption) font-medium tracking-stat text-muted-foreground uppercase">
-          {label}
-        </p>
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
         {loading ? (
           <Skeleton className="mt-1.5 h-8 w-24 rounded-md" />
         ) : (

@@ -33,7 +33,7 @@ export function AuthPrompt() {
       <Card className="w-full py-8 sm:py-10">
         <CardContent className="flex flex-col gap-6 px-4 sm:px-9">
           <BentoCashMark />
-          <h1 className="font-heading text-4xl font-bold tracking-tight sm:text-5xl">
+          <h1 className="font-brand text-4xl font-bold tracking-tight sm:text-5xl">
             Bento Cash
           </h1>
 
