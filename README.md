@@ -12,13 +12,27 @@ A richer analytics interface for [Lunch Money](https://lunchmoney.app) — faste
 
 Select **Explore with demo data** from the home screen to try Bento Cash without an account.
 
-### 4K feature clips
+### Feature demos
 
-- [Compare three months of cash flow](docs/demos/cash-flow.mp4)
-- [Recategorize a transaction](docs/demos/categorize.mp4)
-- [Preview how a budget change affects savings](docs/demos/budget-preview.mp4)
-- [Switch a spending report to a full year](docs/demos/spending-report.mp4)
-- [Model investment growth with monthly contributions](docs/demos/investment-growth.mp4)
+#### Cash flow
+
+![Switch months and compare income and spending in the three-month cash flow chart](docs/demos/cash-flow.webp)
+
+#### Transactions
+
+![Find a pharmacy transaction and change its category to Personal Care](docs/demos/categorize.webp)
+
+#### Budget
+
+![Preview how lowering the Food & Dining budget changes projected savings](docs/demos/budget-preview.webp)
+
+#### Spending reports
+
+![Switch the spending report from three months to a full year](docs/demos/spending-report.webp)
+
+#### Investments
+
+![Apply an estimated monthly contribution and see how long it takes to reach a portfolio goal](docs/demos/investment-growth.webp)
 
 ## What it does
 
