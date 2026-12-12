@@ -847,6 +847,7 @@ function TransactionsPage() {
       {bulkEditMonth === monthKey && (
         <BulkEditDialog
           key={monthKey}
+          skippedCount={selectedTransactions.length - bulkEditable.length}
           transactions={bulkEditable}
           visibleIds={visibleIds}
           accountName={(tx) =>
