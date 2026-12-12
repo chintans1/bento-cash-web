@@ -104,6 +104,7 @@ export function salaryCashFlow(
     id: number;
     label: string;
     amount: number;
+    upcoming: number;
     planned: number | null;
   };
   const rowsById = new Map<number, SpendingRow>();
@@ -114,6 +115,7 @@ export function salaryCashFlow(
     rowsById.set(id, {
       id,
       amount,
+      upcoming: round(allocation?.remaining ?? 0),
       planned: allocation
         ? Math.max(allocation.budgeted ?? 0, allocation.recurring)
         : null,
@@ -204,6 +206,7 @@ export function salaryCashFlow(
     recurringRemaining += remaining;
     spendingCategories.push({
       id,
+      upcoming: round(remaining),
       amount: round(amount),
       planned: planned === null ? null : round(planned),
       label: row?.label ?? categories.get(id)?.name ?? "Category group",

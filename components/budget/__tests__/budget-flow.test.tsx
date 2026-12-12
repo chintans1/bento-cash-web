@@ -76,31 +76,39 @@ describe("BudgetFlow add category", () => {
   });
 
   it("hides Add category once every editable category already has a budget", () => {
-    const flow = salaryCashFlow(plan, 2026, 12, [], categoryMap, {
-      aligned: true,
-      categories: [
-        {
-          category_id: 1,
-          totals: {
-            budgeted: 600,
-            other_activity: 0,
-            recurring_activity: 0,
-            recurring_expected: 0,
-            recurring_remaining: 0,
+    const flow = salaryCashFlow(
+      plan,
+      2026,
+      12,
+      [],
+      categoryMap,
+      {
+        aligned: true,
+        categories: [
+          {
+            category_id: 1,
+            totals: {
+              budgeted: 600,
+              other_activity: 0,
+              recurring_activity: 0,
+              recurring_expected: 100,
+              recurring_remaining: 100,
+            },
           },
-        },
-        {
-          category_id: 7,
-          totals: {
-            budgeted: 200,
-            other_activity: 0,
-            recurring_activity: 0,
-            recurring_expected: 0,
-            recurring_remaining: 0,
+          {
+            category_id: 7,
+            totals: {
+              budgeted: 200,
+              other_activity: 0,
+              recurring_activity: 0,
+              recurring_expected: 0,
+              recurring_remaining: 0,
+            },
           },
-        },
-      ],
-    });
+        ],
+      },
+      "2026-12-10"
+    );
     const html = renderToStaticMarkup(
       <BudgetFlow
         flow={flow}
@@ -130,6 +138,10 @@ describe("BudgetFlow add category", () => {
 
     expect(html).toContain("Food &amp; Dining");
     expect(html).not.toContain("Add category");
+    expect(html).toContain("Upcoming");
+    expect(html).toContain("Available");
+    expect(html).toContain("$500.00");
+    expect(html).toContain("Copy last month");
   });
 });
 

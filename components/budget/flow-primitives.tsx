@@ -109,7 +109,7 @@ export function SpendingCategoryRow({
             <Pencil
               aria-hidden="true"
               strokeWidth={1.5}
-              className="size-3 text-muted-foreground transition-opacity group-focus-within/budget-row:opacity-100 group-hover/budget-row:opacity-100 pointer-fine:opacity-0"
+              className="hidden size-3 text-muted-foreground transition-opacity group-focus-within/budget-row:opacity-100 group-hover/budget-row:opacity-100 @lg/main:block pointer-fine:opacity-0"
             />
             {category.planned === null ? "Add plan" : money(category.planned)}
           </Button>
@@ -119,6 +119,12 @@ export function SpendingCategoryRow({
       </TableCell>
       <TableCell className="py-0 pr-2 pl-1.5 text-right text-xs tabular-nums sm:text-sm">
         {money(category.amount)}
+        {category.upcoming > 0 && (
+          <div className="pb-1 text-xs font-normal text-muted-foreground">
+            <span className="@max-lg/main:block">Upcoming</span>{" "}
+            {money(category.upcoming)}
+          </div>
+        )}
       </TableCell>
       <TableCell
         className={cn(
@@ -130,6 +136,16 @@ export function SpendingCategoryRow({
       >
         {money(
           category.planned === null ? null : category.planned - category.amount
+        )}
+        {category.upcoming > 0 && category.planned !== null && (
+          <div className="pb-1 text-xs font-normal text-muted-foreground">
+            <span className="@max-lg/main:block">Available</span>{" "}
+            {money(
+              Math.round(
+                (category.planned - category.amount - category.upcoming) * 100
+              ) / 100
+            )}
+          </div>
         )}
       </TableCell>
     </TableRow>

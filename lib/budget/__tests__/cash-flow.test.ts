@@ -385,9 +385,16 @@ describe("salary cash flow", () => {
           label: "Home",
           amount: 2980,
           planned: 3300,
+          upcoming: 320,
           children: [
             { id: 9, label: "Rent", amount: 2980, planned: 2980 },
-            { id: 10, label: "Utilities", amount: 0, planned: 320 },
+            {
+              id: 10,
+              label: "Utilities",
+              amount: 0,
+              planned: 320,
+              upcoming: 320,
+            },
           ],
         },
       ],
