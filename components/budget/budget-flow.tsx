@@ -63,6 +63,19 @@ const spendingColumns = [
   { value: "forecast", label: "Forecast" },
 ];
 
+function ForecastExplanation({ inMenu = false }: { inMenu?: boolean }) {
+  return (
+    <TooltipContent
+      side={inMenu ? "left" : "top"}
+      align="end"
+      className="max-w-64 leading-relaxed"
+    >
+      Forecast adds posted spending, upcoming bills and an estimate for the
+      remaining days based on the last three months’ median spending.
+    </TooltipContent>
+  );
+}
+
 function ForecastHelp() {
   const [open, setOpen] = useState(false);
   return (
@@ -75,10 +88,7 @@ function ForecastHelp() {
       >
         <Info aria-hidden="true" className="size-3.5" />
       </TooltipTrigger>
-      <TooltipContent align="end" className="max-w-64 leading-relaxed">
-        Forecast adds posted spending, upcoming bills and an estimate for the
-        remaining days based on the last three months’ median spending.
-      </TooltipContent>
+      <ForecastExplanation />
     </Tooltip>
   );
 }
@@ -794,11 +804,18 @@ export function BudgetFlow({
                               alignItemWithTrigger={false}
                               className="min-w-36 rounded-xl p-1"
                             >
-                              {spendingColumns.map(({ label, value }) => (
-                                <SelectItem key={value} value={value}>
-                                  {label}
+                              <SelectItem value="remaining">
+                                Remaining
+                              </SelectItem>
+                              <Tooltip>
+                                <SelectItem
+                                  value="forecast"
+                                  render={<TooltipTrigger render={<div />} />}
+                                >
+                                  Forecast
                                 </SelectItem>
-                              ))}
+                                <ForecastExplanation inMenu />
+                              </Tooltip>
                             </SelectContent>
                           </Select>
                         </div>
