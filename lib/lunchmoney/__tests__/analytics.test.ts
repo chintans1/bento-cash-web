@@ -3,6 +3,7 @@ import { spendingComparisonPeriod } from "../../date-utils";
 import type { Transaction, Category, CategoriesResponse } from "../client";
 import type { CategoryInfo } from "../categories";
 import {
+  categoryFilterIds,
   buildCategoryMap,
   buildCategoryData,
   filterExpenses,
@@ -947,4 +948,20 @@ describe("computeCumulativeSpendComparison", () => {
     expect(result.find((point) => point.day === 7)?.previousTotal).toBe(20);
     expect(result.find((point) => point.day === 9)).toBeUndefined();
   });
+});
+
+it("expands a group filter but keeps individual and uncategorized filters separate", () => {
+  const groups = [
+    {
+      groupId: 11,
+      groupName: "Home",
+      items: [
+        { id: 6, name: "Utilities" },
+        { id: 9, name: "Rent" },
+      ],
+    },
+  ];
+  expect(categoryFilterIds(groups, 11)).toEqual(new Set([11, 6, 9]));
+  expect(categoryFilterIds(groups, 9)).toEqual(new Set([9]));
+  expect(categoryFilterIds(groups, -1)).toEqual(new Set([-1]));
 });

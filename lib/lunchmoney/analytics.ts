@@ -18,6 +18,14 @@ import {
   type CategoryInfo,
 } from "./categories";
 
+export function categoryFilterIds(groups: CategoryGroupEntry[], id: number) {
+  const ids = new Set([id]);
+  groups
+    .find((group) => group.groupId === id)
+    ?.items.forEach((item) => ids.add(item.id));
+  return ids;
+}
+
 export type CategoryGroupEntry = {
   /** null = ungrouped standalone categories */
   groupId: number | null;
