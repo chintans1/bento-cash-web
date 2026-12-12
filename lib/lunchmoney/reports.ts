@@ -1,4 +1,4 @@
-import { formatMonthKey, monthKeyOf } from "../date-utils";
+import { formatFullMonthKey, monthKeyOf } from "../date-utils";
 import type { CategoryInfo } from "./categories";
 import type { Transaction } from "./client";
 import { reportableTransactions } from "./report-comparisons";
@@ -73,7 +73,7 @@ export function buildMonthlyReports(
 
     return {
       key: monthKeyOf(period.year, period.month),
-      label: formatMonthKey(monthKeyOf(period.year, period.month)),
+      label: formatFullMonthKey(monthKeyOf(period.year, period.month)),
       income,
       spend,
       saved,

@@ -7,7 +7,7 @@ import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
-import { formatMonthKey } from "@/lib/date-utils";
+import { formatFullMonthKey } from "@/lib/date-utils";
 import { EmptyBreakdown } from "./report-ui";
 
 export function amountChange(change: number, currency: string) {
@@ -134,7 +134,7 @@ export function ReportBreakdown({
                     .map(([month, amount]) => {
                       const monthParams = new URLSearchParams(params);
                       monthParams.set("month", month);
-                      const label = formatMonthKey(month);
+                      const label = formatFullMonthKey(month);
                       return (
                         <li key={month}>
                           <Link

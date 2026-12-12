@@ -1,5 +1,6 @@
 "use client";
 
+import { formatFullMonthKey } from "@/lib/date-utils";
 import { useMemo, useState } from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, XAxis, YAxis } from "recharts";
@@ -68,7 +69,7 @@ const RANGES = [
 
 const CHART_CONFIG = {};
 
-function monthLabel(month: string) {
+function compactMonthLabel(month: string) {
   const [year, value] = month.split("-").map(Number);
   return new Date(year, value - 1).toLocaleDateString("en-US", {
     month: "short",
@@ -104,10 +105,12 @@ function ChangeValue({
 }
 
 function PerformanceTooltip({
+  monthLabel,
   point,
   group,
   currency,
 }: {
+  monthLabel: (key: string) => string;
   point: NetWorthPerformancePoint;
   group: AccountGroup;
   currency: string;
@@ -174,6 +177,7 @@ export function NetWorthPerformanceCard({
   primaryCurrency: string;
   compact?: boolean;
 }) {
+  const monthLabel = compact ? compactMonthLabel : formatFullMonthKey;
   const [group, setGroup] = useState<AccountGroup>("all");
   const [range, setRange] = useState(12);
 
@@ -338,7 +342,8 @@ export function NetWorthPerformanceCard({
                   tickFormatter={monthLabel}
                   tickLine={false}
                   axisLine={false}
-                  minTickGap={28}
+                  minTickGap={compact ? 28 : 12}
+                  interval={compact ? "preserveEnd" : "preserveStartEnd"}
                 />
                 <YAxis
                   domain={chart.domain}
@@ -355,6 +360,7 @@ export function NetWorthPerformanceCard({
                     if (!active || !payload?.length) return null;
                     return (
                       <PerformanceTooltip
+                        monthLabel={monthLabel}
                         point={payload[0].payload as NetWorthPerformancePoint}
                         group={group}
                         currency={primaryCurrency}

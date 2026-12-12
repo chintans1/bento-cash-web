@@ -7,11 +7,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import Link from "next/link";
-import {
-  formatCompactCurrency,
-  formatCurrency,
-  formatShortDate,
-} from "@/lib/format";
+import { formatCompactCurrency, formatCurrency } from "@/lib/format";
 import type { spendingPace } from "@/lib/lunchmoney/report-comparisons";
 import { amountChange } from "./report-breakdown";
 import { EmptyBreakdown, ReportMetric } from "./report-ui";
@@ -54,7 +50,12 @@ export function SpendingPaceReport({
       <div className="flex flex-wrap items-start justify-between gap-5">
         <div>
           <h2 className="text-sm text-muted-foreground">
-            Spent through {formatShortDate(today)}
+            Spent through{" "}
+            {new Date(today + "T12:00:00").toLocaleDateString("en-US", {
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })}
           </h2>
           <p className="mt-1 text-3xl font-semibold tabular-nums">
             {money(pace.current)}
