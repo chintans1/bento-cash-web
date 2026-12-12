@@ -345,7 +345,7 @@ export function NetWorthPerformanceCard({
                   tickFormatter={(value: number) => formatCompactNumber(value)}
                   tickLine={false}
                   axisLine={false}
-                  width={46}
+                  width="auto"
                 />
                 <ChartTooltip
                   cursor={{ stroke: "var(--border)" }}

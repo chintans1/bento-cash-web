@@ -120,7 +120,7 @@ function AccountBalanceHistory({
                   }
                   tickLine={false}
                   axisLine={false}
-                  width={49}
+                  width="auto"
                 />
                 <ChartTooltip
                   content={({ active, payload }) =>
