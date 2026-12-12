@@ -199,7 +199,7 @@ Use standard shadcn tokens everywhere instead of raw Tailwind palette classes:
 
 ### Shared UI primitives (`components/ui/`)
 
-- Prefer shadcn primitives (`pnpm exec shadcn add <component>`). Note: `components/ui/combobox.tsx` is a Base UI wrapper pending registry swap (see `TODO.md`).
+- Prefer shadcn primitives (`pnpm exec shadcn add <component>`). Note: `components/ui/combobox.tsx` is a Base UI wrapper pending registry swap.
 - **`PageHeader`** (`components/ui/page-header.tsx`): Canonical page title, optional description, and right-aligned actions slot (used by every top-level page).
 - **`EmptyState` & `ErrorState`** (`components/ui/state-card.tsx`): Consistent empty and recoverable error cards with optional retry button.
 - **`StatCard`** (`components/ui/stat-card.tsx`): Compact metric card for KPI strips.

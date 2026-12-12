@@ -29,7 +29,6 @@
 # misc
 .DS_Store
 *.pem
-plan.md
 
 # debug
 npm-debug.log*
@@ -48,5 +47,5 @@ pnpm-debug.log*
 *.tsbuildinfo
 next-env.d.ts
 
-FEATURES.md
-MVP.md
+# Local planning notes
+/FUTURE.md
