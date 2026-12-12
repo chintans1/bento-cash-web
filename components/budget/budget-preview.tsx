@@ -1,3 +1,7 @@
+import {
+  SpendingSuggestions,
+  type HistoryContext,
+} from "./spending-suggestions";
 import { type CSSProperties, useId, useRef, useState } from "react";
 import {
   CategoryPicker,
@@ -21,6 +25,7 @@ import { updateMonthlyBudget } from "@/lib/lunchmoney/client";
 import { formatEditableBudgetAmount } from "@/lib/lunchmoney/monthly-budget";
 
 export type BudgetEditor = {
+  history?: HistoryContext;
   categories: CategoryOption[];
   amounts: Map<number, number | null>;
   isDemo: boolean;
@@ -30,6 +35,7 @@ export type BudgetEditor = {
 export function BudgetPreview({
   editor,
   category,
+  postedById,
   plannedById,
   monthKey,
   currency,
@@ -41,6 +47,7 @@ export function BudgetPreview({
 }: {
   editor: BudgetEditor;
   category?: { id: number; label: string; planned: number | null };
+  postedById?: ReadonlyMap<number, number>;
   plannedById?: ReadonlyMap<number, number | null>;
   monthKey: string;
   currency: string;
@@ -213,6 +220,17 @@ export function BudgetPreview({
                 onChange={(event) => setAmount(event.target.value)}
               />
             </Field>
+            {activeCategoryId !== null && editor.history && (
+              <SpendingSuggestions
+                monthKey={monthKey}
+                history={editor.history}
+                id={activeCategoryId}
+                posted={postedById?.get(activeCategoryId) ?? 0}
+                money={money}
+                disabled={saving}
+                apply={(value) => setAmount(formatEditableBudgetAmount(value))}
+              />
+            )}
             <div aria-live="polite" className="rounded-2xl bg-muted/50 p-3">
               <p className="text-sm text-muted-foreground">
                 {previewChanged

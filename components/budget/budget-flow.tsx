@@ -1,3 +1,5 @@
+import { UncategorizedReview, type ReviewData } from "./uncategorized-review";
+import { UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
 import { Fragment, useId, useRef, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -70,6 +72,7 @@ export function BudgetFlow({
   retryBudget,
   isCurrentMonth,
   recurringSync,
+  review,
   budgetEditor,
 }: {
   flow: Flow;
@@ -95,6 +98,7 @@ export function BudgetFlow({
     total: number;
     sync: () => Promise<void>;
   };
+  review?: ReviewData;
   budgetEditor?: BudgetEditor;
 }) {
   const [visibleCount, setVisibleCount] = useState(pageSize);
@@ -109,7 +113,23 @@ export function BudgetFlow({
   const [syncError, setSyncError] = useState<string>();
   const syncingRef = useRef(false);
   const categoryControl = useRef<HTMLButtonElement>(null);
-  const categoryCount = flow.spendingCategories.length;
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [onlyUnplanned, setOnlyUnplanned] = useState(false);
+  const filterUnplanned =
+    onlyUnplanned &&
+    flow.unplannedIds.size > 0 &&
+    !budgetError &&
+    !budgetLoading;
+  const rows = flow.spendingCategories.filter((c) => c.id !== UNCATEGORIZED_ID);
+  const displayed: SpendingCategory[] = filterUnplanned
+    ? rows
+        .flatMap((c) => (c.children?.length ? c.children : [c]))
+        .filter((c) => flow.unplannedIds.has(c.id))
+    : rows;
+  const uncategorized = flow.spendingCategories.find(
+    (c) => c.id === UNCATEGORIZED_ID
+  );
+  const categoryCount = displayed.length;
   const hasMoreCategories = visibleCount < categoryCount;
   const money = (value: number | null) =>
     value === null ? "—" : formatCurrency(value, currency, true);
@@ -191,10 +211,13 @@ export function BudgetFlow({
     budgetEditor.categories.some(
       ({ id }) => budgetEditor.amounts.get(id) === null
     );
+  const postedById = new Map<number, number>();
   const plannedById = new Map<number, number | null>();
   for (const category of flow.spendingCategories) {
+    postedById.set(category.id, category.amount);
     plannedById.set(category.id, category.planned);
     for (const child of category.children ?? []) {
+      postedById.set(child.id, child.amount);
       plannedById.set(child.id, child.planned);
     }
   }
@@ -581,17 +604,28 @@ export function BudgetFlow({
                       </dd>
                     </div>
                   )}
-                  {flow.plannedSpending !== null &&
-                    flow.unplannedSpending > 0 && (
-                      <div className="flex items-baseline gap-2">
-                        <dt className="text-muted-foreground">
-                          Posted without a plan
-                        </dt>
-                        <dd className="font-medium tabular-nums">
-                          {money(flow.unplannedSpending)}
-                        </dd>
-                      </div>
-                    )}
+                  {flow.unplannedSpending > 0 && (
+                    <div className="flex items-baseline gap-2">
+                      <dt className="text-muted-foreground">
+                        <button
+                          type="button"
+                          className="min-h-8 underline underline-offset-4"
+                          aria-pressed={filterUnplanned}
+                          onClick={() => {
+                            setOnlyUnplanned(!filterUnplanned);
+                            setVisibleCount(pageSize);
+                          }}
+                        >
+                          {filterUnplanned
+                            ? "Show all categories"
+                            : "Unplanned spending"}
+                        </button>
+                      </dt>
+                      <dd className="font-medium tabular-nums">
+                        {money(flow.unplannedSpending)}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               )}
             {flow.spendingCategories.length > 0 ? (
@@ -612,33 +646,51 @@ export function BudgetFlow({
                     </TableHead>
                     <TableHead
                       scope="col"
-                      className="h-9 pr-(--card-spacing) pl-1.5 text-right"
+                      className="h-9 pr-2 pl-1.5 text-right"
                     >
                       Posted
+                    </TableHead>
+                    <TableHead
+                      scope="col"
+                      className="h-9 pr-(--card-spacing) text-right"
+                    >
+                      Remaining
                     </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {flow.spendingCategories
-                    .slice(0, visibleCount)
-                    .map((category) => (
-                      <Fragment key={category.id}>
+                  {!filterUnplanned && uncategorized && (
+                    <SpendingCategoryRow
+                      category={uncategorized}
+                      money={money}
+                      review={
+                        review
+                          ? {
+                              count: flow.uncategorized.length,
+                              open: () => setReviewOpen(true),
+                            }
+                          : undefined
+                      }
+                    />
+                  )}
+                  {displayed.slice(0, visibleCount).map((category) => (
+                    <Fragment key={category.id}>
+                      <SpendingCategoryRow
+                        category={category}
+                        money={money}
+                        editBudget={budgetAction(category)}
+                      />
+                      {category.children?.map((child) => (
                         <SpendingCategoryRow
-                          category={category}
+                          key={child.id}
+                          category={child}
                           money={money}
-                          editBudget={budgetAction(category)}
+                          editBudget={budgetAction(child)}
+                          isChild
                         />
-                        {category.children?.map((child) => (
-                          <SpendingCategoryRow
-                            key={child.id}
-                            category={child}
-                            money={money}
-                            editBudget={budgetAction(child)}
-                            isChild
-                          />
-                        ))}
-                      </Fragment>
-                    ))}
+                      ))}
+                    </Fragment>
+                  ))}
                 </TableBody>
               </Table>
             ) : (
@@ -719,6 +771,14 @@ export function BudgetFlow({
           onEditPayroll={editPayroll}
         />
       </div>
+      {review && reviewOpen && (
+        <UncategorizedReview
+          review={review}
+          transactions={flow.uncategorized}
+          money={money}
+          close={() => setReviewOpen(false)}
+        />
+      )}
       {budgetEditor && budgetSheet !== undefined && (
         <BudgetPreview
           key={
@@ -726,6 +786,7 @@ export function BudgetFlow({
               ? `edit:${budgetSheet.category.id}`
               : "add"
           }
+          postedById={postedById}
           editor={budgetEditor}
           category={
             budgetSheet.mode === "edit" ? budgetSheet.category : undefined
