@@ -1,7 +1,12 @@
 "use client";
 
 import type { CSSProperties, MouseEventHandler, ReactNode } from "react";
-import { Pencil } from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { CalendarClock, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
@@ -60,6 +65,15 @@ export function SpendingCategoryRow({
   editBudget?: MouseEventHandler<HTMLButtonElement>;
 }) {
   const comparison = forecast === undefined ? category.amount : forecast;
+  const upcoming = category.upcoming > 0 ? money(category.upcoming) : null;
+  const available =
+    upcoming && category.planned !== null && forecast === undefined
+      ? money(
+          Math.round(
+            (category.planned - category.amount - category.upcoming) * 100
+          ) / 100
+        )
+      : null;
   const isGroup = category.children !== undefined;
   return (
     <TableRow
@@ -126,6 +140,35 @@ export function SpendingCategoryRow({
         )}
       </TableCell>
       <TableCell className="py-0 pr-2 pl-1.5 text-right text-xs tabular-nums sm:text-sm">
+        {upcoming && (
+          <Popover>
+            <PopoverTrigger
+              openOnHover
+              aria-label={`${category.label}: Upcoming recurring bills ${upcoming}${available ? ", Available after bills " + available : ""}`}
+              className="inline-flex size-7 items-center justify-center rounded-lg align-middle text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted"
+            >
+              <CalendarClock aria-hidden className="size-4" />
+            </PopoverTrigger>
+            <PopoverContent
+              side="top"
+              className="w-fit rounded-xl p-3"
+              aria-label={category.label}
+            >
+              <dl className="space-y-1 [&>div]:gap-5">
+                <SummaryLine
+                  label="Upcoming recurring bills"
+                  value={upcoming}
+                />
+                {available && (
+                  <SummaryLine
+                    label="Available after bills"
+                    value={available}
+                  />
+                )}
+              </dl>
+            </PopoverContent>
+          </Popover>
+        )}
         {openPosted ? (
           <button
             className="min-h-10 underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-current"
@@ -136,12 +179,6 @@ export function SpendingCategoryRow({
           </button>
         ) : (
           money(category.amount)
-        )}
-        {category.upcoming > 0 && (
-          <div className="pb-1 text-xs font-normal text-muted-foreground">
-            <span className="@max-lg/main:block">Upcoming</span>{" "}
-            {money(category.upcoming)}
-          </div>
         )}
       </TableCell>
       <TableCell
@@ -160,18 +197,6 @@ export function SpendingCategoryRow({
               ? null
               : category.planned - category.amount
         )}
-        {forecast === undefined &&
-          category.upcoming > 0 &&
-          category.planned !== null && (
-            <div className="pb-1 text-xs font-normal text-muted-foreground">
-              <span className="@max-lg/main:block">Available</span>{" "}
-              {money(
-                Math.round(
-                  (category.planned - category.amount - category.upcoming) * 100
-                ) / 100
-              )}
-            </div>
-          )}
       </TableCell>
     </TableRow>
   );
