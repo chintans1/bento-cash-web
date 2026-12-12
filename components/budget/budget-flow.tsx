@@ -5,7 +5,19 @@ import { categoryForecasts } from "@/lib/budget/forecast";
 import { UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Fragment, useId, useRef, useState } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from "@/components/ui/tooltip";
+import { ChevronDown, Info, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +57,31 @@ import {
   PayrollBreakdownSection,
   RecordedPaychecksSection,
 } from "./payroll-breakdown-section";
+
+const spendingColumns = [
+  { value: "remaining", label: "Remaining" },
+  { value: "forecast", label: "Forecast" },
+];
+
+function ForecastHelp() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger
+        aria-label="How forecast is calculated"
+        className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground"
+        onClick={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+      >
+        <Info aria-hidden="true" className="size-3.5" />
+      </TooltipTrigger>
+      <TooltipContent align="end" className="max-w-64 leading-relaxed">
+        Forecast adds posted spending, upcoming bills and an estimate for the
+        remaining days based on the last three months’ median spending.
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 type Flow = BudgetFlowData;
 type BudgetSheet =
@@ -699,16 +736,14 @@ export function BudgetFlow({
                   )}
                 </div>
               )}
-            {forecast && (
+            {forecast && !history && (
               <p
                 role="status"
                 className="px-(--card-spacing) py-2 text-xs text-muted-foreground"
               >
                 {history === null
                   ? "Forecast unavailable."
-                  : !history
-                    ? "Loading forecast…"
-                    : "Month-end estimate includes posted spending, upcoming bills and typical spending for the remaining days based on the last three months."}
+                  : "Loading forecast…"}
               </p>
             )}
             {flow.spendingCategories.length > 0 ? (
@@ -738,17 +773,35 @@ export function BudgetFlow({
                       className="h-9 pr-(--card-spacing) text-right"
                     >
                       {isCurrentMonth && historyContext ? (
-                        <select
-                          aria-label="Spending column"
-                          className="cursor-pointer bg-card text-right text-xs font-medium text-foreground"
-                          value={forecast ? "forecast" : "remaining"}
-                          onChange={(e) =>
-                            setForecast(e.target.value === "forecast")
-                          }
-                        >
-                          <option value="remaining">Remaining</option>
-                          <option value="forecast">Forecast</option>
-                        </select>
+                        <div className="-mr-1 flex items-center justify-end">
+                          {forecast && <ForecastHelp />}
+                          <Select
+                            items={spendingColumns}
+                            value={forecast ? "forecast" : "remaining"}
+                            onValueChange={(value) => {
+                              if (value) setForecast(value === "forecast");
+                            }}
+                          >
+                            <SelectTrigger
+                              size="sm"
+                              aria-label="Spending column"
+                              className="gap-0.5 rounded-lg bg-transparent px-1 text-xs font-medium text-foreground hover:bg-muted md:text-xs"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent
+                              align="end"
+                              alignItemWithTrigger={false}
+                              className="min-w-36 rounded-xl p-1"
+                            >
+                              {spendingColumns.map(({ label, value }) => (
+                                <SelectItem key={value} value={value}>
+                                  {label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                       ) : (
                         "Remaining"
                       )}
