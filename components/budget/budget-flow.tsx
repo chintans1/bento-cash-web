@@ -1,4 +1,7 @@
-import { UncategorizedReview, type ReviewData } from "./uncategorized-review";
+import { MoveBudget } from "./move-budget";
+import { SpendingReview, type ReviewData } from "./spending-review";
+import { type HistoryContext, useSpendingHistory } from "./spending-history";
+import { categoryForecasts } from "@/lib/budget/forecast";
 import { UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Fragment, useId, useRef, useState } from "react";
@@ -73,6 +76,7 @@ export function BudgetFlow({
   retryBudget,
   isCurrentMonth,
   recurringSync,
+  history: historyContext,
   review,
   budgetEditor,
 }: {
@@ -99,6 +103,7 @@ export function BudgetFlow({
     total: number;
     sync: () => Promise<void>;
   };
+  history?: HistoryContext;
   review?: ReviewData;
   budgetEditor?: BudgetEditor;
 }) {
@@ -114,7 +119,33 @@ export function BudgetFlow({
   const [syncError, setSyncError] = useState<string>();
   const syncingRef = useRef(false);
   const categoryControl = useRef<HTMLButtonElement>(null);
-  const [reviewOpen, setReviewOpen] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const movable = new Map<number, number>();
+  const [reviewCategory, setReviewCategory] = useState<SpendingCategory>();
+  const [forecast, setForecast] = useState(false);
+  const history = useSpendingHistory(
+    monthKey,
+    forecast ? historyContext : undefined,
+    3
+  );
+  const estimates =
+    forecast && history
+      ? categoryForecasts(
+          flow.spendingCategories,
+          history,
+          Number(referenceDate.slice(8)) ===
+            new Date(Date.UTC(year, Number(monthKey.slice(5)), 0)).getUTCDate()
+        )
+      : undefined;
+  function rowProps(category: SpendingCategory) {
+    return {
+      openPosted:
+        review && category.amount > 0
+          ? () => setReviewCategory(category)
+          : undefined,
+      forecast: forecast ? (estimates?.get(category.id) ?? null) : undefined,
+    };
+  }
   const [onlyUnplanned, setOnlyUnplanned] = useState(false);
   const filterUnplanned =
     onlyUnplanned &&
@@ -126,6 +157,16 @@ export function BudgetFlow({
   const postedById = new Map<number, number>();
   const plannedById = new Map<number, number | null>();
   function indexCategory(category: SpendingCategory) {
+    const limit = budgetEditor?.limits?.get(category.id);
+    if (limit?.amount != null) {
+      const free =
+        Math.round(
+          (limit.amount -
+            Math.max(limit.floor, category.amount + category.upcoming)) *
+            100
+        ) / 100;
+      if (free > 0) movable.set(category.id, free);
+    }
     postedById.set(category.id, category.amount);
     plannedById.set(category.id, category.planned);
     if (
@@ -530,7 +571,25 @@ export function BudgetFlow({
       </PageSidebar>
       <div className="contents min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1 @page-sidebar/main:block @page-sidebar/main:space-y-page-gap">
         <section aria-label="Budget and spending" className="min-w-0">
-          <SectionHeading title="Budget and spending" />
+          <SectionHeading
+            title="Budget and spending"
+            action={
+              movable.size > 0 &&
+              budgetEditor &&
+              budgetEditor.categories.filter((c) =>
+                budgetEditor.limits?.has(c.id)
+              ).length > 1 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={budgetLoading || budgetError || syncingRecurring}
+                  onClick={() => setMoving(true)}
+                >
+                  Move budget
+                </Button>
+              )
+            }
+          />
           <Card aria-busy={budgetLoading} className="gap-0 py-0">
             {(budgetLoading ||
               budgetError ||
@@ -640,6 +699,18 @@ export function BudgetFlow({
                   )}
                 </div>
               )}
+            {forecast && (
+              <p
+                role="status"
+                className="px-(--card-spacing) py-2 text-xs text-muted-foreground"
+              >
+                {history === null
+                  ? "Forecast unavailable."
+                  : !history
+                    ? "Loading forecast…"
+                    : "Month-end estimate includes posted spending, upcoming bills and typical spending for the remaining days based on the last three months."}
+              </p>
+            )}
             {flow.spendingCategories.length > 0 ? (
               <Table
                 aria-label="Spending by category"
@@ -666,7 +737,21 @@ export function BudgetFlow({
                       scope="col"
                       className="h-9 pr-(--card-spacing) text-right"
                     >
-                      Remaining
+                      {isCurrentMonth && historyContext ? (
+                        <select
+                          aria-label="Spending column"
+                          className="cursor-pointer bg-card text-right text-xs font-medium text-foreground"
+                          value={forecast ? "forecast" : "remaining"}
+                          onChange={(e) =>
+                            setForecast(e.target.value === "forecast")
+                          }
+                        >
+                          <option value="remaining">Remaining</option>
+                          <option value="forecast">Forecast</option>
+                        </select>
+                      ) : (
+                        "Remaining"
+                      )}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -674,12 +759,13 @@ export function BudgetFlow({
                   {!filterUnplanned && uncategorized && (
                     <SpendingCategoryRow
                       category={uncategorized}
+                      {...rowProps(uncategorized)}
                       money={money}
                       review={
                         review
                           ? {
                               count: flow.uncategorized.length,
-                              open: () => setReviewOpen(true),
+                              open: () => setReviewCategory(uncategorized),
                             }
                           : undefined
                       }
@@ -689,6 +775,7 @@ export function BudgetFlow({
                     <Fragment key={category.id}>
                       <SpendingCategoryRow
                         category={category}
+                        {...rowProps(category)}
                         money={money}
                         editBudget={budgetAction(category)}
                       />
@@ -696,6 +783,7 @@ export function BudgetFlow({
                         <SpendingCategoryRow
                           key={child.id}
                           category={child}
+                          {...rowProps(child)}
                           money={money}
                           editBudget={budgetAction(child)}
                           isChild
@@ -783,12 +871,27 @@ export function BudgetFlow({
           onEditPayroll={editPayroll}
         />
       </div>
-      {review && reviewOpen && (
-        <UncategorizedReview
-          review={review}
-          transactions={flow.uncategorized}
+      {moving && budgetEditor && (
+        <MoveBudget
+          editor={budgetEditor}
+          monthKey={monthKey}
+          available={movable}
           money={money}
-          close={() => setReviewOpen(false)}
+          close={(refresh) => {
+            setMoving(false);
+            if (refresh) retryBudget();
+          }}
+        />
+      )}
+      {review && reviewCategory && (
+        <SpendingReview
+          review={review}
+          category={reviewCategory}
+          money={money}
+          paycheck={plan.paycheckCategoryId}
+          through={isCurrentMonth ? referenceDate : undefined}
+          refreshBudget={retryBudget}
+          close={() => setReviewCategory(undefined)}
         />
       )}
       {budgetEditor && budgetSheet !== undefined && (
@@ -798,6 +901,7 @@ export function BudgetFlow({
               ? `edit:${budgetSheet.category.id}`
               : "add"
           }
+          history={historyContext}
           postedById={postedById}
           editor={budgetEditor}
           category={

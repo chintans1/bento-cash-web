@@ -21,7 +21,8 @@ export function postedSpending(
   transactions: Transaction[],
   categories: Map<number, CategoryInfo>,
   paycheckCategoryId: number | null,
-  through?: string
+  through?: string,
+  onPosted?: (tx: Transaction, id: number) => void
 ) {
   let recordedPay = 0;
   const payDates = new Set<string>();
@@ -55,6 +56,7 @@ export function postedSpending(
     )
       continue;
     const categoryId = tx.category_id ?? UNCATEGORIZED_ID;
+    onPosted?.(tx, categoryId);
     if (categoryId === UNCATEGORIZED_ID) uncategorized.push(tx);
     spendingByCategory.set(
       categoryId,

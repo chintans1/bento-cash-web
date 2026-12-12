@@ -34,6 +34,7 @@ import {
 import { monthKeyOf } from "@/lib/date-utils";
 import { syncRecurringBudgets } from "@/lib/lunchmoney/client";
 import {
+  moveLimits,
   monthlyBudgetAmount,
   monthlyBudgetOccurrence,
   previewBudgetAmount,
@@ -187,6 +188,20 @@ function BudgetWorkspace({
     month.month,
     primaryCurrency,
   ]);
+  const limits = useMemo(() => {
+    if (!budgetSummary) return;
+    const parents = new Map<number, number>();
+    for (const group of catGroups)
+      if (group.groupId !== null)
+        for (const item of group.items) parents.set(item.id, group.groupId);
+    return moveLimits(
+      budgetSummary,
+      month.year,
+      month.month,
+      primaryCurrency,
+      parents
+    );
+  }, [budgetSummary, month.year, month.month, primaryCurrency, catGroups]);
   const budgetCategories = useMemo(
     () => categories.filter(({ id }) => budgetAmounts.has(id)),
     [categories, budgetAmounts]
@@ -295,14 +310,13 @@ function BudgetWorkspace({
               : undefined
           }
           review={{ ledger, categories }}
+          history={{ categoryMap, paycheckCategoryId: plan.paycheckCategoryId }}
           budgetEditor={
             budgetSummary && budgetAmounts.size > 0
               ? {
+                  limits,
                   categories: budgetCategories,
-                  history: {
-                    categoryMap,
-                    paycheckCategoryId: plan.paycheckCategoryId,
-                  },
+
                   amounts: budgetAmounts,
                   isDemo,
                   preview(categoryId, amount) {

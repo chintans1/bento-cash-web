@@ -22,10 +22,14 @@ import { formatCurrency } from "@/lib/format";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { updateMonthlyBudget } from "@/lib/lunchmoney/client";
-import { formatEditableBudgetAmount } from "@/lib/lunchmoney/monthly-budget";
+import {
+  type moveLimits,
+  formatEditableBudgetAmount,
+} from "@/lib/lunchmoney/monthly-budget";
 
 export type BudgetEditor = {
-  history?: HistoryContext;
+  limits?: ReturnType<typeof moveLimits>;
+
   categories: CategoryOption[];
   amounts: Map<number, number | null>;
   isDemo: boolean;
@@ -35,6 +39,7 @@ export type BudgetEditor = {
 export function BudgetPreview({
   editor,
   category,
+  history,
   postedById,
   plannedById,
   monthKey,
@@ -47,6 +52,7 @@ export function BudgetPreview({
 }: {
   editor: BudgetEditor;
   category?: { id: number; label: string; planned: number | null };
+  history?: HistoryContext;
   postedById?: ReadonlyMap<number, number>;
   plannedById?: ReadonlyMap<number, number | null>;
   monthKey: string;
@@ -220,10 +226,10 @@ export function BudgetPreview({
                 onChange={(event) => setAmount(event.target.value)}
               />
             </Field>
-            {activeCategoryId !== null && editor.history && (
+            {activeCategoryId !== null && history && (
               <SpendingSuggestions
                 monthKey={monthKey}
-                history={editor.history}
+                history={history}
                 id={activeCategoryId}
                 posted={postedById?.get(activeCategoryId) ?? 0}
                 money={money}
