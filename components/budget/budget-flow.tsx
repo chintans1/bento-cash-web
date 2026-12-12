@@ -1,4 +1,3 @@
-import { MoveBudget } from "./move-budget";
 import { SpendingReview, type ReviewData } from "./spending-review";
 import { type HistoryContext, useSpendingHistory } from "./spending-history";
 import { categoryForecasts } from "@/lib/budget/forecast";
@@ -12,12 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
-import { ChevronDown, Info, Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,36 +56,6 @@ const spendingColumns = [
   { value: "remaining", label: "Remaining" },
   { value: "forecast", label: "Forecast" },
 ];
-
-function ForecastExplanation({ inMenu = false }: { inMenu?: boolean }) {
-  return (
-    <TooltipContent
-      side={inMenu ? "left" : "top"}
-      align="end"
-      className="max-w-64 leading-relaxed"
-    >
-      Forecast adds posted spending, upcoming bills and an estimate for the
-      remaining days based on the last three months’ median spending.
-    </TooltipContent>
-  );
-}
-
-function ForecastHelp() {
-  const [open, setOpen] = useState(false);
-  return (
-    <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger
-        aria-label="How forecast is calculated"
-        className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground"
-        onClick={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-      >
-        <Info aria-hidden="true" className="size-3.5" />
-      </TooltipTrigger>
-      <ForecastExplanation />
-    </Tooltip>
-  );
-}
 
 type Flow = BudgetFlowData;
 type BudgetSheet =
@@ -166,8 +130,6 @@ export function BudgetFlow({
   const [syncError, setSyncError] = useState<string>();
   const syncingRef = useRef(false);
   const categoryControl = useRef<HTMLButtonElement>(null);
-  const [moving, setMoving] = useState(false);
-  const movable = new Map<number, number>();
   const [reviewCategory, setReviewCategory] = useState<SpendingCategory>();
   const [forecast, setForecast] = useState(false);
   const history = useSpendingHistory(
@@ -204,16 +166,6 @@ export function BudgetFlow({
   const postedById = new Map<number, number>();
   const plannedById = new Map<number, number | null>();
   function indexCategory(category: SpendingCategory) {
-    const limit = budgetEditor?.limits?.get(category.id);
-    if (limit?.amount != null) {
-      const free =
-        Math.round(
-          (limit.amount -
-            Math.max(limit.floor, category.amount + category.upcoming)) *
-            100
-        ) / 100;
-      if (free > 0) movable.set(category.id, free);
-    }
     postedById.set(category.id, category.amount);
     plannedById.set(category.id, category.planned);
     if (
@@ -618,25 +570,7 @@ export function BudgetFlow({
       </PageSidebar>
       <div className="contents min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1 @page-sidebar/main:block @page-sidebar/main:space-y-page-gap">
         <section aria-label="Budget and spending" className="min-w-0">
-          <SectionHeading
-            title="Budget and spending"
-            action={
-              movable.size > 0 &&
-              budgetEditor &&
-              budgetEditor.categories.filter((c) =>
-                budgetEditor.limits?.has(c.id)
-              ).length > 1 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={budgetLoading || budgetError || syncingRecurring}
-                  onClick={() => setMoving(true)}
-                >
-                  Move budget
-                </Button>
-              )
-            }
-          />
+          <SectionHeading title="Budget and spending" />
           <Card aria-busy={budgetLoading} className="gap-0 py-0">
             {(budgetLoading ||
               budgetError ||
@@ -784,7 +718,6 @@ export function BudgetFlow({
                     >
                       {isCurrentMonth && historyContext ? (
                         <div className="-mr-1 flex items-center justify-end">
-                          {forecast && <ForecastHelp />}
                           <Select
                             items={spendingColumns}
                             value={forecast ? "forecast" : "remaining"}
@@ -804,18 +737,11 @@ export function BudgetFlow({
                               alignItemWithTrigger={false}
                               className="min-w-36 rounded-xl p-1"
                             >
-                              <SelectItem value="remaining">
-                                Remaining
-                              </SelectItem>
-                              <Tooltip>
-                                <SelectItem
-                                  value="forecast"
-                                  render={<TooltipTrigger render={<div />} />}
-                                >
-                                  Forecast
+                              {spendingColumns.map(({ label, value }) => (
+                                <SelectItem key={value} value={value}>
+                                  {label}
                                 </SelectItem>
-                                <ForecastExplanation inMenu />
-                              </Tooltip>
+                              ))}
                             </SelectContent>
                           </Select>
                         </div>
@@ -941,18 +867,6 @@ export function BudgetFlow({
           onEditPayroll={editPayroll}
         />
       </div>
-      {moving && budgetEditor && (
-        <MoveBudget
-          editor={budgetEditor}
-          monthKey={monthKey}
-          available={movable}
-          money={money}
-          close={(refresh) => {
-            setMoving(false);
-            if (refresh) retryBudget();
-          }}
-        />
-      )}
       {review && reviewCategory && (
         <SpendingReview
           review={review}
