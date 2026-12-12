@@ -14,10 +14,10 @@ import {
 } from "@/lib/format";
 import type { spendingPace } from "@/lib/lunchmoney/report-comparisons";
 import { amountChange } from "./report-breakdown";
-import { EmptyBreakdown } from "./report-ui";
+import { EmptyBreakdown, ReportMetric } from "./report-ui";
 
 const config = {
-  actual: { label: "This month", color: "var(--primary)" },
+  actual: { label: "This month", color: "var(--series-1)" },
   typical: {
     label: "Recent months average",
     color: "var(--muted-foreground)",
@@ -40,8 +40,8 @@ export function SpendingPaceReport({
   const baseline =
     baselineLabel ??
     (pace.baselineCount === 1
-      ? "the previous month with activity"
-      : `the average of ${pace.baselineCount} recent months with activity`);
+      ? "Previous active month"
+      : `${pace.baselineCount}-month average`);
   const chartConfig = {
     ...config,
     typical: {
@@ -51,27 +51,37 @@ export function SpendingPaceReport({
   };
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="font-heading text-2xl font-semibold">
-          {money(pace.current)} spent through {formatShortDate(today)}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {change === null
-            ? "No posted activity in the selected comparison window."
-            : Math.abs(change) < 0.005
-              ? `Matches ${baseline} through the same day.`
-              : `${amountChange(change, currency)} than ${money(pace.typical!)} through the same day, based on ${baseline}.`}
-        </p>
-      </div>
-      {pace.projected !== null && (
-        <div className="rounded-xl bg-muted px-4 py-3 text-sm">
-          <strong className="tabular-nums">{money(pace.projected)}</strong>{" "}
-          projected at month end
+      <div className="flex flex-wrap items-start justify-between gap-5">
+        <div>
+          <h2 className="text-sm text-muted-foreground">
+            Spent through {formatShortDate(today)}
+          </h2>
+          <p className="mt-1 text-3xl font-semibold tabular-nums">
+            {money(pace.current)}
+          </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Spent so far plus the spending after this day in the comparison.
+            {change === null
+              ? "No comparison data"
+              : amountChange(change, currency)}
           </p>
         </div>
-      )}
+        <div className="flex flex-wrap gap-x-8 gap-y-3">
+          {pace.typical !== null && (
+            <ReportMetric
+              label="By the same day"
+              value={money(pace.typical)}
+              note={baseline}
+            />
+          )}
+          {pace.projected !== null && (
+            <ReportMetric
+              label="Projected month end"
+              value={money(pace.projected)}
+              note="Includes typical spending after today"
+            />
+          )}
+        </div>
+      </div>
       {pace.current === 0 && !pace.typical ? (
         <EmptyBreakdown>No spending to show yet.</EmptyBreakdown>
       ) : (
@@ -79,7 +89,7 @@ export function SpendingPaceReport({
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-2">
               <span
-                className="w-5 border-t-2 border-primary"
+                className="w-5 border-t-2 border-series-1"
                 aria-hidden="true"
               />{" "}
               This month
@@ -105,7 +115,7 @@ export function SpendingPaceReport({
               <YAxis
                 tickLine={false}
                 axisLine={false}
-                width={58}
+                width="auto"
                 tickFormatter={(value: number) =>
                   formatCompactCurrency(value, currency)
                 }
