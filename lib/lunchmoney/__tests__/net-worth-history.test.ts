@@ -455,6 +455,7 @@ describe("account-group performance", () => {
         month: "2026-02",
         total: 310,
         change: 10,
+        changePercent: (10 / 300) * 100,
         previousMonth: "2026-01",
         breakdown: [
           { key: "manual-4", name: "Savings", balance: 210, change: 10 },
@@ -470,6 +471,7 @@ describe("account-group performance", () => {
         month: "2026-03",
         total: 340,
         change: 30,
+        changePercent: (30 / 310) * 100,
         previousMonth: "2026-02",
         breakdown: [
           { key: "manual-4", name: "Savings", balance: 220, change: 10 },
@@ -497,6 +499,7 @@ describe("account-group performance", () => {
       0
     );
 
+    expect(chart.points.map((p) => p.changePercent)).toEqual([null, -25]);
     expect(
       chart.points.map(({ total, change }) => ({ total, change }))
     ).toEqual([
