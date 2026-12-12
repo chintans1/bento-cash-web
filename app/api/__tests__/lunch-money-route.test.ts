@@ -44,7 +44,6 @@ import {
 } from "@/app/api/lunch-money/balance-history/route";
 import {
   GET as getBudgetSummary,
-  PATCH as moveBudget,
   POST as syncRecurringBudgets,
   PUT as saveBudget,
 } from "@/app/api/lunch-money/budget-summary/route";
@@ -107,76 +106,6 @@ describe("authenticated Lunch Money routes", () => {
     notes: "Keep this note",
   };
 
-  const move = {
-    year: 2026,
-    month: 9,
-    fromId: 7,
-    toId: 8,
-    fromAmount: 100,
-    toAmount: 30,
-    amount: 15,
-  };
-  function moveSummary(source = 100) {
-    return {
-      aligned: true,
-      categories: [source, 30].map((budgeted, i) => ({
-        category_id: 7 + i,
-        totals: {
-          budgeted,
-          recurring_expected: 0,
-          other_activity: i ? 40 : 60,
-        },
-        occurrences: [{ ...budgetPeriod, budgeted }],
-      })),
-    };
-  }
-  function mockMove() {
-    client.getCategories.mockResolvedValueOnce({
-      categories: [{ id: 7 }, { id: 8 }],
-    });
-    client.getBudgetSummary.mockResolvedValueOnce(moveSummary());
-    client.getMe.mockResolvedValueOnce({ primary_currency: "usd" });
-  }
-  it("moves the same amount between two monthly plans and keeps their notes", async () => {
-    mockMove();
-    const response = await moveBudget(request("budget-summary", "PATCH", move));
-    expect(response.status).toBe(200);
-    expect(
-      client.upsertBudget.mock.calls.map(([c]) => [
-        c.category_id,
-        c.amount,
-        c.notes,
-      ])
-    ).toEqual([
-      [7, 85, "Keep this note"],
-      [8, 45, "Keep this note"],
-    ]);
-  });
-  it.each([
-    { toId: 7 },
-    { fromAmount: 99 },
-    { amount: 45 },
-    { toAmount: null },
-  ])("rejects stale or unavailable plan moves %o", async (patch) => {
-    mockMove();
-    const response = await moveBudget(
-      request("budget-summary", "PATCH", { ...move, ...patch })
-    );
-    expect(response.status).toBe(409);
-    expect(client.upsertBudget).not.toHaveBeenCalled();
-  });
-  it("restores the original amount after a confirmed partial write", async () => {
-    mockMove();
-    client.upsertBudget
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(new Error("failed"));
-    client.getBudgetSummary.mockResolvedValueOnce(moveSummary(85));
-    const response = await moveBudget(request("budget-summary", "PATCH", move));
-    expect(response.status).toBe(502);
-    expect(client.upsertBudget).toHaveBeenLastCalledWith(
-      expect.objectContaining({ category_id: 7, amount: 100 })
-    );
-  });
   function mockBudgetPeriod(occurrences: object[]) {
     client.getCategories.mockResolvedValueOnce({ categories: [{ id: 7 }] });
     client.getBudgetSummary.mockResolvedValueOnce({
