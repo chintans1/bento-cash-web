@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { categoryColor } from "@/lib/lunchmoney/category-colors";
+import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
@@ -29,19 +31,19 @@ type Row = {
 export function ReportBreakdown({
   rows,
   currency,
-  previousLabel,
+
   periodStart,
   total,
   kind,
 }: {
   rows: Row[];
   currency: string;
-  previousLabel: string;
+
   periodStart: string;
   total: number;
   kind: "category" | "merchant" | "source";
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [limit, setLimit] = useState(8);
   if (rows.length === 0)
     return (
       <EmptyBreakdown>
@@ -50,44 +52,81 @@ export function ReportBreakdown({
     );
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        Compared with {previousLabel}.
-      </p>
-      <ul className="divide-y divide-border">
-        {(expanded ? rows : rows.slice(0, 6)).map((row) => {
+      <div className="hidden grid-cols-report gap-4 text-right text-xs text-muted-foreground sm:grid">
+        <span className="text-left capitalize">{kind}</span>
+        <span>Share</span>
+        <span>Previous</span>
+        <span>Change</span>
+        <span>Amount</span>
+      </div>
+      <ul className="divide-y border-t">
+        {rows.slice(0, limit).map((row) => {
           const params = new URLSearchParams();
           params.set("direction", kind === "source" ? "income" : "spending");
           if (row.categoryId !== undefined)
             params.set("category", String(row.categoryId));
           else if (row.payee !== undefined) params.set("payee", row.payee);
+          const share = total > 0 ? (row.amount / total) * 100 : 0;
+          const change = row.amount - row.previous;
+          const color =
+            kind === "category"
+              ? categoryColor(row.name)
+              : kind === "source"
+                ? "var(--sidebar-primary)"
+                : "var(--series-1)";
           return (
-            <li key={row.key} className="grid grid-cols-2 gap-x-4 gap-y-1 py-3">
-              <div className="min-w-0">
-                <p className="font-medium wrap-anywhere">{row.name}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {row.amount > 0 && total > 0
-                    ? `${Math.round((row.amount / total) * 100)}% of ${kind === "source" ? "income" : "spending"}`
-                    : "No activity in this period"}
-                  {!!row.payments &&
-                    ` · ${row.payments} ${row.payments === 1 ? "payment" : "payments"}`}
-                </p>
-              </div>
-              <div className="text-right tabular-nums">
-                <p className="font-semibold">
-                  {formatCurrency(row.amount, currency, true)}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {amountChange(row.amount - row.previous, currency)}
-                  {" · "}
-                  {formatCurrency(row.previous, currency, true)} before
-                </p>
-              </div>
-              <details className="col-span-2">
+            <li
+              key={row.key}
+              style={
+                {
+                  "--item-color": color,
+                  "--share": Math.max(0, Math.min(100, share)) + "%",
+                } as React.CSSProperties
+              }
+            >
+              <details className="group/row">
                 <summary
-                  className="w-fit cursor-pointer rounded-sm py-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  aria-label={`View monthly activity for ${row.name}`}
+                  className="grid cursor-pointer list-none grid-cols-category items-center gap-x-3 gap-y-1 py-3 text-right tabular-nums hover:bg-muted/40 sm:grid-cols-report sm:gap-x-4 [&::-webkit-details-marker]:hidden"
+                  aria-label={`View monthly activity for ${row.name}, ${formatCurrency(row.amount, currency, true)}, ${amountChange(change, currency)}`}
                 >
-                  View monthly activity
+                  <span className="flex min-w-0 items-center gap-2 text-left font-medium wrap-anywhere">
+                    {kind === "category" && (
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-item-tint text-(--item-color)">
+                        <CategoryIcon name={row.name} className="size-3.5" />
+                      </span>
+                    )}
+                    <span>
+                      {row.name}
+                      {!!row.payments && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {row.payments}{" "}
+                          {row.payments === 1 ? "payment" : "payments"}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-2 text-xs text-muted-foreground max-sm:row-start-2">
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                      <span className="block h-full w-(--share) rounded-full bg-(--item-color)" />
+                    </span>
+                    {total > 0 ? share.toFixed(1) + "%" : "—"}
+                  </span>
+                  <span className="hidden text-muted-foreground sm:block">
+                    {formatCurrency(row.previous, currency, true)}
+                  </span>
+                  <span className="text-xs text-muted-foreground max-sm:row-start-2">
+                    {Math.abs(change) < 0.005
+                      ? "—"
+                      : (change > 0 ? "+" : "−") +
+                        formatCurrency(Math.abs(change), currency, true)}
+                  </span>
+                  <span className="font-medium">
+                    {formatCurrency(row.amount, currency, true)}
+                  </span>
+                  <ChevronDown
+                    aria-hidden
+                    className="size-4 text-muted-foreground group-open/row:rotate-180 max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1"
+                  />
                 </summary>
                 <ul className="mt-2 divide-y divide-border rounded-xl bg-muted px-3">
                   {[...row.months]
@@ -128,14 +167,13 @@ export function ReportBreakdown({
           );
         })}
       </ul>
-      {rows.length > 6 && (
+      {rows.length > 8 && (
         <Button
           size="sm"
           variant="secondary"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
+          onClick={() => setLimit(limit < rows.length ? limit + 8 : 8)}
         >
-          {expanded ? "Show fewer" : `Show all ${rows.length}`}
+          {limit < rows.length ? "Show more" : "Show fewer"}
         </Button>
       )}
     </div>

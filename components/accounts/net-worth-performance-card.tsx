@@ -11,7 +11,7 @@ import {
   type AccountGroup,
   type NetWorthPerformancePoint,
 } from "@/lib/lunchmoney/net-worth-history";
-import { formatCompactNumber, formatCurrency } from "@/lib/format";
+import { formatCompactCurrency, formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -200,7 +200,7 @@ export function NetWorthPerformanceCard({
       <CardHeader className="gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className={compact ? "text-sm font-semibold" : "text-lg"}>
-            {compact ? "Balance history" : "Net Worth Performance"}
+            {compact ? "Balance history" : "Net worth history"}
           </CardTitle>
           <SegmentedControl
             label="History period"
@@ -218,7 +218,7 @@ export function NetWorthPerformanceCard({
           <SelectTrigger
             aria-label="Account group"
             size="sm"
-            className="w-full text-xs"
+            className={cn("w-full text-xs", !compact && "sm:w-56")}
           >
             <SelectValue />
           </SelectTrigger>
@@ -342,7 +342,9 @@ export function NetWorthPerformanceCard({
                 />
                 <YAxis
                   domain={chart.domain}
-                  tickFormatter={(value: number) => formatCompactNumber(value)}
+                  tickFormatter={(value: number) =>
+                    formatCompactCurrency(value, primaryCurrency)
+                  }
                   tickLine={false}
                   axisLine={false}
                   width="auto"
@@ -373,6 +375,38 @@ export function NetWorthPerformanceCard({
               </ComposedChart>
             </ChartContainer>
           </CardContent>
+          {!compact && (
+            <CardContent className="overflow-x-auto">
+              <table className="w-full text-right text-sm whitespace-nowrap tabular-nums">
+                <thead className="text-xs text-muted-foreground">
+                  <tr>
+                    <th className="pb-2 text-left font-medium">Month</th>
+                    <th className="pb-2 font-medium">Balance</th>
+                    <th className="pb-2 font-medium">Change</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {chart.points.toReversed().map((point) => (
+                    <tr key={point.month} className="border-t">
+                      <th scope="row" className="py-2.5 text-left font-medium">
+                        {monthLabel(point.month)}
+                      </th>
+                      <td className="pl-3">
+                        {formatCurrency(point.total, primaryCurrency, true)}
+                      </td>
+                      <td className="pl-3">
+                        <ChangeValue
+                          value={point.change}
+                          currency={primaryCurrency}
+                          debt={group === "debt"}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          )}
         </>
       )}
     </Card>

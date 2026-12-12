@@ -60,7 +60,7 @@ export function PlanReport({
     <Card>
       <CardHeader>
         <CardTitle className="text-xl">
-          Plan vs. actual for {formatMonthKey(key)}
+          Budget vs. actual · {formatMonthKey(key)}
         </CardTitle>
         {data && data.rows.length > 0 && (
           <p className="text-sm text-muted-foreground">
@@ -86,26 +86,17 @@ export function PlanReport({
           </EmptyBreakdown>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <ReportMetric
-                label="Planned"
-                value={money(data.planned)}
-                note="Budgeted categories"
-              />
-              <ReportMetric
-                label="Spent"
-                value={money(data.spent)}
-                note="Actual activity"
-              />
+            <div className="flex flex-wrap gap-x-12 gap-y-3">
+              <ReportMetric label="Planned" value={money(data.planned)} />
+              <ReportMetric label="Spent" value={money(data.spent)} />
               <ReportMetric
                 label={data.spent > data.planned ? "Over plan" : "Left in plan"}
                 value={money(Math.abs(data.planned - data.spent))}
-                note="Across budgeted categories"
                 tone={data.spent > data.planned ? "negative" : "default"}
               />
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs tabular-nums">
+              <table className="w-full text-left text-xs tabular-nums sm:text-sm">
                 <thead>
                   <tr className="border-b border-border text-muted-foreground">
                     {["Category", "Planned", "Spent", "Remaining"].map(
@@ -143,6 +134,30 @@ export function PlanReport({
                             />
                           </Link>
                         )}
+                        <div
+                          aria-hidden
+                          className="mt-1.5 h-1 w-full max-w-56 overflow-hidden rounded-full bg-muted"
+                        >
+                          <div
+                            className={
+                              row.spent > row.planned
+                                ? "h-full w-(--used) bg-negative"
+                                : "h-full w-(--used) bg-sidebar-primary"
+                            }
+                            style={
+                              {
+                                "--used":
+                                  Math.max(
+                                    0,
+                                    Math.min(
+                                      100,
+                                      (row.spent / row.planned) * 100
+                                    )
+                                  ) + "%",
+                              } as React.CSSProperties
+                            }
+                          />
+                        </div>
                       </th>
                       <td className="py-3 pl-3 text-right">
                         {money(row.planned)}
@@ -150,7 +165,10 @@ export function PlanReport({
                       <td className="py-3 pl-3 text-right">
                         {money(row.spent)}
                       </td>
-                      <td className="py-3 pl-3 text-right">
+                      <td
+                        className="py-3 pl-3 text-right data-[over=true]:text-negative"
+                        data-over={row.spent > row.planned}
+                      >
                         {money(row.planned - row.spent)}
                       </td>
                     </tr>

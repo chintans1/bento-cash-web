@@ -5,26 +5,36 @@ export function ReportMetric({
   label,
   value,
   note,
+  color,
   tone = "default",
 }: {
   label: string;
   value: string;
-  note: string;
+  note?: string;
+  color?: string;
   tone?: "default" | "positive" | "negative";
 }) {
   return (
-    <div className="min-w-0 rounded-xl bg-muted p-4">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+    <div className="max-w-64 min-w-0">
+      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        {color && (
+          <span
+            className="size-2 rounded-xs bg-(--swatch)"
+            style={{ "--swatch": color } as React.CSSProperties}
+          />
+        )}
+        {label}
+      </p>
       <p
         className={cn(
-          "mt-1 font-heading text-xl font-semibold break-words tabular-nums @2xl/main:text-2xl",
+          "mt-1 font-heading text-lg font-semibold wrap-anywhere tabular-nums @2xl/main:text-xl",
           tone === "positive" && "text-positive",
           tone === "negative" && "text-negative"
         )}
       >
         {value}
       </p>
-      <p className="mt-1 text-xs text-muted-foreground">{note}</p>
+      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
     </div>
   );
 }
