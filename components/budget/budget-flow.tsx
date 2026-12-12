@@ -61,7 +61,7 @@ type Flow = BudgetFlowData;
 type BudgetSheet =
   | { mode: "edit"; category: SpendingCategory }
   | { mode: "add" };
-const pageSize = 8;
+const pageSize = 12;
 const percent = new Intl.NumberFormat("en-US", {
   style: "percent",
   maximumFractionDigits: 1,
