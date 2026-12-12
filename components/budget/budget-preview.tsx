@@ -223,6 +223,7 @@ export function BudgetPreview({
             </Field>
             {activeCategoryId !== null && history && (
               <SpendingSuggestions
+                currency={currency}
                 monthKey={monthKey}
                 history={history}
                 id={activeCategoryId}
