@@ -100,8 +100,7 @@ export function SpendingCategoryRow({
             size="sm"
             className={cn(
               "-mr-1.5 gap-1.5 rounded-lg px-1.5 text-xs tabular-nums sm:text-sm",
-              category.planned === null &&
-                "text-sidebar-primary underline-offset-4 hover:text-sidebar-primary hover:underline"
+              category.planned === null && "text-sidebar-primary"
             )}
             aria-label={
               category.planned === null
@@ -110,13 +109,11 @@ export function SpendingCategoryRow({
             }
             onClick={editBudget}
           >
-            {category.planned !== null && (
-              <Pencil
-                aria-hidden="true"
-                strokeWidth={1.5}
-                className="hidden size-3 text-muted-foreground transition-opacity group-focus-within/budget-row:opacity-100 group-hover/budget-row:opacity-100 @lg/main:block pointer-fine:opacity-0"
-              />
-            )}
+            <Pencil
+              aria-hidden="true"
+              strokeWidth={1.5}
+              className="hidden size-3 text-muted-foreground transition-opacity group-focus-within/budget-row:opacity-100 group-hover/budget-row:opacity-100 @lg/main:block pointer-fine:opacity-0"
+            />
             {category.planned === null ? "Add plan" : money(category.planned)}
           </Button>
         ) : (
