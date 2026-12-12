@@ -591,51 +591,55 @@ export function BudgetFlow({
             {!budgetError &&
               !budgetLoading &&
               (flow.recurring > 0 || flow.unplannedSpending > 0) && (
-                <dl className="flex flex-wrap gap-x-5 gap-y-1 border-b border-border px-(--card-spacing) py-panel-row text-xs">
-                  {flow.recurring > 0 && (
-                    <div className="flex items-baseline gap-2">
-                      <dt className="text-muted-foreground">Recurring bills</dt>
-                      <dd className="font-medium tabular-nums">
-                        {money(flow.recurring)}
-                      </dd>
-                    </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b px-(--card-spacing) py-panel-row">
+                  <dl className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                    {flow.recurring > 0 && (
+                      <div className="flex items-baseline gap-2">
+                        <dt className="text-muted-foreground">
+                          Recurring bills
+                        </dt>
+                        <dd className="font-medium tabular-nums">
+                          {money(flow.recurring)}
+                        </dd>
+                      </div>
+                    )}
+                    {isCurrentMonth && flow.recurringRemaining > 0 && (
+                      <div className="flex items-baseline gap-2">
+                        <dt className="text-muted-foreground">
+                          Still expected
+                        </dt>
+                        <dd className="font-medium tabular-nums">
+                          {money(flow.recurringRemaining)}
+                        </dd>
+                      </div>
+                    )}
+                    {flow.unplannedSpending > 0 && (
+                      <div className="flex items-baseline gap-2">
+                        <dt className="text-muted-foreground">
+                          Unplanned spending
+                        </dt>
+                        <dd className="font-medium tabular-nums">
+                          {money(flow.unplannedSpending)}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  {flow.unplannedIds.size > 0 && (
+                    <SegmentedControl
+                      label="Filter spending categories"
+                      options={[
+                        { value: "all", label: "All categories" },
+                        { value: "unplanned", label: "Unplanned only" },
+                      ]}
+                      value={filterUnplanned ? "unplanned" : "all"}
+                      onChange={(value) => {
+                        setOnlyUnplanned(value === "unplanned");
+                        setVisibleCount(pageSize);
+                      }}
+                    />
                   )}
-                  {isCurrentMonth && flow.recurringRemaining > 0 && (
-                    <div className="flex items-baseline gap-2">
-                      <dt className="text-muted-foreground">Still expected</dt>
-                      <dd className="font-medium tabular-nums">
-                        {money(flow.recurringRemaining)}
-                      </dd>
-                    </div>
-                  )}
-                  {flow.unplannedSpending > 0 && (
-                    <div className="flex items-baseline gap-2">
-                      <dt className="text-muted-foreground">
-                        Unplanned spending
-                      </dt>
-                      <dd className="font-medium tabular-nums">
-                        {money(flow.unplannedSpending)}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
+                </div>
               )}
-            {!budgetError && !budgetLoading && flow.unplannedIds.size > 0 && (
-              <div className="px-(--card-spacing) pt-panel-row">
-                <SegmentedControl
-                  label="Filter spending categories"
-                  options={[
-                    { value: "all", label: "All categories" },
-                    { value: "unplanned", label: "Unplanned only" },
-                  ]}
-                  value={filterUnplanned ? "unplanned" : "all"}
-                  onChange={(value) => {
-                    setOnlyUnplanned(value === "unplanned");
-                    setVisibleCount(pageSize);
-                  }}
-                />
-              </div>
-            )}
             {flow.spendingCategories.length > 0 ? (
               <Table
                 aria-label="Spending by category"
