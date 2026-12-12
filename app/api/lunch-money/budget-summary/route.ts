@@ -1,6 +1,7 @@
 import { LunchMoneyError } from "@lunch-money/lunch-money-js-v2";
 import { z } from "zod";
 import {
+  monthlyBudgetAmount,
   monthlyBudgetOccurrence,
   recurringOnlyBudgetCandidates,
 } from "@/lib/lunchmoney/monthly-budget";
@@ -17,6 +18,7 @@ export const GET = (request: Request) =>
   );
 
 const updateSchema = monthQuery.extend({
+  expectedAmount: z.number().nonnegative().nullable().optional(),
   categoryId: positiveId,
   amount: z
     .number()
@@ -53,13 +55,10 @@ export const PUT = (request: Request) =>
       const category = categories
         .flatMap((category) => [category, ...(category.children ?? [])])
         .find(({ id }) => id === categoryId);
-      const occurrence = monthlyBudgetOccurrence(
-        summary.categories.find(
-          ({ category_id }) => category_id === categoryId
-        ),
-        year,
-        month
+      const target = summary.categories.find(
+        ({ category_id }) => category_id === categoryId
       );
+      const occurrence = monthlyBudgetOccurrence(target, year, month);
       if (
         !category ||
         category.is_group ||
@@ -74,6 +73,17 @@ export const PUT = (request: Request) =>
           400
         );
 
+      if (
+        input.expectedAmount !== undefined &&
+        monthlyBudgetAmount(target, occurrence) !== input.expectedAmount
+      )
+        return lunchMoneyJson(
+          {
+            error:
+              "The plan changed. Reopen the preview to review the new amount.",
+          },
+          409
+        );
       const budgetCurrency = occurrence.budgeted_currency;
       if (
         budgetCurrency &&

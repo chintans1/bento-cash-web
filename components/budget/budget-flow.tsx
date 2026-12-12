@@ -1,5 +1,6 @@
 import { UncategorizedReview, type ReviewData } from "./uncategorized-review";
 import { UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
+import { CopyBudget } from "./copy-budget";
 import { Fragment, useId, useRef, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -113,6 +114,7 @@ export function BudgetFlow({
   const [syncError, setSyncError] = useState<string>();
   const syncingRef = useRef(false);
   const categoryControl = useRef<HTMLButtonElement>(null);
+  const [copyOpen, setCopyOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [onlyUnplanned, setOnlyUnplanned] = useState(false);
   const filterUnplanned =
@@ -120,15 +122,29 @@ export function BudgetFlow({
     flow.unplannedIds.size > 0 &&
     !budgetError &&
     !budgetLoading;
-  const rows = flow.spendingCategories.filter((c) => c.id !== UNCATEGORIZED_ID);
-  const displayed: SpendingCategory[] = filterUnplanned
-    ? rows
-        .flatMap((c) => (c.children?.length ? c.children : [c]))
-        .filter((c) => flow.unplannedIds.has(c.id))
-    : rows;
-  const uncategorized = flow.spendingCategories.find(
-    (c) => c.id === UNCATEGORIZED_ID
-  );
+  const displayed: SpendingCategory[] = [];
+  let uncategorized: SpendingCategory | undefined;
+  const postedById = new Map<number, number>();
+  const plannedById = new Map<number, number | null>();
+  function indexCategory(category: SpendingCategory) {
+    postedById.set(category.id, category.amount);
+    plannedById.set(category.id, category.planned);
+    if (
+      filterUnplanned &&
+      flow.unplannedIds.has(category.id) &&
+      !category.children?.length
+    )
+      displayed.push(category);
+  }
+  for (const category of flow.spendingCategories) {
+    if (category.id === UNCATEGORIZED_ID) {
+      uncategorized = category;
+      continue;
+    }
+    if (!filterUnplanned) displayed.push(category);
+    indexCategory(category);
+    category.children?.forEach(indexCategory);
+  }
   const categoryCount = displayed.length;
   const hasMoreCategories = visibleCount < categoryCount;
   const money = (value: number | null) =>
@@ -211,17 +227,6 @@ export function BudgetFlow({
     budgetEditor.categories.some(
       ({ id }) => budgetEditor.amounts.get(id) === null
     );
-  const postedById = new Map<number, number>();
-  const plannedById = new Map<number, number | null>();
-  for (const category of flow.spendingCategories) {
-    postedById.set(category.id, category.amount);
-    plannedById.set(category.id, category.planned);
-    for (const child of category.children ?? []) {
-      postedById.set(child.id, child.amount);
-      plannedById.set(child.id, child.planned);
-    }
-  }
-
   function openBudget(
     category: SpendingCategory,
     event: React.MouseEvent<HTMLButtonElement>
@@ -526,7 +531,21 @@ export function BudgetFlow({
       </PageSidebar>
       <div className="contents min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1 @page-sidebar/main:block @page-sidebar/main:space-y-page-gap">
         <section aria-label="Budget and spending" className="min-w-0">
-          <SectionHeading title="Budget and spending" />
+          <SectionHeading
+            title="Budget and spending"
+            action={
+              budgetEditor && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={budgetLoading || syncingRecurring}
+                  onClick={() => setCopyOpen(true)}
+                >
+                  Copy last month
+                </Button>
+              )
+            }
+          />
           <Card aria-busy={budgetLoading} className="gap-0 py-0">
             {(budgetLoading ||
               budgetError ||
@@ -631,7 +650,7 @@ export function BudgetFlow({
             {flow.spendingCategories.length > 0 ? (
               <Table
                 aria-label="Spending by category"
-                className="border-separate border-spacing-0"
+                className="border-separate border-spacing-0 @max-lg/main:block @max-lg/main:[&_tbody]:block @max-lg/main:[&_td:first-child]:col-span-3 @max-lg/main:[&_td:not(:first-child)]:pb-2 @max-lg/main:[&_th]:h-auto @max-lg/main:[&_th]:py-2 @max-lg/main:[&_th:first-child]:sr-only @max-lg/main:[&_thead]:block @max-lg/main:[&_tr]:grid @max-lg/main:[&_tr]:grid-cols-3 @max-lg/main:[&_tr]:items-center @max-lg/main:[&_tr]:border-b"
               >
                 <TableHeader>
                   <TableRow className="hover:bg-transparent [&>th]:border-b [&>th]:border-border [&>th]:text-xs [&>th]:text-muted-foreground">
@@ -771,6 +790,17 @@ export function BudgetFlow({
           onEditPayroll={editPayroll}
         />
       </div>
+      {copyOpen && budgetEditor && (
+        <CopyBudget
+          editor={budgetEditor}
+          monthKey={monthKey}
+          currency={currency}
+          close={(changed) => {
+            setCopyOpen(false);
+            if (changed) retryBudget();
+          }}
+        />
+      )}
       {review && reviewOpen && (
         <UncategorizedReview
           review={review}

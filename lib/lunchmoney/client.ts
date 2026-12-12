@@ -57,6 +57,7 @@ export type AccountActivityQuery = {
 };
 type RecurringMonth = { year: number; month: number };
 export type MonthlyBudgetUpdate = RecurringMonth & {
+  expectedAmount?: number | null;
   categoryId: number;
   amount: number;
 };
@@ -701,8 +702,11 @@ export const getBudgetSummary = (
 
 export async function updateMonthlyBudget(input: MonthlyBudgetUpdate) {
   const client = activeClient();
-  await client.updateMonthlyBudget(input);
-  if (client === _activeClient) invalidate(KEY.allBudgets);
+  try {
+    await client.updateMonthlyBudget(input);
+  } finally {
+    if (client === _activeClient) invalidate(KEY.allBudgets);
+  }
 }
 
 export async function syncRecurringBudgets(

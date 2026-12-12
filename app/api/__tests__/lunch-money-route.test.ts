@@ -135,6 +135,18 @@ describe("authenticated Lunch Money routes", () => {
     });
   });
 
+  it("rejects a copy when the destination changed after preview", async () => {
+    mockBudgetPeriod([{ ...budgetPeriod, budgeted: 75 }]);
+    const response = await saveBudget(
+      request("budget-summary", "PUT", {
+        ...budgetUpdate,
+        expectedAmount: null,
+      })
+    );
+    expect(response.status).toBe(409);
+    expect(client.upsertBudget).not.toHaveBeenCalled();
+  });
+
   it("does not save when a category budget spans multiple periods or a different calendar range", async () => {
     mockBudgetPeriod([
       { ...budgetPeriod, end_date: "2026-09-15" },
