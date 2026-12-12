@@ -1,15 +1,14 @@
+import { formatCompactCurrency } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { useSpendingHistory, type HistoryContext } from "./spending-history";
 export type { HistoryContext } from "./spending-history";
-const compact = new Intl.NumberFormat("en-US", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
+
 export function SpendingSuggestions({
   history,
   monthKey,
   id,
   posted,
+  currency,
   money,
   apply,
   disabled,
@@ -18,6 +17,7 @@ export function SpendingSuggestions({
   monthKey: string;
   id: number;
   posted: number;
+  currency: string;
   money: (amount: number) => string;
   apply: (amount: number) => void;
   disabled: boolean;
@@ -43,8 +43,11 @@ export function SpendingSuggestions({
                   className="flex min-w-0 flex-1 flex-col items-center gap-1 text-xs text-muted-foreground"
                   title={label + " · " + money(totals[i])}
                 >
-                  <span className="text-(length:--text-caption) tabular-nums">
-                    {compact.format(totals[i])}
+                  <span
+                    aria-hidden="true"
+                    className="text-(length:--text-caption) tabular-nums"
+                  >
+                    {formatCompactCurrency(totals[i], currency)}
                   </span>
                   <span
                     aria-hidden
