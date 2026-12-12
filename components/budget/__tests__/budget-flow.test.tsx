@@ -138,9 +138,10 @@ describe("BudgetFlow add category", () => {
 
     expect(html).toContain("Food &amp; Dining");
     expect(html).not.toContain("Add category");
-    expect(html).toContain("Upcoming");
-    expect(html).toContain("Available");
-    expect(html).toContain("$500.00");
+    expect(html).toContain(
+      "Upcoming recurring bills $100.00, Available after bills $500.00"
+    );
+    expect(html).not.toContain(">Upcoming<");
     expect(html).not.toContain("Copy last month");
   });
 });
