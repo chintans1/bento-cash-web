@@ -24,6 +24,8 @@ describe("Report breakdown", () => {
         kind="category"
       />
     );
+    expect(html).toContain("November 2026");
+    expect(html).toContain("October 2026");
     expect(html).toContain("50.0%");
     expect(html).toContain("+€50.00");
     expect(html).toContain(
