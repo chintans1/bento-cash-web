@@ -16,6 +16,7 @@ const updateSchema = connectionQuery.extend({
       recordBody.and(
         z.object({
           id: positiveId,
+          date: z.iso.date().optional(),
           currency: z.enum(SUPPORTED_CURRENCIES).optional(),
           category_id: positiveId.nullable().optional(),
           tag_ids: z.array(positiveId).optional(),

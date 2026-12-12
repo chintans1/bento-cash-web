@@ -89,6 +89,7 @@ export function isReviewableTransaction(transaction: Transaction): boolean {
 }
 
 export type BulkTransactionEdit = {
+  date?: string;
   categoryId?: number | null;
   tagIds: number[];
   markReviewed: boolean;
@@ -100,6 +101,7 @@ export function bulkTransactionPatch(
 ): TransactionPatch {
   if (!isReviewableTransaction(transaction)) return {};
   return changedPatch(transaction, {
+    ...(edit.date && { date: edit.date }),
     ...(edit.categoryId !== undefined &&
       transaction.recurring_id == null && { category_id: edit.categoryId }),
     ...(edit.tagIds.length > 0 && {

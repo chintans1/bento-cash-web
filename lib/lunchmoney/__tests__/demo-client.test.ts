@@ -181,6 +181,21 @@ describe("demo transaction data", () => {
     });
   });
 
+  it("moves a batch between months without duplicate entries", async () => {
+    const client = createDemoClient();
+    const ids = (await client.getTransactionsForMonth(2026, 9)).transactions
+      .slice(0, 2)
+      .map((tx) => tx.id);
+    await client.updateTransactions(
+      ids.map((id) => ({ id, date: "2026-10-02" }))
+    );
+    const moved = (month: number) =>
+      client
+        .getTransactionsForMonth(2026, month)
+        .then((r) => r.transactions.filter((tx) => ids.includes(tx.id)));
+    expect(await moved(9)).toHaveLength(0);
+    expect(await moved(10)).toHaveLength(2);
+  });
   it("moves a dated transaction into its new month", async () => {
     const client = createDemoClient();
     const september = await client.getTransactionsForMonth(2026, 9);

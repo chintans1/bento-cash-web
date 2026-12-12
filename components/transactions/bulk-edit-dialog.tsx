@@ -1,9 +1,18 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
-import { Check, ListFilter, Tag as TagIcon } from "lucide-react";
+import { useRef, useState } from "react";
+import { parseISO, format } from "date-fns";
+import { DatePicker } from "@/components/ui/date-picker";
+import { formatFullMonthKey } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetFooter,
+} from "@/components/ui/sheet";
 import type { Tag, Transaction } from "@/lib/lunchmoney/client";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import {
@@ -13,36 +22,9 @@ import {
 import { CategoryPicker, type CategoryOption } from "./category-picker";
 import { TagPicker } from "./tag-picker";
 
-function EditOption({
-  checked,
-  disabled,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-  children: ReactNode;
-}) {
-  return (
-    <label className="flex min-h-10 cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-medium hover:bg-muted has-disabled:cursor-default has-disabled:opacity-60">
-      <input
-        type="checkbox"
-        className="peer sr-only"
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span className="grid size-5 shrink-0 place-items-center rounded-md border border-muted-foreground/65 bg-card text-transparent peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-card">
-        <Check className="size-3.5" aria-hidden="true" />
-      </span>
-      {children}
-    </label>
-  );
-}
-
 export function BulkEditDialog({
   transactions,
+  skippedCount,
   visibleIds,
   accountName,
   categories,
@@ -51,6 +33,7 @@ export function BulkEditDialog({
   onSave,
 }: {
   transactions: Transaction[];
+  skippedCount: number;
   visibleIds: ReadonlySet<number>;
   accountName: (transaction: Transaction) => string | undefined;
   categories: CategoryOption[];
@@ -58,29 +41,32 @@ export function BulkEditDialog({
   onClose: () => void;
   onSave: (edit: BulkTransactionEdit) => Promise<void>;
 }) {
+  const [date, setDate] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>();
   const [tagIds, setTagIds] = useState<number[]>([]);
   const [markReviewed, setMarkReviewed] = useState(false);
   const [previewLimit, setPreviewLimit] = useState(12);
-  const [previewOpen, setPreviewOpen] = useState<boolean>();
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const savingRef = useRef(false);
-  const edit = { categoryId, tagIds, markReviewed };
-  const changeCount = transactions.filter(
-    (transaction) =>
-      Object.keys(bulkTransactionPatch(transaction, edit)).length > 0
-  ).length;
-  const linkedCount = transactions.filter(
-    (transaction) => transaction.recurring_id != null
-  ).length;
+  const edit = { date: date || undefined, categoryId, tagIds, markReviewed };
+  let changeCount = 0;
+  let linkedCount = 0;
+  let moving = 0;
   const hidden: Transaction[] = [];
   const visible: Transaction[] = [];
-  for (const transaction of transactions) {
-    (visibleIds.has(transaction.id) ? visible : hidden).push(transaction);
+  for (const tx of transactions) {
+    const patch = bulkTransactionPatch(tx, edit);
+    if (Object.keys(patch).length) changeCount++;
+    if (tx.recurring_id != null) linkedCount++;
+    if (patch.date && patch.date.slice(0, 7) !== tx.date.slice(0, 7)) moving++;
+    (visibleIds.has(tx.id) ? visible : hidden).push(tx);
   }
-  const preview = [...hidden, ...visible].slice(0, previewLimit);
-
+  const preview = hidden
+    .slice(0, previewLimit)
+    .concat(visible.slice(0, Math.max(0, previewLimit - hidden.length)));
+  const dateLabel = date ? format(parseISO(date), "MMM d, yyyy") : "";
   async function save() {
     if (savingRef.current || changeCount === 0) return;
     savingRef.current = true;
@@ -102,158 +88,202 @@ export function BulkEditDialog({
   }
 
   return (
-    <Dialog
+    <Sheet
       open
-      onOpenChange={(open) => !open && !savingRef.current && onClose()}
+      onOpenChange={(open) => {
+        if (!open && !savingRef.current) onClose();
+      }}
     >
-      <DialogTitle className="pr-10 font-heading text-xl font-semibold">
-        Edit selected transactions
-      </DialogTitle>
-      <DialogDescription className="mt-1 text-sm text-muted-foreground">
-        {transactions.length} selected for editing
-        {hidden.length > 0 && ` · ${hidden.length} hidden from the list`}
-      </DialogDescription>
-      <details
-        open={previewOpen ?? hidden.length > 0}
-        onToggle={(event) => setPreviewOpen(event.currentTarget.open)}
-        className="mt-4 rounded-2xl border border-border"
+      <SheetContent
+        showCloseButton={!saving}
+        className="overflow-hidden bg-card data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
       >
-        <summary className="cursor-pointer rounded-2xl px-3 py-2.5 text-sm font-medium hover:bg-muted">
-          Transactions in this edit
-        </summary>
-        <div className="max-h-48 overflow-y-auto overscroll-contain border-t border-border">
-          <ul className="divide-y divide-border">
-            {preview.map((transaction) => (
-              <li
-                key={transaction.id}
-                className="flex items-center gap-3 px-3 py-2 text-xs"
-              >
-                <div className="min-w-0 grow">
-                  <p className="truncate text-sm font-medium">
-                    {transaction.payee ||
-                      transaction.original_name ||
-                      "Unnamed transaction"}
-                  </p>
-                  <p className="truncate text-muted-foreground">
-                    {formatShortDate(transaction.date)}
-                    {accountName(transaction) &&
-                      ` · ${accountName(transaction)}`}
-                  </p>
-                </div>
-                {!visibleIds.has(transaction.id) && (
-                  <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">
-                    Hidden
-                  </span>
-                )}
-                <span className="shrink-0 tabular-nums">
-                  {formatCurrency(
-                    Number(transaction.amount),
-                    transaction.currency,
-                    true
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {previewLimit < transactions.length && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="m-1.5"
-              onClick={() => setPreviewLimit((limit) => limit + 12)}
-            >
-              Show more selected transactions
-            </Button>
-          )}
-        </div>
-      </details>
-      <form
-        className="mt-5 space-y-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <div className="space-y-2 rounded-2xl border border-border p-1.5">
-          <EditOption
-            checked={categoryId !== undefined}
-            disabled={saving || linkedCount === transactions.length}
-            onChange={(checked) => setCategoryId(checked ? null : undefined)}
-          >
-            Set category
-            <ListFilter
-              className="ml-auto size-4 text-muted-foreground"
-              aria-hidden="true"
+        <SheetHeader className="border-b px-panel py-4 pr-14">
+          <SheetTitle>Bulk edit</SheetTitle>
+          <SheetDescription>
+            {transactions.length}{" "}
+            {transactions.length === 1 ? "transaction" : "transactions"}{" "}
+            selected
+            {hidden.length > 0 && ` · ${hidden.length} hidden from the list`}
+            {skippedCount > 0 && ` · ${skippedCount} skipped`}
+          </SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-panel py-4 text-sm">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="font-medium">Transaction date</span>
+              {date && (
+                <button
+                  type="button"
+                  className="text-xs text-sidebar-primary hover:underline"
+                  disabled={saving}
+                  onClick={() => setDate("")}
+                >
+                  Keep original dates
+                </button>
+              )}
+            </div>
+            <DatePicker
+              label="Transaction date"
+              value={date}
+              defaultMonth={
+                transactions[0] ? parseISO(transactions[0].date) : undefined
+              }
+              disabled={saving}
+              onChange={setDate}
             />
-          </EditOption>
-          {categoryId !== undefined && (
+            {moving > 0 && (
+              <p role="status" className="text-xs text-muted-foreground">
+                {moving}{" "}
+                {moving === 1
+                  ? "transaction will move"
+                  : "transactions will move"}{" "}
+                to {formatFullMonthKey(date.slice(0, 7))}.
+              </p>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="font-medium">Category</span>
+              {categoryId !== undefined && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => setCategoryId(undefined)}
+                  className="text-xs text-sidebar-primary hover:underline"
+                >
+                  Keep original categories
+                </button>
+              )}
+            </div>
             <CategoryPicker
               categoryId={categoryId}
               categoryName={
-                categories.find(
-                  (category) => category.id === (categoryId ?? -1)
-                )?.name ?? "Uncategorized"
+                categoryId === undefined
+                  ? "Keep original categories"
+                  : (categories.find((c) => c.id === (categoryId ?? -1))
+                      ?.name ?? "Uncategorized")
               }
               options={categories}
               onChange={setCategoryId}
-              disabled={saving}
+              disabled={saving || linkedCount === transactions.length}
               appearance="field"
             />
-          )}
-          {linkedCount > 0 && (
-            <p className="px-3 pb-1 text-xs text-muted-foreground">
-              Recurring transactions keep their existing category.
+            {linkedCount > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Recurring transactions keep their existing category.
+              </p>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <p className="font-medium">Tags</p>
+            <TagPicker
+              tags={tags}
+              value={tagIds}
+              disabled={saving}
+              onChange={setTagIds}
+            />
+          </div>
+          <label className="flex min-h-8 items-center gap-2 font-medium">
+            <input
+              type="checkbox"
+              className="size-4 accent-sidebar-primary"
+              disabled={saving}
+              checked={markReviewed}
+              onChange={(e) => setMarkReviewed(e.target.checked)}
+            />
+            Mark as reviewed
+          </label>
+          <section className="border-t pt-4">
+            <h3 className="font-medium">Selected transactions</h3>
+            <ul className="divide-y divide-border">
+              {preview.map((transaction) => {
+                const amount = Number(transaction.amount);
+                return (
+                  <li
+                    key={transaction.id}
+                    className="flex items-center gap-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0 grow">
+                      <p className="truncate text-sm font-medium">
+                        {transaction.payee ||
+                          transaction.original_name ||
+                          "Unnamed transaction"}
+                      </p>
+                      <p className="text-muted-foreground">
+                        {formatShortDate(transaction.date)}
+                        {date && transaction.date !== date && (
+                          <span className="font-medium text-sidebar-primary">
+                            {" "}
+                            → {dateLabel}
+                          </span>
+                        )}
+                        {accountName(transaction) &&
+                          ` · ${accountName(transaction)}`}
+                      </p>
+                    </div>
+                    {!visibleIds.has(transaction.id) && (
+                      <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">
+                        Hidden
+                      </span>
+                    )}
+                    <span
+                      className="shrink-0 tabular-nums data-[credit=true]:text-positive"
+                      data-credit={amount < 0}
+                    >
+                      {amount < 0 ? "+" : "−"}
+                      {formatCurrency(
+                        Math.abs(amount),
+                        transaction.currency,
+                        true
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            {previewLimit < transactions.length && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="m-1.5"
+                onClick={() => setPreviewLimit((limit) => limit + 12)}
+              >
+                Show more selected transactions
+              </Button>
+            )}
+          </section>
+        </div>
+        <SheetFooter className="border-t px-panel py-3">
+          {error && (
+            <p role="alert" className="text-sm text-negative">
+              {error}
             </p>
           )}
-        </div>
-        <div className="space-y-2 rounded-2xl border border-border p-2">
-          <p className="flex min-h-7 items-center justify-between gap-3 px-2 text-sm font-medium">
-            Tags to add{" "}
-            <TagIcon
-              className="size-4 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </p>
-          <TagPicker
-            tags={tags}
-            value={tagIds}
-            disabled={saving}
-            onChange={setTagIds}
-          />
-        </div>
-        <div className="rounded-2xl border border-border p-1.5">
-          <EditOption
-            checked={markReviewed}
-            disabled={saving}
-            onChange={setMarkReviewed}
-          >
-            Mark as reviewed
-          </EditOption>
-        </div>
-        {error && (
-          <p role="alert" className="text-sm text-negative">
-            {error}
-          </p>
-        )}
-        <div className="flex justify-end gap-2 border-t border-border pt-4">
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={saving}
-            onClick={onClose}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" disabled={saving || changeCount === 0}>
-            {saving
-              ? "Saving…"
-              : changeCount === 0
-                ? "Apply changes"
-                : `Update ${changeCount} ${changeCount === 1 ? "transaction" : "transactions"}`}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={saving}
+              onClick={onClose}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void save()}
+              type="button"
+              disabled={saving || changeCount === 0}
+            >
+              {saving
+                ? "Saving…"
+                : changeCount === 0
+                  ? "Apply changes"
+                  : `Update ${changeCount} ${changeCount === 1 ? "transaction" : "transactions"}`}
+            </Button>
+          </div>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
