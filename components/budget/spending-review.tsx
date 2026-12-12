@@ -3,7 +3,9 @@ import { useAppData } from "@/hooks/use-app-data";
 import { formatShortDate } from "@/lib/format";
 import { categoryFilterIds } from "@/lib/lunchmoney/analytics";
 import { postedSpending } from "@/lib/budget/cash-flow";
-import { useMemo } from "react";
+import { scheduledBills } from "@/lib/budget/scheduled-bills";
+import { getRecurringItems, type RecurringItem } from "@/lib/lunchmoney/client";
+import { useEffect, useMemo, useState } from "react";
 import type { MonthTransactions } from "@/hooks/use-month-transactions";
 import { inlineCategoryPatch } from "@/lib/lunchmoney/transaction-state";
 import {
@@ -36,7 +38,7 @@ export function SpendingReview({
 }: {
   review: ReviewData;
   monthKey: string;
-  category: { id: number; label: string };
+  category: { id: number; label: string; upcoming: number };
   through?: string;
   paycheck: number | null;
   refreshBudget: () => void;
@@ -44,8 +46,36 @@ export function SpendingReview({
   close: () => void;
 }) {
   const { categoryMap, catGroups } = useAppData();
+  const ids = useMemo(
+    () => categoryFilterIds(catGroups, category.id),
+    [catGroups, category.id]
+  );
+  const showSchedule = !!through && category.upcoming > 0;
+  const [items, setItems] = useState<RecurringItem[] | null>();
+  useEffect(() => {
+    if (!showSchedule) return;
+    let active = true;
+    const [year, month] = monthKey.split("-").map(Number);
+    void getRecurringItems({ year, month }).then(
+      (result) => {
+        if (active) setItems(result);
+      },
+      () => {
+        if (active) setItems(null);
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [monthKey, showSchedule]);
+  const bills = useMemo(
+    () =>
+      items && through
+        ? scheduledBills(items, ledger.transactions, ids, through)
+        : [],
+    [items, ledger.transactions, ids, through]
+  );
   const { transactions, total } = useMemo(() => {
-    const ids = categoryFilterIds(catGroups, category.id);
     let total = 0;
     const rows: MonthTransactions["transactions"] = [];
     postedSpending(
@@ -64,14 +94,7 @@ export function SpendingReview({
       transactions: rows.sort((a, b) => b.date.localeCompare(a.date)),
       total,
     };
-  }, [
-    category.id,
-    ledger.transactions,
-    categoryMap,
-    catGroups,
-    paycheck,
-    through,
-  ]);
+  }, [ids, ledger.transactions, categoryMap, paycheck, through]);
   const params = new URLSearchParams({
     month: monthKey,
     category: String(category.id),
@@ -88,17 +111,58 @@ export function SpendingReview({
         <SheetHeader className="gap-1 border-b px-panel py-4 pr-14">
           <SheetTitle>{category.label}</SheetTitle>
           <SheetDescription aria-live="polite">
-            {transactions.length}{" "}
+            {transactions.length} {showSchedule && "posted "}
             {transactions.length === 1 ? "transaction" : "transactions"} ·{" "}
             {money(total)}
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-panel text-sm">
+          {showSchedule && (
+            <section
+              aria-label="Scheduled recurring expenses"
+              className="border-b py-4"
+            >
+              <h3 className="flex justify-between gap-3 font-medium">
+                Scheduled recurring expenses
+                <span className="tabular-nums">{money(category.upcoming)}</span>
+              </h3>
+              {bills.length ? (
+                <ul className="mt-2">
+                  {bills.map((bill) => (
+                    <li
+                      key={bill.id + "-" + bill.date}
+                      className="flex items-baseline gap-3 py-1.5"
+                    >
+                      <time
+                        className="shrink-0 text-xs text-muted-foreground"
+                        dateTime={bill.date}
+                      >
+                        {formatShortDate(bill.date)}
+                      </time>
+                      <span className="min-w-0 flex-1 wrap-anywhere">
+                        {bill.payee}
+                      </span>
+                      <span className="tabular-nums">{money(bill.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p role="status" className="mt-1 text-xs text-muted-foreground">
+                  {items === undefined
+                    ? "Loading schedule…"
+                    : items === null
+                      ? "Couldn’t load scheduled expenses."
+                      : "Item details unavailable."}
+                </p>
+              )}
+            </section>
+          )}
+          {showSchedule && transactions.length > 0 && (
+            <h3 className="pt-4 font-medium">Posted transactions</h3>
+          )}
           {transactions.length === 0 && (
             <p role="status" className="py-5 text-muted-foreground">
-              {ledger.savingIds.size
-                ? "Saving…"
-                : "No posted transactions left in this category."}
+              {ledger.savingIds.size ? "Saving…" : "No posted transactions."}
             </p>
           )}
           {transactions.map((tx, i) => (
