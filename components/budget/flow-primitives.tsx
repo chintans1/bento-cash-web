@@ -46,11 +46,13 @@ export function SpendingCategoryRow({
   category,
   money,
   isChild,
+  review,
   editBudget,
 }: {
   category: SpendingCategory;
   money: (value: number | null) => string;
   isChild?: boolean;
+  review?: { count: number; open: () => void };
   editBudget?: MouseEventHandler<HTMLButtonElement>;
 }) {
   const isGroup = category.children !== undefined;
@@ -61,7 +63,7 @@ export function SpendingCategoryRow({
         isGroup && "bg-muted/50 font-semibold hover:bg-muted/50"
       )}
     >
-      <TableCell className="py-0 pr-1.5 pl-(--card-spacing) whitespace-normal">
+      <TableCell className="min-w-36 py-0 pr-1.5 pl-(--card-spacing) whitespace-normal">
         <div className={cn("flex items-center gap-2", isChild && "pl-4")}>
           <span
             aria-hidden="true"
@@ -76,7 +78,17 @@ export function SpendingCategoryRow({
           </span>
           <span className="inline-flex min-h-10 min-w-0 items-center wrap-anywhere">
             {isGroup && <span className="sr-only">Category group: </span>}
-            {category.label}
+            {review ? (
+              <button
+                type="button"
+                className="min-h-10 text-left underline underline-offset-4"
+                onClick={review.open}
+              >
+                Uncategorized ({review.count})
+              </button>
+            ) : (
+              category.label
+            )}
           </span>
         </div>
       </TableCell>
@@ -87,7 +99,11 @@ export function SpendingCategoryRow({
             variant="ghost"
             size="sm"
             className="-mr-1.5 gap-1.5 rounded-lg px-1.5 text-xs tabular-nums sm:text-sm"
-            aria-label={`Preview ${category.label} budget, plan ${money(category.planned)}`}
+            aria-label={
+              category.planned === null
+                ? `Add plan for ${category.label}`
+                : `Preview ${category.label} budget, plan ${money(category.planned)}`
+            }
             onClick={editBudget}
           >
             <Pencil
@@ -95,14 +111,26 @@ export function SpendingCategoryRow({
               strokeWidth={1.5}
               className="size-3 text-muted-foreground transition-opacity group-focus-within/budget-row:opacity-100 group-hover/budget-row:opacity-100 pointer-fine:opacity-0"
             />
-            {money(category.planned)}
+            {category.planned === null ? "Add plan" : money(category.planned)}
           </Button>
         ) : (
           money(category.planned)
         )}
       </TableCell>
-      <TableCell className="py-0 pr-(--card-spacing) pl-1.5 text-right text-xs tabular-nums sm:text-sm">
+      <TableCell className="py-0 pr-2 pl-1.5 text-right text-xs tabular-nums sm:text-sm">
         {money(category.amount)}
+      </TableCell>
+      <TableCell
+        className={cn(
+          "py-0 pr-(--card-spacing) text-right text-xs tabular-nums sm:text-sm",
+          category.planned !== null &&
+            category.amount > category.planned &&
+            "text-negative"
+        )}
+      >
+        {money(
+          category.planned === null ? null : category.planned - category.amount
+        )}
       </TableCell>
     </TableRow>
   );

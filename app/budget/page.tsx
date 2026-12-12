@@ -294,10 +294,15 @@ function BudgetWorkspace({
                 }
               : undefined
           }
+          review={{ ledger, categories }}
           budgetEditor={
             budgetSummary && budgetAmounts.size > 0
               ? {
                   categories: budgetCategories,
+                  history: {
+                    categoryMap,
+                    paycheckCategoryId: plan.paycheckCategoryId,
+                  },
                   amounts: budgetAmounts,
                   isDemo,
                   preview(categoryId, amount) {
