@@ -72,6 +72,12 @@ export function monthKeyOf(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, "0")}`;
 }
 
+/** "August 2026" from a YYYY-MM key. */
+export function formatFullMonthKey(key: string): string {
+  const [year, month] = key.split("-");
+  return `${MONTH_NAMES[Number(month) - 1]} ${year}`;
+}
+
 /** "Aug 2026" from a YYYY-MM key. */
 export function formatMonthKey(key: string): string {
   const [year, month] = key.split("-");

@@ -12,7 +12,7 @@ import {
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import type { CategoryGroupEntry } from "@/lib/lunchmoney/analytics";
 import { formatCurrency } from "@/lib/format";
-import { formatMonthKey, monthKeyOf } from "@/lib/date-utils";
+import { formatFullMonthKey, monthKeyOf } from "@/lib/date-utils";
 import { EmptyBreakdown, ReportMetric } from "./report-ui";
 import { compareBudget } from "@/lib/lunchmoney/report-comparisons";
 
@@ -60,7 +60,7 @@ export function PlanReport({
     <Card>
       <CardHeader>
         <CardTitle className="text-xl">
-          Budget vs. actual · {formatMonthKey(key)}
+          Budget vs. actual · {formatFullMonthKey(key)}
         </CardTitle>
         {data && data.rows.length > 0 && (
           <p className="text-sm text-muted-foreground">

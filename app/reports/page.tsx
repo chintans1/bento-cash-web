@@ -33,7 +33,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useMonthTransactions } from "@/hooks/use-month-transactions";
 import { useTransactionHistory } from "@/hooks/use-transaction-history";
 import {
-  formatMonthKey,
+  formatFullMonthKey,
   lastFullMonths,
   monthKeyOf,
   prevMonthOf,
@@ -78,7 +78,7 @@ const paceRanges = [
 
 function dateRange(periods: ReturnType<typeof lastFullMonths>) {
   const names = periods.map(({ year, month }) =>
-    formatMonthKey(monthKeyOf(year, month))
+    formatFullMonthKey(monthKeyOf(year, month))
   );
   return names.length === 1 ? names[0] : `${names[0]} – ${names.at(-1)}`;
 }
@@ -436,7 +436,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
                 currency={primaryCurrency}
                 baselineLabel={
                   paceRange === 1
-                    ? formatMonthKey(
+                    ? formatFullMonthKey(
                         monthKeyOf(periods[0].year, periods[0].month)
                       )
                     : undefined

@@ -77,7 +77,7 @@ export function MonthlyBarChart({
             axisLine={false}
             minTickGap={16}
             tickMargin={10}
-            tickFormatter={(v: string) => v.split(" ")[0]}
+            interval="preserveStartEnd"
           />
           <YAxis
             axisLine={false}
