@@ -3,14 +3,14 @@ import { useAppData } from "@/hooks/use-app-data";
 import { formatShortDate } from "@/lib/format";
 import { categoryFilterIds } from "@/lib/lunchmoney/analytics";
 import { postedSpending } from "@/lib/budget/cash-flow";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { MonthTransactions } from "@/hooks/use-month-transactions";
 import { inlineCategoryPatch } from "@/lib/lunchmoney/transaction-state";
 import {
   CategoryPicker,
   type CategoryOption,
 } from "@/components/transactions/category-picker";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -43,7 +43,6 @@ export function SpendingReview({
   money: (value: number) => string;
   close: () => void;
 }) {
-  const [limit, setLimit] = useState(15);
   const { categoryMap, catGroups } = useAppData();
   const { transactions, total } = useMemo(() => {
     const ids = categoryFilterIds(catGroups, category.id);
@@ -102,7 +101,7 @@ export function SpendingReview({
                 : "No posted transactions left in this category."}
             </p>
           )}
-          {transactions.slice(0, limit).map((tx, i) => (
+          {transactions.map((tx, i) => (
             <div key={tx.id}>
               {transactions[i - 1]?.date !== tx.date && (
                 <h3 className="border-b pt-4 pb-1.5 text-xs font-medium text-muted-foreground">
@@ -116,8 +115,9 @@ export function SpendingReview({
                 <span className="col-start-2 row-start-1 text-right tabular-nums sm:order-last sm:min-w-24">
                   {money(tx.to_base)}
                 </span>
-                <div className="-ml-2 max-w-full min-w-0 justify-self-start sm:ml-0 sm:w-32">
+                <div className="-ml-2 max-w-full min-w-0 justify-self-start sm:ml-0 sm:w-40">
                   <CategoryPicker
+                    showIcon
                     categoryName={
                       categoryMap.get(tx.category_id ?? -1)?.name ??
                       "Uncategorized"
@@ -143,15 +143,10 @@ export function SpendingReview({
               )}
             </div>
           ))}
-          {transactions.length > limit && (
-            <Button variant="ghost" onClick={() => setLimit((n) => n + 15)}>
-              Show more
-            </Button>
-          )}
         </div>
-        <div className="border-t px-panel py-2">
+        <div className="shrink-0 border-t px-panel py-3">
           <Link
-            className="inline-flex min-h-10 items-center text-sm font-medium text-sidebar-primary underline-offset-4 hover:underline"
+            className={buttonVariants({ size: "lg", className: "w-full" })}
             href={`/transactions?${params}`}
           >
             View in Transactions
