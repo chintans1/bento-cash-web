@@ -22,14 +22,9 @@ import { formatCurrency } from "@/lib/format";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { updateMonthlyBudget } from "@/lib/lunchmoney/client";
-import {
-  type moveLimits,
-  formatEditableBudgetAmount,
-} from "@/lib/lunchmoney/monthly-budget";
+import { formatEditableBudgetAmount } from "@/lib/lunchmoney/monthly-budget";
 
 export type BudgetEditor = {
-  limits?: ReturnType<typeof moveLimits>;
-
   categories: CategoryOption[];
   amounts: Map<number, number | null>;
   isDemo: boolean;

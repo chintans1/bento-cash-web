@@ -18,11 +18,7 @@ import type {
   GroupInput,
 } from "./client";
 import { ACCOUNT_ACTIVITY_PAGE_SIZE } from "./client";
-import {
-  moveAmounts,
-  moveLimits,
-  recurringOnlyBudgetCandidates,
-} from "./monthly-budget";
+import { recurringOnlyBudgetCandidates } from "./monthly-budget";
 import {
   splitCategoryError,
   splitError,
@@ -984,26 +980,6 @@ export function createDemoClient(): LMClient {
     getBalanceHistory: () => Promise.resolve(demoBalanceHistory()),
 
     getBudgetSummary: async (year, month) => budgetSummaryForMonth(year, month),
-    moveBudget: async (input) => {
-      const { year, month, fromId, toId } = input;
-      const parents = new Map<number, number>();
-      for (const c of DEMO_CATEGORIES)
-        for (const child of c.children ?? []) parents.set(child.id, c.id);
-      const next = moveAmounts(
-        input,
-        moveLimits(
-          budgetSummaryForMonth(year, month),
-          year,
-          month,
-          DEMO_USER.primary_currency,
-          parents
-        )
-      );
-      if (!next) throw new Error("Plans changed. Review both categories.");
-      const key = year + "-" + String(month).padStart(2, "0") + ":";
-      monthlyBudgetOverrides.set(key + fromId, next.from);
-      monthlyBudgetOverrides.set(key + toId, next.to);
-    },
     updateMonthlyBudget: async ({ year, month, categoryId, amount }) => {
       const monthKey = `${year}-${String(month).padStart(2, "0")}`;
       monthlyBudgetOverrides.set(`${monthKey}:${categoryId}`, amount);
