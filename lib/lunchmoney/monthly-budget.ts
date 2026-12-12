@@ -131,3 +131,80 @@ export function previewBudgetAmount(
     ),
   };
 }
+
+export type PlanMove = {
+  year: number;
+  month: number;
+  fromId: number;
+  toId: number;
+  fromAmount: number;
+  toAmount: number | null;
+  amount: number;
+};
+
+// Never move a recurring commitment or silently change a group-level plan.
+export function moveLimits(
+  summary: AlignedSummaryResponse,
+  year: number,
+  month: number,
+  currency: string,
+  parents: Map<number, number>
+) {
+  const limits = new Map<number, { amount: number | null; floor: number }>();
+  if (!summary.aligned) return limits;
+  const protectedGroups = new Set(
+    summary.categories
+      .filter(
+        (c) => c.totals.budgeted != null || c.totals.recurring_expected > 0
+      )
+      .map((c) => c.category_id)
+  );
+  for (const item of summary.categories) {
+    const id = item.category_id;
+    const occurrence = monthlyBudgetOccurrence(item, year, month);
+    if (!occurrence || protectedGroups.has(parents.get(id) ?? -1)) continue;
+    if (
+      occurrence.budgeted_currency &&
+      occurrence.budgeted_currency.toLowerCase() !== currency.toLowerCase()
+    )
+      continue;
+    const amount = monthlyBudgetAmount(item, occurrence);
+    const {
+      recurring_expected,
+      recurring_remaining,
+      recurring_activity,
+      other_activity,
+    } = item.totals;
+    const floor = Math.max(
+      0,
+      recurring_expected,
+      (recurring_activity ?? 0) +
+        (other_activity ?? 0) +
+        (recurring_remaining ?? 0)
+    );
+    if ((amount ?? 0) >= Math.max(0, recurring_expected))
+      limits.set(id, { amount, floor });
+  }
+  return limits;
+}
+export function moveAmounts(
+  input: PlanMove,
+  limits: ReturnType<typeof moveLimits>
+) {
+  const { fromId, toId, fromAmount, toAmount, amount } = input;
+  const source = limits.get(fromId),
+    target = limits.get(toId);
+  if (
+    !source ||
+    !target ||
+    fromId === toId ||
+    source.amount !== fromAmount ||
+    target.amount !== toAmount ||
+    !(amount > 0)
+  )
+    return;
+  const from = Number((fromAmount - amount).toFixed(4));
+  const to = Number(((toAmount ?? 0) + amount).toFixed(4));
+  if (from < source.floor || to > 1_000_000_000) return;
+  return { from, to };
+}

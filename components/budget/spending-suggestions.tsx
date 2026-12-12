@@ -1,15 +1,12 @@
-import { useEffect, useState } from "react";
-import { postedSpending } from "@/lib/budget/cash-flow";
-import { getTransactionsForMonth } from "@/lib/lunchmoney/client";
 import { Button } from "@/components/ui/button";
-import type { CategoryInfo } from "@/lib/lunchmoney/categories";
-
-export type HistoryContext = {
-  categoryMap: Map<number, CategoryInfo>;
-  paycheckCategoryId: number | null;
-};
+import { useSpendingHistory, type HistoryContext } from "./spending-history";
+export type { HistoryContext } from "./spending-history";
+const compact = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
 export function SpendingSuggestions({
-  history: { categoryMap, paycheckCategoryId },
+  history,
   monthKey,
   id,
   posted,
@@ -25,47 +22,50 @@ export function SpendingSuggestions({
   apply: (amount: number) => void;
   disabled: boolean;
 }) {
-  const [months, setMonths] = useState<Map<number, number>[] | null>();
-  useEffect(() => {
-    let stale = false;
-    const now = new Date();
-    const [year, month] = monthKey.split("-").map(Number);
-    const end = new Date(
-      Math.min(
-        new Date(year, month - 1, 1).getTime(),
-        new Date(now.getFullYear(), now.getMonth(), 1).getTime()
-      )
-    );
-    Promise.all(
-      [1, 2, 3].map(async (offset) => {
-        const date = new Date(end.getFullYear(), end.getMonth() - offset, 1);
-        const { transactions } = await getTransactionsForMonth(
-          date.getFullYear(),
-          date.getMonth() + 1
-        );
-        return postedSpending(transactions, categoryMap, paycheckCategoryId)
-          .spendingByCategory;
-      })
-    ).then(
-      (result) => {
-        if (!stale) setMonths(result);
-      },
-      () => {
-        if (!stale) setMonths(null);
-      }
-    );
-    return () => {
-      stale = true;
-    };
-  }, [monthKey, categoryMap, paycheckCategoryId]);
-  const totals = months?.map((m) => Math.max(0, m.get(id) ?? 0)) ?? [];
+  const months = useSpendingHistory(monthKey, history, 6);
+  const totals = months?.map((m) => Math.max(0, m.totals.get(id) ?? 0)) ?? [];
+  const peak = Math.max(0, ...totals);
   const rows: [string, number][] = [
-    ["3-month average", totals.reduce((a, b) => a + b, 0) / 3],
+    ["3-month average", totals.slice(0, 3).reduce((a, b) => a + b, 0) / 3],
     ["Last completed month", totals[0] ?? 0],
     ["Posted spending", posted],
   ];
   return (
     <div className="space-y-2 text-sm" aria-live="polite">
+      {months && peak > 0 && (
+        <figure className="mb-4">
+          <figcaption className="mb-2 font-medium">Monthly spending</figcaption>
+          <ol className="flex items-end gap-1 border-b pb-1">
+            {months
+              .map(({ label }, i) => (
+                <li
+                  key={label}
+                  className="flex min-w-0 flex-1 flex-col items-center gap-1 text-xs text-muted-foreground"
+                  title={label + " · " + money(totals[i])}
+                >
+                  <span className="text-(length:--text-caption) tabular-nums">
+                    {compact.format(totals[i])}
+                  </span>
+                  <span
+                    aria-hidden
+                    className="h-(--bar-height) w-2/3 rounded-t-sm bg-primary"
+                    style={
+                      {
+                        "--bar-height":
+                          (totals[i] === 0
+                            ? 0
+                            : Math.max(1, (totals[i] / peak) * 72)) + "px",
+                      } as React.CSSProperties
+                    }
+                  />
+                  <span>{label}</span>
+                  <span className="sr-only">{money(totals[i])}</span>
+                </li>
+              ))
+              .reverse()}
+          </ol>
+        </figure>
+      )}
       {months === null && (
         <p className="text-muted-foreground">Spending history unavailable.</p>
       )}

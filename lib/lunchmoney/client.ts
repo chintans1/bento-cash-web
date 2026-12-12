@@ -1,3 +1,4 @@
+import type { PlanMove } from "./monthly-budget";
 import {
   LunchMoneyClient,
   LunchMoneyError,
@@ -113,6 +114,7 @@ export interface LMClient {
     year: number,
     month: number
   ): Promise<AlignedSummaryResponse>;
+  moveBudget(input: PlanMove): Promise<void>;
   updateMonthlyBudget(input: MonthlyBudgetUpdate): Promise<void>;
   syncRecurringBudgets(
     input: RecurringMonth
@@ -157,7 +159,7 @@ export interface LMClient {
 
 export interface ServerLMClient extends Omit<
   LMClient,
-  "updateMonthlyBudget" | "syncRecurringBudgets"
+  "moveBudget" | "updateMonthlyBudget" | "syncRecurringBudgets"
 > {
   upsertBudget(input: UpsertBudgetBody): Promise<void>;
   triggerPlaidFetch(): Promise<
@@ -567,6 +569,8 @@ export function createRemoteClient(connectionId: string): LMClient {
     getBalanceHistory: () => remoteRequest(connectionId, "balance-history"),
     getBudgetSummary: (year, month) =>
       remoteRequest(connectionId, `budget-summary?year=${year}&month=${month}`),
+    moveBudget: (input) =>
+      remoteRequest(connectionId, "budget-summary", "PATCH", input),
     updateMonthlyBudget: (input) =>
       remoteRequest(connectionId, "budget-summary", "PUT", input),
     syncRecurringBudgets: (input) =>
@@ -699,6 +703,14 @@ export const getBudgetSummary = (
     activeClient().getBudgetSummary(year, month)
   );
 
+export async function moveBudget(input: PlanMove) {
+  const client = activeClient();
+  try {
+    await client.moveBudget(input);
+  } finally {
+    if (client === _activeClient) invalidate(KEY.allBudgets);
+  }
+}
 export async function updateMonthlyBudget(input: MonthlyBudgetUpdate) {
   const client = activeClient();
   await client.updateMonthlyBudget(input);

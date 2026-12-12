@@ -46,15 +46,20 @@ export function SpendingCategoryRow({
   category,
   money,
   isChild,
+  forecast,
+  openPosted,
   review,
   editBudget,
 }: {
   category: SpendingCategory;
   money: (value: number | null) => string;
   isChild?: boolean;
+  forecast?: number | null;
+  openPosted?: () => void;
   review?: { count: number; open: () => void };
   editBudget?: MouseEventHandler<HTMLButtonElement>;
 }) {
+  const comparison = forecast === undefined ? category.amount : forecast;
   const isGroup = category.children !== undefined;
   return (
     <TableRow
@@ -121,7 +126,17 @@ export function SpendingCategoryRow({
         )}
       </TableCell>
       <TableCell className="py-0 pr-2 pl-1.5 text-right text-xs tabular-nums sm:text-sm">
-        {money(category.amount)}
+        {openPosted ? (
+          <button
+            className="min-h-10 underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-current"
+            aria-label={`View ${category.label} transactions, ${money(category.amount)} posted`}
+            onClick={openPosted}
+          >
+            {money(category.amount)}
+          </button>
+        ) : (
+          money(category.amount)
+        )}
         {category.upcoming > 0 && (
           <div className="pb-1 text-xs font-normal text-muted-foreground">
             <span className="@max-lg/main:block">Upcoming</span>{" "}
@@ -133,23 +148,30 @@ export function SpendingCategoryRow({
         className={cn(
           "py-0 pr-(--card-spacing) text-right text-xs tabular-nums sm:text-sm",
           category.planned !== null &&
-            category.amount > category.planned &&
+            comparison !== null &&
+            comparison > category.planned &&
             "text-negative"
         )}
       >
         {money(
-          category.planned === null ? null : category.planned - category.amount
+          forecast !== undefined
+            ? forecast
+            : category.planned === null
+              ? null
+              : category.planned - category.amount
         )}
-        {category.upcoming > 0 && category.planned !== null && (
-          <div className="pb-1 text-xs font-normal text-muted-foreground">
-            <span className="@max-lg/main:block">Available</span>{" "}
-            {money(
-              Math.round(
-                (category.planned - category.amount - category.upcoming) * 100
-              ) / 100
-            )}
-          </div>
-        )}
+        {forecast === undefined &&
+          category.upcoming > 0 &&
+          category.planned !== null && (
+            <div className="pb-1 text-xs font-normal text-muted-foreground">
+              <span className="@max-lg/main:block">Available</span>{" "}
+              {money(
+                Math.round(
+                  (category.planned - category.amount - category.upcoming) * 100
+                ) / 100
+              )}
+            </div>
+          )}
       </TableCell>
     </TableRow>
   );
