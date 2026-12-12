@@ -128,6 +128,7 @@ export function CategoryPicker({
   saving,
   disabled,
   appearance = "cell",
+  showIcon = appearance === "field",
   ariaLabel,
 }: {
   categoryId: number | null;
@@ -137,6 +138,7 @@ export function CategoryPicker({
   onChange: (categoryId: number | null) => void | false;
   saving?: boolean;
   disabled?: boolean;
+  showIcon?: boolean;
   appearance?: "cell" | "field";
   ariaLabel?: string;
 }) {
@@ -195,7 +197,7 @@ export function CategoryPicker({
           (saving || (disabled && appearance !== "field")) && "opacity-60"
         )}
       >
-        {appearance === "field" && selected && selected.id > 0 && (
+        {showIcon && selected && selected.id > 0 && (
           <span
             aria-hidden="true"
             className="grid size-6 shrink-0 place-items-center rounded-full bg-item-tint text-(--item-color)"
