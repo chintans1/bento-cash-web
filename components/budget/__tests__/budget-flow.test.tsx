@@ -141,7 +141,7 @@ describe("BudgetFlow add category", () => {
     expect(html).toContain("Upcoming");
     expect(html).toContain("Available");
     expect(html).toContain("$500.00");
-    expect(html).toContain("Copy last month");
+    expect(html).not.toContain("Copy last month");
   });
 });
 

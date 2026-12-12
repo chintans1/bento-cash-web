@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { AlignedSummaryResponse } from "../client";
 import {
   formatEditableBudgetAmount,
-  previousPlans,
   monthlyBudgetAmount,
   monthlyBudgetOccurrence,
   previewBudgetAmount,
@@ -306,37 +305,4 @@ describe("previewBudgetAmount", () => {
     expect(updated.categories[0].totals.budgeted).toBe(100);
     expect(updated.categories[1].totals.budgeted).toBe(350);
   });
-});
-
-it("copies only changed monthly amounts in the primary currency to eligible categories", () => {
-  const summary: AlignedSummaryResponse = {
-    aligned: true,
-    categories: [1, 2, 3, 4, 5].map((id) =>
-      categoryWith({
-        category_id: id,
-        occurrences: [
-          decemberOccurrence({
-            budgeted: id === 1 ? 0 : 100,
-            budgeted_currency: id === 3 ? "eur" : "usd",
-          }),
-        ],
-      })
-    ),
-  };
-  const amounts = new Map([
-    [1, null],
-    [2, 100],
-    [3, null],
-    [4, 75],
-  ]);
-  expect(previousPlans(summary, 2026, 12, "USD", amounts)).toEqual(
-    new Map([
-      [1, 0],
-      [4, 100],
-    ])
-  );
-  expect(previousPlans(summary, 2026, 11, "usd", amounts).size).toBe(0);
-  expect(
-    previousPlans({ ...summary, aligned: false }, 2026, 12, "usd", amounts).size
-  ).toBe(0);
 });

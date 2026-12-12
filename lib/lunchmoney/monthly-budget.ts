@@ -131,28 +131,3 @@ export function previewBudgetAmount(
     ),
   };
 }
-
-export function previousPlans(
-  summary: AlignedSummaryResponse,
-  year: number,
-  month: number,
-  currency: string,
-  amounts: ReadonlyMap<number, number | null>
-) {
-  const plans = new Map<number, number>();
-  if (!summary.aligned) return plans;
-  for (const category of summary.categories) {
-    const id = category.category_id;
-    if (!amounts.has(id)) continue;
-    const occurrence = monthlyBudgetOccurrence(category, year, month);
-    if (
-      !occurrence ||
-      (occurrence.budgeted_currency &&
-        occurrence.budgeted_currency.toLowerCase() !== currency.toLowerCase())
-    )
-      continue;
-    const amount = monthlyBudgetAmount(category, occurrence);
-    if (amount !== null && amount !== amounts.get(id)) plans.set(id, amount);
-  }
-  return plans;
-}
