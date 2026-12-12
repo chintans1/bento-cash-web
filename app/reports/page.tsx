@@ -3,14 +3,17 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowUpRight } from "lucide-react";
+import { MonthSelector } from "@/components/month-selector";
+import { NetWorthPerformanceCard } from "@/components/accounts/net-worth-performance-card";
+import { useBalanceHistory } from "@/hooks/use-balance-history";
 import {
-  ArrowUpRight,
-  Banknote,
-  CalendarDays,
-  ListChecks,
-  PiggyBank,
-  Wallet,
-} from "lucide-react";
+  Select,
+  SelectContent,
+  SelectTrigger,
+  SelectValue,
+  SelectItem,
+} from "@/components/ui/select";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { MonthlyBarChart } from "@/components/reports/monthly-bar-chart";
 import { PlanReport } from "@/components/reports/plan-report";
@@ -21,7 +24,7 @@ import {
 import { EmptyBreakdown, ReportMetric } from "@/components/reports/report-ui";
 import { SpendingPaceReport } from "@/components/reports/spending-pace-report";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CompositionBar } from "@/components/ui/composition-bar";
+
 import { PageHeader } from "@/components/ui/page-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,9 +37,10 @@ import {
   lastFullMonths,
   monthKeyOf,
   prevMonthOf,
+  nextMonthOf,
 } from "@/lib/date-utils";
 import { formatCurrency } from "@/lib/format";
-import { categoryColor } from "@/lib/lunchmoney/category-colors";
+
 import {
   compareIncome,
   compareSpending,
@@ -50,39 +54,13 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 const reports = [
-  {
-    value: "cash-flow",
-    label: "Cash flow",
-    question: "How much did I keep?",
-    icon: PiggyBank,
-  },
-  {
-    value: "spending",
-    label: "Spending",
-    question: "Where did it go?",
-    icon: Wallet,
-  },
-  {
-    value: "income",
-    label: "Income",
-    question: "Where did it come from?",
-    icon: Banknote,
-  },
-  {
-    value: "pace",
-    label: "Spending pace",
-    question: "How is this month going?",
-    icon: CalendarDays,
-  },
-  {
-    value: "plan",
-    label: "Plan vs. actual",
-    question: "Did I stay on budget?",
-    icon: ListChecks,
-  },
+  { value: "cash-flow", label: "Cash flow" },
+  { value: "spending", label: "Spending" },
+  { value: "income", label: "Income" },
+  { value: "plan", label: "Budget vs. actual" },
+  { value: "net-worth", label: "Net worth" },
 ] as const;
-
-type Report = (typeof reports)[number]["value"];
+type Report = (typeof reports)[number]["value"] | "pace";
 
 const ranges = [
   { value: 1, label: "1 month" },
@@ -115,13 +93,40 @@ function MonthlyDetails({
   const money = (value: number) => formatCurrency(value, currency, true);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs tabular-nums">
+      <ul className="divide-y sm:hidden">
+        {months.toReversed().map((m) => (
+          <li key={m.key}>
+            <Link
+              href={`/transactions?month=${m.key}`}
+              className="block py-3 tabular-nums"
+            >
+              <span className="flex justify-between gap-2 font-medium">
+                <span className="inline-flex items-center gap-1">
+                  {m.label}
+                  <ArrowUpRight aria-hidden className="size-3" />
+                </span>
+                <span
+                  className={m.saved < 0 ? "text-negative" : "text-positive"}
+                >
+                  {money(m.saved)}
+                  {m.income > 0 ? " · " + m.savingsRate.toFixed(1) + "%" : ""}
+                </span>
+              </span>
+              <span className="mt-1 flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground">
+                <span>Income {money(m.income)}</span>
+                <span>Spending {money(m.spend)}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <table className="hidden w-full text-left whitespace-nowrap tabular-nums sm:table">
         <thead className="text-muted-foreground">
           <tr>
             <th scope="col" className="py-2 pr-3 font-medium">
               Month
             </th>
-            {["Income", "Spending", "Saved"].map((label) => (
+            {["Income", "Spending", "Saved", "Savings rate"].map((label) => (
               <th
                 key={label}
                 scope="col"
@@ -157,6 +162,9 @@ function MonthlyDetails({
               >
                 {money(month.saved)}
               </td>
+              <td className="pl-3 text-right">
+                {month.income > 0 ? month.savingsRate.toFixed(1) + "%" : "—"}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -165,130 +173,16 @@ function MonthlyDetails({
   );
 }
 
-function CashAllocation({
-  income,
-  spend,
-  saved,
-  currency,
-  categories,
-  range,
-}: {
-  income: number;
-  spend: number;
-  saved: number;
-  currency: string;
-  categories: ReturnType<typeof compareSpending>;
-  range: number;
-}) {
-  const largest = categories.filter(({ amount }) => amount > 0).slice(0, 4);
-  const other = spend - largest.reduce((total, row) => total + row.amount, 0);
-  const destinations = [
-    ...largest.map(({ key, name, amount }) => ({
-      id: key,
-      name,
-      amount,
-      color: categoryColor(name),
-    })),
-    ...(other >= 0.005
-      ? [
-          {
-            id: "other",
-            name: "Other spending",
-            amount: other,
-            color: "var(--muted-foreground)",
-          },
-        ]
-      : []),
-  ];
-  const segments = [
-    {
-      id: "Covered by income",
-      amount: Math.min(spend, income),
-      color: "var(--cat-2)",
-    },
-    { id: "Saved", amount: Math.max(saved, 0), color: "var(--positive)" },
-    {
-      id: "Spent beyond income",
-      amount: Math.max(-saved, 0),
-      color: "var(--negative)",
-    },
-  ].filter(({ amount }) => amount > 0);
+function WealthReport({ scope }: { scope: string | null }) {
+  const { accounts, primaryCurrency } = useAppData();
+  const { history, error } = useBalanceHistory(scope);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Where the money went</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <CompositionBar
-          segments={segments.map(({ id, amount, color }) => ({
-            id,
-            color,
-            percent: (amount / Math.max(income, spend)) * 100,
-          }))}
-        />
-        <ul className="flex flex-wrap gap-x-5 gap-y-2">
-          {segments.map(({ id, amount, color }) => (
-            <li key={id} className="flex items-center gap-2 text-xs">
-              <span
-                aria-hidden="true"
-                className="size-2 rounded-full bg-(--allocation-color)"
-                style={{ "--allocation-color": color } as React.CSSProperties}
-              />
-              <span className="text-muted-foreground">{id}</span>
-              <strong className="tabular-nums">
-                {formatCurrency(amount, currency, true)}
-              </strong>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-      {destinations.length > 0 && (
-        <CardContent className="space-y-3 border-t border-border pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold">Where spending went</h3>
-            <Link
-              href={`/reports?report=spending&range=${range}`}
-              className="inline-flex items-center gap-1 rounded-sm text-xs font-medium underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              Spending breakdown{" "}
-              <ArrowUpRight aria-hidden="true" className="size-3" />
-            </Link>
-          </div>
-          <CompositionBar
-            segments={destinations.map(({ id, amount, color }) => ({
-              id,
-              color,
-              percent: (amount / spend) * 100,
-            }))}
-          />
-          <dl className="divide-y divide-border">
-            {destinations.map(({ id, name, amount, color }) => (
-              <div
-                key={id}
-                className="flex items-center justify-between gap-3 py-2 text-xs"
-              >
-                <dt className="flex min-w-0 items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="size-2 shrink-0 rounded-full bg-(--allocation-color)"
-                    style={
-                      { "--allocation-color": color } as React.CSSProperties
-                    }
-                  />
-                  <span className="wrap-anywhere">{name}</span>
-                </dt>
-                <dd className="flex shrink-0 gap-3 tabular-nums">
-                  <span className="text-muted-foreground">
-                    {((amount / spend) * 100).toFixed(1)}%
-                  </span>
-                  <strong>{formatCurrency(amount, currency, true)}</strong>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </CardContent>
-      )}
-    </Card>
+    <NetWorthPerformanceCard
+      history={history}
+      error={error}
+      accounts={accounts}
+      primaryCurrency={primaryCurrency}
+    />
   );
 }
 
@@ -312,12 +206,14 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
     useAppData();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const active =
-    reports.find(({ value }) => value === searchParams.get("report"))?.value ??
-    "cash-flow";
+  const active: Report =
+    searchParams.get("report") === "pace"
+      ? "pace"
+      : (reports.find(({ value }) => value === searchParams.get("report"))
+          ?.value ?? "cash-flow");
   const range =
     ranges.find(({ value }) => String(value) === searchParams.get("range"))
-      ?.value ?? 3;
+      ?.value ?? 6;
   const group =
     searchParams.get("group") === "merchant" ? "merchant" : "category";
 
@@ -336,7 +232,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
   }
   const paceActive = active === "pace";
   const planActive = active === "plan";
-  const [planOffset, setPlanOffset] = useState(1);
+  const wealthActive = active === "net-worth";
   const [attempt, setAttempt] = useState(0);
   const today = new Date();
   const year = today.getFullYear();
@@ -344,11 +240,12 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
   const count = paceActive ? paceRange : range * 2;
   const history = useTransactionHistory(
     count,
-    planActive ? null : scope,
+    planActive || wealthActive ? null : scope,
     attempt
   );
-  const budgetPeriod =
-    planOffset === 0 ? { year, month } : prevMonthOf(year, month);
+  const [budgetPeriod, setBudgetPeriod] = useState(() =>
+    prevMonthOf(year, month)
+  );
   const currentMonth = useMonthTransactions(
     year,
     month,
@@ -358,7 +255,8 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
   const periodLabel = dateRange(periods.slice(-range));
   const previousLabel = dateRange(periods.slice(0, range));
   const data = (() => {
-    if (!history.months || paceActive) return null;
+    if (!history.months || paceActive || planActive || wealthActive)
+      return null;
     const months = history.months.slice(-range);
     const previous = history.months.slice(0, range);
     return {
@@ -368,12 +266,15 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
         periods.slice(0, range),
         categoryMap
       ),
-      spending: compareSpending(
-        months.flat(),
-        previous.flat(),
-        categoryMap,
-        active === "spending" ? group : "category"
-      ),
+      spending:
+        active === "income"
+          ? []
+          : compareSpending(
+              months.flat(),
+              previous.flat(),
+              categoryMap,
+              active === "spending" ? group : "category"
+            ),
       income:
         active === "income"
           ? compareIncome(months.flat(), previous.flat(), categoryMap)
@@ -392,81 +293,117 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
           categoryMap
         )
       : null;
-  const fail = error || history.error || (paceActive && currentMonth.error);
+  const fail = history.error || (paceActive && currentMonth.error);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-page-gap">
-      <PageHeader title="Reports" />
-      <nav
-        aria-label="Reports"
-        className="grid grid-cols-2 gap-2 lg:grid-cols-5"
-      >
-        {reports.map(({ value, label, question, icon: Icon }) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={active === value}
-            onClick={() => setReportParam("report", value)}
-            className={cn(
-              "flex min-h-16 items-start gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              active === value
-                ? "border-primary bg-primary/10"
-                : "border-border bg-card hover:bg-muted"
-            )}
-          >
-            <Icon
-              aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+    <div>
+      <PageHeader
+        title="Reports"
+        actions={
+          planActive ? (
+            <MonthSelector
+              {...budgetPeriod}
+              onToday={() => setBudgetPeriod({ year, month })}
+              onPrev={() =>
+                setBudgetPeriod(
+                  prevMonthOf(budgetPeriod.year, budgetPeriod.month)
+                )
+              }
+              onNext={() =>
+                setBudgetPeriod(
+                  nextMonthOf(budgetPeriod.year, budgetPeriod.month)
+                )
+              }
             />
-            <span>
-              <span className="block text-sm font-semibold">{label}</span>
-              <span className="block text-xs text-muted-foreground">
-                {question}
-              </span>
-            </span>
-          </button>
-        ))}
-      </nav>
-
-      {!paceActive && !planActive && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm">
-            <p className="font-medium">{periodLabel}</p>
-            <p className="text-xs text-muted-foreground">
-              Compared with {previousLabel}
-            </p>
+          ) : wealthActive || paceActive ? undefined : (
+            <SegmentedControl
+              label="Report period"
+              options={ranges}
+              value={range}
+              onChange={(v) => setReportParam("range", String(v))}
+              className="[&_button]:px-2"
+            />
+          )
+        }
+      />
+      <div className="space-y-page-gap">
+        <nav
+          aria-label="Reports"
+          className="hidden gap-6 border-b @2xl/main:flex"
+        >
+          {reports.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={(paceActive ? "spending" : active) === value}
+              onClick={() => setReportParam("report", value)}
+              className="-mb-px border-b-2 border-transparent pt-1 pb-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-pressed:border-sidebar-primary aria-pressed:text-foreground"
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="@2xl/main:hidden">
+          <Select
+            items={[...reports]}
+            value={paceActive ? "spending" : active}
+            onValueChange={(v) => v && setReportParam("report", v)}
+          >
+            <SelectTrigger aria-label="Report" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {reports.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {!planActive && !wealthActive && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {paceActive ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  Compare with
+                </span>
+                <SegmentedControl
+                  className="[&_button]:px-1.5"
+                  label="Spending pace baseline"
+                  options={paceRanges}
+                  value={paceRange}
+                  onChange={(v) => setReportParam("baseline", String(v))}
+                />
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <h2 className="text-sm font-medium">{periodLabel}</h2>
+                <span className="text-xs text-muted-foreground">
+                  vs. {previousLabel}
+                </span>
+              </div>
+            )}
+            {(active === "spending" || paceActive) && (
+              <SegmentedControl
+                label="Spending view"
+                options={[
+                  { value: "spending", label: "Breakdown" },
+                  { value: "pace", label: "This month’s pace" },
+                ]}
+                value={active}
+                onChange={(v) => setReportParam("report", v)}
+              />
+            )}
           </div>
-          <SegmentedControl
-            label="Report period"
-            options={ranges}
-            value={range}
-            onChange={(value) => setReportParam("range", String(value))}
-          />
-        </div>
-      )}
-      {paceActive && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium">Compare with</p>
-          <SegmentedControl
-            label="Spending pace baseline"
-            options={paceRanges}
-            value={paceRange}
-            onChange={(value) => setReportParam("baseline", String(value))}
-          />
-        </div>
-      )}
-
-      {planActive && !error && !loading ? (
-        <>
-          <SegmentedControl
-            label="Budget month"
-            options={[
-              { value: 1, label: "Last month" },
-              { value: 0, label: "This month" },
-            ]}
-            value={planOffset}
-            onChange={setPlanOffset}
-          />
+        )}
+        {error ? (
+          <p role="alert">Couldn’t load report data.</p>
+        ) : loading ? (
+          <Skeleton className="h-72" />
+        ) : wealthActive ? (
+          <WealthReport scope={scope} />
+        ) : planActive ? (
           <PlanReport
             key={monthKeyOf(budgetPeriod.year, budgetPeriod.month)}
             {...budgetPeriod}
@@ -474,68 +411,70 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
             categories={categoryMap}
             groups={catGroups}
           />
-        </>
-      ) : fail ? (
-        <Card>
-          <CardContent className="space-y-3">
-            <p role="alert">Couldn’t load transactions for this report.</p>
-            {history.error && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setAttempt((current) => current + 1)}
-              >
-                Try again
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      ) : loading || (paceActive ? !pace : !data) ? (
-        <Skeleton aria-label="Loading report" className="h-72 rounded-2xl" />
-      ) : paceActive && pace ? (
-        <Card>
-          <CardContent>
-            <SpendingPaceReport
-              pace={pace}
+        ) : fail ? (
+          <Card>
+            <CardContent className="space-y-3">
+              <p role="alert">Couldn’t load transactions for this report.</p>
+              {history.error && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setAttempt((current) => current + 1)}
+                >
+                  Try again
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        ) : (paceActive ? !pace : !data) ? (
+          <Skeleton aria-label="Loading report" className="h-72 rounded-2xl" />
+        ) : paceActive && pace ? (
+          <Card>
+            <CardContent>
+              <SpendingPaceReport
+                pace={pace}
+                currency={primaryCurrency}
+                baselineLabel={
+                  paceRange === 1
+                    ? formatMonthKey(
+                        monthKeyOf(periods[0].year, periods[0].month)
+                      )
+                    : undefined
+                }
+                today={`${monthKeyOf(year, month)}-${String(today.getDate()).padStart(2, "0")}`}
+              />
+            </CardContent>
+          </Card>
+        ) : (
+          data && (
+            <PeriodReport
+              data={data}
+              report={active}
               currency={primaryCurrency}
-              baselineLabel={
-                paceRange === 1
-                  ? formatMonthKey(
-                      monthKeyOf(periods[0].year, periods[0].month)
-                    )
-                  : undefined
-              }
-              today={`${monthKeyOf(year, month)}-${String(today.getDate()).padStart(2, "0")}`}
+              key={active + group + range}
+              group={group}
+              onGroupChange={(value) => setReportParam("group", value)}
             />
-          </CardContent>
-        </Card>
-      ) : (
-        data && (
-          <PeriodReport
-            data={data}
-            report={active}
-            currency={primaryCurrency}
-            previousLabel={previousLabel}
-            group={group}
-            onGroupChange={(value) => setReportParam("group", value)}
-          />
-        )
-      )}
-      <details className="text-xs text-muted-foreground">
-        <summary className="w-fit cursor-pointer rounded-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-          How these numbers are calculated
-        </summary>
-        <p className="mt-2 max-w-prose leading-relaxed">
-          Income and spending use posted transaction amounts in your budget
-          currency. Categories excluded from totals are left out, along with
-          pending and deleted transactions. Saved is income minus spending. For
-          payroll investments and withholding, see{" "}
-          <Link href="/budget" className="underline underline-offset-2">
-            Budget
-          </Link>
-          .
-        </p>
-      </details>
+          )
+        )}
+        {!planActive && !wealthActive && (
+          <details className="text-xs text-muted-foreground">
+            <summary className="w-fit cursor-pointer rounded-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              How these numbers are calculated
+            </summary>
+            <p className="mt-2 max-w-prose leading-relaxed">
+              Income and spending use posted transaction amounts in your budget
+              currency. Categories excluded from totals are left out, along with
+              pending and deleted transactions. Saved is income minus spending.
+              For payroll investments and withholding, see{" "}
+              <Link href="/budget" className="underline underline-offset-2">
+                Budget
+              </Link>
+              .
+            </p>
+          </details>
+        )}
+      </div>
     </div>
   );
 }
@@ -544,7 +483,6 @@ function PeriodReport({
   data,
   report,
   currency,
-  previousLabel,
   group,
   onGroupChange,
 }: {
@@ -556,7 +494,6 @@ function PeriodReport({
   };
   report: Report;
   currency: string;
-  previousLabel: string;
   group: "category" | "merchant";
   onGroupChange: (group: "category" | "merchant") => void;
 }) {
@@ -571,92 +508,111 @@ function PeriodReport({
   const savedChange = incomeChange - spendChange;
   const money = (value: number) => formatCurrency(value, currency, true);
   const isIncome = report === "income";
-  const biggest = data.spending.reduce<
-    (typeof data.spending)[number] | undefined
-  >(
-    (best, row) =>
-      !best ||
-      Math.abs(row.amount - row.previous) >
-        Math.abs(best.amount - best.previous)
-        ? row
-        : best,
-    undefined
-  );
-  const hasActivity = current.some(
-    (month) => month.income > 0 || month.spend > 0
-  );
+
+  const cash = report === "cash-flow";
+  const amount = isIncome ? income : spend;
+  const rows = isIncome ? data.income : data.spending;
+  const hasActivity = current.some((m) => m.income !== 0 || m.spend !== 0);
+  const rate = income > 0 ? ((saved / income) * 100).toFixed(1) + "%" : "—";
+  const comparison = isIncome ? incomeChange : spendChange;
   return (
     <>
       <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">
-            {report === "cash-flow"
-              ? hasActivity
-                ? saved < 0
-                  ? `You spent ${money(-saved)} more than you received`
-                  : `You kept ${money(saved)}`
-                : "No cash flow for this period"
-              : isIncome
-                ? `${money(income)} received`
-                : `${money(spend)} spent`}
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {report === "cash-flow"
-              ? Math.abs(savedChange) < 0.005
-                ? "Savings were unchanged"
-                : amountChange(savedChange, currency) + " saved"
-              : amountChange(
-                  isIncome ? incomeChange : spendChange,
-                  currency
-                )}{" "}
-            compared with {previousLabel}.
-          </p>
-        </CardHeader>
-        <CardContent>
-          {report === "cash-flow" ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <ReportMetric
-                label="Income"
-                value={money(income)}
-                note={amountChange(incomeChange, currency)}
-              />
-              <ReportMetric
-                label="Spending"
-                value={money(spend)}
-                note={amountChange(spendChange, currency)}
-              />
-              <ReportMetric
-                label="Savings rate"
-                value={
-                  income > 0 ? `${((saved / income) * 100).toFixed(1)}%` : "—"
-                }
-                note="Saved ÷ income"
-                tone={saved < 0 ? "negative" : "positive"}
-              />
+        <CardContent className="space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+            <div>
+              <h2 className="text-sm font-medium text-muted-foreground">
+                {cash
+                  ? "Net cash flow"
+                  : isIncome
+                    ? "Total income"
+                    : "Total spending"}
+              </h2>
+              <p
+                className={cn(
+                  "mt-1 text-3xl font-semibold tabular-nums",
+                  cash && saved < 0 && "text-negative"
+                )}
+              >
+                {money(cash ? saved : amount)}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {amountChange(cash ? savedChange : comparison, currency)}
+                {cash && income > 0 && (
+                  <span className="@2xl/main:hidden">
+                    {" "}
+                    · {rate} savings rate
+                  </span>
+                )}
+              </p>
             </div>
-          ) : !isIncome &&
-            biggest &&
-            Math.abs(biggest.amount - biggest.previous) >= 0.01 ? (
-            <p className="text-sm">
-              <strong>{biggest.name}</strong> had the biggest change:{" "}
-              {amountChange(biggest.amount - biggest.previous, currency)}.
-            </p>
-          ) : null}
+            <div className="flex flex-wrap gap-x-5 gap-y-3 @2xl/main:gap-x-8">
+              {cash ? (
+                <>
+                  <ReportMetric
+                    label="Income"
+                    color="var(--sidebar-primary)"
+                    value={money(income)}
+                    note={amountChange(incomeChange, currency)}
+                  />
+                  <ReportMetric
+                    label="Spending"
+                    color="var(--series-1)"
+                    value={money(spend)}
+                    note={amountChange(spendChange, currency)}
+                  />
+                  <div className="hidden @2xl/main:block">
+                    <ReportMetric label="Savings rate" value={rate} />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <ReportMetric
+                    label="Monthly average"
+                    value={money(amount / current.length)}
+                  />
+                  <ReportMetric
+                    label={
+                      isIncome
+                        ? "Top source"
+                        : group === "merchant"
+                          ? "Top merchant"
+                          : "Top category"
+                    }
+                    value={rows[0]?.amount > 0 ? rows[0].name : "—"}
+                    note={
+                      rows[0]?.amount > 0 ? money(rows[0].amount) : undefined
+                    }
+                  />
+                </>
+              )}
+            </div>
+          </div>
+          {hasActivity &&
+          (cash || current.some((m) => (isIncome ? m.income : m.spend))) ? (
+            <MonthlyBarChart
+              data={current}
+              previous={previous}
+              dataKey={cash ? "both" : isIncome ? "income" : "spend"}
+              currency={currency}
+            />
+          ) : (
+            <EmptyBreakdown>
+              No {cash ? "cash flow" : isIncome ? "income" : "spending"} in this
+              period.
+            </EmptyBreakdown>
+          )}
+          {!cash && hasActivity && (
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">
+                Monthly totals
+              </summary>
+              <MonthlyDetails months={current} currency={currency} />
+            </details>
+          )}
         </CardContent>
       </Card>
-
-      {report === "cash-flow" && hasActivity && (
-        <CashAllocation
-          income={income}
-          spend={spend}
-          saved={saved}
-          currency={currency}
-          categories={data.spending}
-          range={current.length}
-        />
-      )}
-
-      {report === "cash-flow" ? (
+      {cash ? (
         <Card>
           <CardHeader>
             <CardTitle>Month by month</CardTitle>
@@ -665,66 +621,47 @@ function PeriodReport({
             <MonthlyDetails months={current} currency={currency} />
           </CardContent>
         </Card>
-      ) : (
-        <div className="grid items-start gap-page-gap xl:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {isIncome ? "Income by source" : "Spending breakdown"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {!isIncome && (
-                <SegmentedControl
-                  label="Group spending by"
-                  value={group}
-                  onChange={onGroupChange}
-                  options={[
-                    { value: "category", label: "Category" },
-                    { value: "merchant", label: "Merchant" },
-                  ]}
-                />
-              )}
-              <ReportBreakdown
-                rows={isIncome ? data.income : data.spending}
-                currency={currency}
-                previousLabel={previousLabel}
-                periodStart={current[0].key}
-                total={isIncome ? income : spend}
-                kind={isIncome ? "source" : group}
+      ) : null}
+      <Card>
+        <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle>
+            {isIncome
+              ? "Income by source"
+              : cash
+                ? "Where your money went"
+                : "Spending breakdown"}
+          </CardTitle>
+          {cash ? (
+            <Link
+              className="text-sm text-sidebar-primary hover:underline"
+              href={`/reports?report=spending&range=${current.length}`}
+            >
+              Explore spending
+            </Link>
+          ) : (
+            !isIncome && (
+              <SegmentedControl
+                label="Group spending by"
+                value={group}
+                onChange={onGroupChange}
+                options={[
+                  { value: "category", label: "Category" },
+                  { value: "merchant", label: "Merchant" },
+                ]}
               />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {isIncome ? "Monthly income" : "Monthly spending"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {(isIncome ? income : spend) > 0 ? (
-                <MonthlyBarChart
-                  data={current}
-                  dataKey={isIncome ? "income" : "spend"}
-                  label={isIncome ? "Income" : "Spending"}
-                  color="var(--primary)"
-                  currency={currency}
-                />
-              ) : (
-                <EmptyBreakdown>
-                  No {isIncome ? "income" : "spending"} in this period.
-                </EmptyBreakdown>
-              )}
-              <details className="mt-4">
-                <summary className="w-fit cursor-pointer rounded-sm text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                  View monthly totals
-                </summary>
-                <MonthlyDetails months={current} currency={currency} />
-              </details>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            )
+          )}
+        </CardHeader>
+        <CardContent>
+          <ReportBreakdown
+            rows={rows}
+            currency={currency}
+            periodStart={current[0].key}
+            total={amount}
+            kind={isIncome ? "source" : cash ? "category" : group}
+          />
+        </CardContent>
+      </Card>
     </>
   );
 }
