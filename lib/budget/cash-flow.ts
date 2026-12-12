@@ -17,22 +17,16 @@ import {
 } from "./payroll";
 import { paycheckNet, round, type SalaryPlan } from "./schema";
 
-export function salaryCashFlow(
-  plan: SalaryPlan,
-  year: number,
-  month: number,
+export function postedSpending(
   transactions: Transaction[],
   categories: Map<number, CategoryInfo>,
-  budget?: AlignedSummaryResponse,
-  through?: string,
-  categoryGroups: CategoryGroupEntry[] = []
+  paycheckCategoryId: number | null,
+  through?: string
 ) {
-  const checks = paychecksInMonth(plan, year, month);
-  const priorChecks = checksBeforeMonth(plan, year, month);
-  const payroll = projectPayroll(plan, year, checks, priorChecks);
   let recordedPay = 0;
   const payDates = new Set<string>();
   const spendingByCategory = new Map<number, number>();
+  const uncategorized: Transaction[] = [];
   for (const tx of transactions) {
     if (
       tx.is_pending ||
@@ -44,8 +38,8 @@ export function salaryCashFlow(
     )
       continue;
     if (
-      plan.paycheckCategoryId != null &&
-      tx.category_id === plan.paycheckCategoryId &&
+      paycheckCategoryId != null &&
+      tx.category_id === paycheckCategoryId &&
       tx.to_base < 0
     ) {
       recordedPay -= tx.to_base;
@@ -61,12 +55,31 @@ export function salaryCashFlow(
     )
       continue;
     const categoryId = tx.category_id ?? UNCATEGORIZED_ID;
+    if (categoryId === UNCATEGORIZED_ID) uncategorized.push(tx);
     spendingByCategory.set(
       categoryId,
       (spendingByCategory.get(categoryId) ?? 0) + tx.to_base
     );
   }
 
+  return { recordedPay, payDates, spendingByCategory, uncategorized };
+}
+
+export function salaryCashFlow(
+  plan: SalaryPlan,
+  year: number,
+  month: number,
+  transactions: Transaction[],
+  categories: Map<number, CategoryInfo>,
+  budget?: AlignedSummaryResponse,
+  through?: string,
+  categoryGroups: CategoryGroupEntry[] = []
+) {
+  const checks = paychecksInMonth(plan, year, month);
+  const priorChecks = checksBeforeMonth(plan, year, month);
+  const payroll = projectPayroll(plan, year, checks, priorChecks);
+  const { recordedPay, payDates, spendingByCategory, uncategorized } =
+    postedSpending(transactions, categories, plan.paycheckCategoryId, through);
   const budgetByCategory = new Map<
     number,
     { budgeted: number | null; recurring: number; remaining: number }
@@ -129,6 +142,12 @@ export function salaryCashFlow(
   let recurring = 0;
   let recurringRemaining = 0;
   let unplannedSpending = 0;
+  const unplannedIds = new Set<number>();
+  function addUnplanned(row: SpendingRow) {
+    if (row.id === UNCATEGORIZED_ID || row.amount <= 0) return;
+    unplannedIds.add(row.id);
+    unplannedSpending += row.amount;
+  }
   const hasBudget = [...budgetByCategory.values()].some(
     ({ budgeted }) => budgeted !== null
   );
@@ -156,8 +175,7 @@ export function salaryCashFlow(
         amount += child.amount;
         if (child.planned !== null)
           childrenPlanned = (childrenPlanned ?? 0) + child.planned;
-        else if (allocation?.budgeted == null)
-          unplannedSpending += child.amount;
+        else if (allocation?.budgeted == null) addUnplanned(child);
         childrenExpected += childBudget?.recurring ?? 0;
         childrenRemaining += childRemaining;
         childrenProjected += Math.max(
@@ -177,7 +195,7 @@ export function salaryCashFlow(
       }
     }
     if (row?.planned == null && (!children || allocation?.budgeted == null)) {
-      unplannedSpending += row?.amount ?? 0;
+      if (row) addUnplanned(row);
     }
     spending += amount;
     plannedSpending += planned ?? 0;
@@ -278,6 +296,8 @@ export function salaryCashFlow(
         : null,
     recordedInvestment,
     spendingCategories,
+    uncategorized,
+    unplannedIds,
     actualSavingsRate:
       actualSavings !== null && recordedGross > 0
         ? actualSavings / recordedGross

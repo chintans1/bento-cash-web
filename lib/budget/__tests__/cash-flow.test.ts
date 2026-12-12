@@ -670,3 +670,25 @@ describe("salary cash flow", () => {
     });
   });
 });
+
+it("separates posted uncategorized expenses from categories missing plans", () => {
+  const expense = tx({ to_base: 18 });
+  const flow = salaryCashFlow(
+    DEMO_SALARY_PLAN,
+    2026,
+    11,
+    [
+      expense,
+      tx({ to_base: 25, category_id: 9 }),
+      tx({ to_base: -5, category_id: 9 }),
+      tx({ to_base: 40, is_pending: true }),
+      tx({ to_base: -50 }),
+      tx({ to_base: 14, is_split_parent: true }),
+    ],
+    categories
+  );
+  expect(flow.uncategorized).toEqual([expense]);
+  expect(flow.unplannedIds).toEqual(new Set([9]));
+  expect(flow.unplannedSpending).toBe(20);
+  expect(flow.spending).toBe(38);
+});
