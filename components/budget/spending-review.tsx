@@ -1,7 +1,7 @@
-import { SplitEditor } from "@/components/transactions/split-editor";
+import Link from "next/link";
 import { useAppData } from "@/hooks/use-app-data";
-import { useAuth } from "@/hooks/use-auth";
-import { Input } from "@/components/ui/input";
+import { formatShortDate } from "@/lib/format";
+import { categoryFilterIds } from "@/lib/lunchmoney/analytics";
 import { postedSpending } from "@/lib/budget/cash-flow";
 import { useMemo, useState } from "react";
 import type { MonthTransactions } from "@/hooks/use-month-transactions";
@@ -27,6 +27,7 @@ export type ReviewData = {
 export function SpendingReview({
   review: { ledger, categories },
   category,
+  monthKey,
   through,
   paycheck,
   refreshBudget,
@@ -34,6 +35,7 @@ export function SpendingReview({
   close,
 }: {
   review: ReviewData;
+  monthKey: string;
   category: { id: number; label: string };
   through?: string;
   paycheck: number | null;
@@ -42,17 +44,10 @@ export function SpendingReview({
   close: () => void;
 }) {
   const [limit, setLimit] = useState(15);
-  const { categoryMap, catGroups, tags, recurringItems } = useAppData();
-  const { isDemo } = useAuth();
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState("new");
-  const [split, setSplit] =
-    useState<MonthTransactions["transactions"][number]>();
-  const transactions = useMemo(() => {
-    const ids = new Set([category.id]);
-    catGroups
-      .find((g) => g.groupId === category.id)
-      ?.items.forEach((item) => ids.add(item.id));
+  const { categoryMap, catGroups } = useAppData();
+  const { transactions, total } = useMemo(() => {
+    const ids = categoryFilterIds(catGroups, category.id);
+    let total = 0;
     const rows: MonthTransactions["transactions"] = [];
     postedSpending(
       ledger.transactions,
@@ -60,10 +55,16 @@ export function SpendingReview({
       paycheck,
       through,
       (tx, id) => {
-        if (ids.has(id)) rows.push(tx);
+        if (ids.has(id)) {
+          rows.push(tx);
+          total += tx.to_base;
+        }
       }
     );
-    return rows;
+    return {
+      transactions: rows.sort((a, b) => b.date.localeCompare(a.date)),
+      total,
+    };
   }, [
     category.id,
     ledger.transactions,
@@ -72,38 +73,11 @@ export function SpendingReview({
     paycheck,
     through,
   ]);
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    return transactions
-      .filter((tx) =>
-        [tx.payee, tx.notes, tx.date, tx.to_base]
-          .join(" ")
-          .toLowerCase()
-          .includes(term)
-      )
-      .sort((a, b) =>
-        sort === "amount"
-          ? b.to_base - a.to_base
-          : sort === "old"
-            ? a.date.localeCompare(b.date)
-            : b.date.localeCompare(a.date)
-      );
-  }, [transactions, query, sort]);
-  if (split)
-    return (
-      <SplitEditor
-        transaction={split}
-        categories={categories}
-        tags={tags}
-        recurringItems={recurringItems}
-        isDemo={isDemo}
-        onClose={() => setSplit(undefined)}
-        onCommitted={async () => {
-          refreshBudget();
-          await ledger.refresh();
-        }}
-      />
-    );
+  const params = new URLSearchParams({
+    month: monthKey,
+    category: String(category.id),
+  });
+  if (through) params.set("through", through);
   return (
     <Sheet
       open
@@ -112,79 +86,56 @@ export function SpendingReview({
       }}
     >
       <SheetContent className="bg-card data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
-        <SheetHeader>
+        <SheetHeader className="gap-1 border-b px-panel py-4 pr-14">
           <SheetTitle>{category.label}</SheetTitle>
-          <SheetDescription>
-            Posted transactions · Category changes save immediately.
+          <SheetDescription aria-live="polite">
+            {transactions.length}{" "}
+            {transactions.length === 1 ? "transaction" : "transactions"} ·{" "}
+            {money(total)}
           </SheetDescription>
-          <div className="flex gap-2">
-            <Input
-              aria-label="Search transactions"
-              placeholder="Search transactions"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setLimit(15);
-              }}
-            />
-            <select
-              className="rounded-lg bg-muted px-2 text-sm"
-              aria-label="Sort transactions"
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-            >
-              <option value="new">Newest</option>
-              <option value="old">Oldest</option>
-              <option value="amount">Largest</option>
-            </select>
-          </div>
         </SheetHeader>
-        <div className="min-h-0 overflow-y-auto px-panel pb-panel text-sm">
-          <p role="status">
-            {ledger.savingIds.size
-              ? "Saving…"
-              : filtered.length
-                ? filtered.length +
-                  " matched · " +
-                  money(filtered.reduce((sum, tx) => sum + tx.to_base, 0))
-                : "No matching transactions"}
-          </p>
-          {filtered.slice(0, limit).map((tx) => (
-            <div key={tx.id} className="space-y-2 border-b py-3">
-              <div className="flex justify-between gap-2">
-                <span className="wrap-anywhere">
-                  {tx.payee || "Transaction"} · {tx.date}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-panel text-sm">
+          {transactions.length === 0 && (
+            <p role="status" className="py-5 text-muted-foreground">
+              {ledger.savingIds.size
+                ? "Saving…"
+                : "No posted transactions left in this category."}
+            </p>
+          )}
+          {transactions.slice(0, limit).map((tx, i) => (
+            <div key={tx.id}>
+              {transactions[i - 1]?.date !== tx.date && (
+                <h3 className="border-b pt-4 pb-1.5 text-xs font-medium text-muted-foreground">
+                  <time dateTime={tx.date}>{formatShortDate(tx.date)}</time>
+                </h3>
+              )}
+              <div className="grid grid-cols-transaction-filter items-center gap-x-3 py-1.5 sm:flex">
+                <span className="min-w-0 font-medium wrap-anywhere sm:flex-1">
+                  {tx.payee || "Transaction"}
                 </span>
-                <span className="tabular-nums">{money(tx.to_base)}</span>
+                <span className="col-start-2 row-start-1 text-right tabular-nums sm:order-last sm:min-w-24">
+                  {money(tx.to_base)}
+                </span>
+                <div className="-ml-2 max-w-full min-w-0 justify-self-start sm:ml-0 sm:w-32">
+                  <CategoryPicker
+                    categoryName={
+                      categoryMap.get(tx.category_id ?? -1)?.name ??
+                      "Uncategorized"
+                    }
+                    ariaLabel={tx.payee || tx.date}
+                    categoryId={tx.category_id}
+                    options={categories}
+                    disabled={ledger.savingIds.has(tx.id)}
+                    onChange={(id) => {
+                      void ledger
+                        .update(tx.id, inlineCategoryPatch(tx, id))
+                        .then((ok) => {
+                          if (ok) refreshBudget();
+                        });
+                    }}
+                  />
+                </div>
               </div>
-              <CategoryPicker
-                appearance="field"
-                categoryName={
-                  categoryMap.get(tx.category_id ?? -1)?.name ?? "Uncategorized"
-                }
-                ariaLabel={tx.payee || tx.date}
-                categoryId={tx.category_id}
-                options={categories}
-                disabled={ledger.savingIds.has(tx.id)}
-                onChange={(id) => {
-                  void ledger
-                    .update(tx.id, inlineCategoryPatch(tx, id))
-                    .then((ok) => {
-                      if (ok) refreshBudget();
-                    });
-                }}
-              />
-              {!tx.is_group_parent &&
-                (tx.split_parent_id != null || tx.recurring_id == null) && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={ledger.savingIds.size > 0}
-                    onClick={() => setSplit(tx)}
-                  >
-                    {tx.split_parent_id != null ? "Edit split" : "Split"}
-                  </Button>
-                )}
               {ledger.errors.has(tx.id) && (
                 <p role="alert" className="text-negative">
                   Couldn’t save this category. Try again.
@@ -192,11 +143,19 @@ export function SpendingReview({
               )}
             </div>
           ))}
-          {filtered.length > limit && (
+          {transactions.length > limit && (
             <Button variant="ghost" onClick={() => setLimit((n) => n + 15)}>
               Show more
             </Button>
           )}
+        </div>
+        <div className="border-t px-panel py-2">
+          <Link
+            className="inline-flex min-h-10 items-center text-sm font-medium text-sidebar-primary underline-offset-4 hover:underline"
+            href={`/transactions?${params}`}
+          >
+            View in Transactions
+          </Link>
         </div>
       </SheetContent>
     </Sheet>

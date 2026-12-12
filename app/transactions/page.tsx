@@ -32,7 +32,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
 import { useMonthTransactions } from "@/hooks/use-month-transactions";
-import { computeTransactionSummary } from "@/lib/lunchmoney/analytics";
+import {
+  computeTransactionSummary,
+  categoryFilterIds,
+} from "@/lib/lunchmoney/analytics";
 import { UNCATEGORIZED, UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
@@ -148,6 +151,11 @@ function TransactionsPage() {
       ? through
       : null;
   const filterCatId = parseCategoryFilter(categoryParam);
+  const selectedCategoryIds = useMemo(
+    () =>
+      filterCatId === null ? null : categoryFilterIds(catGroups, filterCatId),
+    [catGroups, filterCatId]
+  );
   const accountParam = searchParams.get("account");
   const filterAccountId =
     accountParam && /^(cash|(manual|plaid)-\d+)$/.test(accountParam)
@@ -283,10 +291,10 @@ function TransactionsPage() {
         return false;
       }
       if (!matchesReviewFilter(tx, reviewFilter)) return false;
-      if (filterCatId === null) return true;
-      return filterCatId === UNCATEGORIZED_ID
-        ? tx.category_id == null
-        : tx.category_id === filterCatId;
+      return (
+        selectedCategoryIds === null ||
+        selectedCategoryIds.has(tx.category_id ?? UNCATEGORIZED_ID)
+      );
     });
 
     result.sort((a, b) => {
@@ -305,7 +313,7 @@ function TransactionsPage() {
   }, [
     transactions,
     query,
-    filterCatId,
+    selectedCategoryIds,
     filterAccountId,
     payeeParam,
     directionParam,
@@ -323,6 +331,17 @@ function TransactionsPage() {
   const categoryOptions = useMemo(
     () => buildCategoryOptions(catGroups),
     [catGroups]
+  );
+  const filterCategories = useMemo(
+    () => [
+      ...categoryOptions,
+      ...catGroups.flatMap(({ groupId, groupName }) =>
+        groupId !== null && groupName
+          ? [{ id: groupId, name: groupName, group: null }]
+          : []
+      ),
+    ],
+    [categoryOptions, catGroups]
   );
 
   const payeeSuggestions = usePayeeSuggestions(dataScopeKey);
@@ -396,8 +415,8 @@ function TransactionsPage() {
       const shouldReview = patch.status === "reviewed";
 
       const removesRow =
-        (filterCatId !== null &&
-          (newCatId ?? UNCATEGORIZED_ID) !== filterCatId) ||
+        (selectedCategoryIds !== null &&
+          !selectedCategoryIds.has(newCatId ?? UNCATEGORIZED_ID)) ||
         (reviewFilter === "unreviewed" && shouldReview);
       if (removesRow) {
         const next = current[index + 1] ?? current[index - 1];
@@ -416,7 +435,7 @@ function TransactionsPage() {
       void update(txId, patch);
       if (removesRow) return false;
     },
-    [filterCatId, monthKey, reviewFilter, update]
+    [selectedCategoryIds, monthKey, reviewFilter, update]
   );
 
   const handlePayeeChange = useCallback(
@@ -573,7 +592,7 @@ function TransactionsPage() {
             onQueryChange={setQuery}
             categoryId={filterCatId}
             accountId={filterAccountId}
-            categories={categoryOptions}
+            categories={filterCategories}
             accounts={accountOptions}
             onCategoryChange={setCategoryFilter}
             onAccountChange={(id) => setListFilters({ account: id })}
