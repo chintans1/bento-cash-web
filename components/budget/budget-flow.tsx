@@ -869,6 +869,7 @@ export function BudgetFlow({
       </div>
       {review && reviewCategory && (
         <SpendingReview
+          monthKey={monthKey}
           review={review}
           category={reviewCategory}
           money={money}
