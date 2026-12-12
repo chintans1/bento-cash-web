@@ -195,6 +195,19 @@ export function CategoryPicker({
           (saving || (disabled && appearance !== "field")) && "opacity-60"
         )}
       >
+        {appearance === "field" && selected && selected.id > 0 && (
+          <span
+            aria-hidden="true"
+            className="grid size-6 shrink-0 place-items-center rounded-full bg-item-tint text-(--item-color)"
+            style={
+              {
+                "--item-color": categoryColor(selected.name),
+              } as React.CSSProperties
+            }
+          >
+            <CategoryIcon name={selected.name} className="size-3.5" />
+          </span>
+        )}
         <span
           className={cn(
             "truncate",

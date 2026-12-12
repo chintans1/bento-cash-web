@@ -1,6 +1,6 @@
 import { UncategorizedReview, type ReviewData } from "./uncategorized-review";
 import { UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
-import { CopyBudget } from "./copy-budget";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Fragment, useId, useRef, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -114,7 +114,6 @@ export function BudgetFlow({
   const [syncError, setSyncError] = useState<string>();
   const syncingRef = useRef(false);
   const categoryControl = useRef<HTMLButtonElement>(null);
-  const [copyOpen, setCopyOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [onlyUnplanned, setOnlyUnplanned] = useState(false);
   const filterUnplanned =
@@ -531,21 +530,7 @@ export function BudgetFlow({
       </PageSidebar>
       <div className="contents min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1 @page-sidebar/main:block @page-sidebar/main:space-y-page-gap">
         <section aria-label="Budget and spending" className="min-w-0">
-          <SectionHeading
-            title="Budget and spending"
-            action={
-              budgetEditor && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={budgetLoading || syncingRecurring}
-                  onClick={() => setCopyOpen(true)}
-                >
-                  Copy last month
-                </Button>
-              )
-            }
-          />
+          <SectionHeading title="Budget and spending" />
           <Card aria-busy={budgetLoading} className="gap-0 py-0">
             {(budgetLoading ||
               budgetError ||
@@ -626,19 +611,7 @@ export function BudgetFlow({
                   {flow.unplannedSpending > 0 && (
                     <div className="flex items-baseline gap-2">
                       <dt className="text-muted-foreground">
-                        <button
-                          type="button"
-                          className="min-h-8 underline underline-offset-4"
-                          aria-pressed={filterUnplanned}
-                          onClick={() => {
-                            setOnlyUnplanned(!filterUnplanned);
-                            setVisibleCount(pageSize);
-                          }}
-                        >
-                          {filterUnplanned
-                            ? "Show all categories"
-                            : "Unplanned spending"}
-                        </button>
+                        Unplanned spending
                       </dt>
                       <dd className="font-medium tabular-nums">
                         {money(flow.unplannedSpending)}
@@ -647,6 +620,22 @@ export function BudgetFlow({
                   )}
                 </dl>
               )}
+            {!budgetError && !budgetLoading && flow.unplannedIds.size > 0 && (
+              <div className="px-(--card-spacing) pt-panel-row">
+                <SegmentedControl
+                  label="Filter spending categories"
+                  options={[
+                    { value: "all", label: "All categories" },
+                    { value: "unplanned", label: "Unplanned only" },
+                  ]}
+                  value={filterUnplanned ? "unplanned" : "all"}
+                  onChange={(value) => {
+                    setOnlyUnplanned(value === "unplanned");
+                    setVisibleCount(pageSize);
+                  }}
+                />
+              </div>
+            )}
             {flow.spendingCategories.length > 0 ? (
               <Table
                 aria-label="Spending by category"
@@ -790,17 +779,6 @@ export function BudgetFlow({
           onEditPayroll={editPayroll}
         />
       </div>
-      {copyOpen && budgetEditor && (
-        <CopyBudget
-          editor={budgetEditor}
-          monthKey={monthKey}
-          currency={currency}
-          close={(changed) => {
-            setCopyOpen(false);
-            if (changed) retryBudget();
-          }}
-        />
-      )}
       {review && reviewOpen && (
         <UncategorizedReview
           review={review}

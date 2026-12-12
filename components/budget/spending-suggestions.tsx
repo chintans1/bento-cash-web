@@ -65,7 +65,7 @@ export function SpendingSuggestions({
     ["Posted spending", posted],
   ];
   return (
-    <div className="text-sm" aria-live="polite">
+    <div className="space-y-2 text-sm" aria-live="polite">
       {months === null && (
         <p className="text-muted-foreground">Spending history unavailable.</p>
       )}
@@ -79,7 +79,8 @@ export function SpendingSuggestions({
               <Button
                 type="button"
                 size="sm"
-                variant="ghost"
+                variant="outline"
+                className="rounded-lg border-sidebar-primary/30 bg-transparent text-xs text-sidebar-primary hover:text-sidebar-primary"
                 disabled={disabled}
                 aria-label={`Use ${money(amount)} from ${label}`}
                 onClick={() => apply(amount)}
