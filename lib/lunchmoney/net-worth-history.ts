@@ -45,6 +45,7 @@ export type NetWorthPerformancePoint = {
   month: string;
   total: number;
   change: number | null;
+  changePercent: number | null;
   previousMonth: string | null;
   breakdown: AccountMonthBreakdown[];
 };
@@ -344,11 +345,15 @@ export function computeNetWorthPerformance(
   const points = visible.map((point, index) => {
     const previous = combined[firstVisible + index - 1];
     const total = valueForGroup(point, group);
+    const prior = previous ? valueForGroup(previous, group) : null;
+    const change = prior === null ? null : total - prior;
 
     return {
       month: point.month,
       total,
-      change: previous ? total - valueForGroup(previous, group) : null,
+      change,
+      changePercent:
+        change !== null && prior ? (change / Math.abs(prior)) * 100 : null,
       previousMonth: previous?.month ?? null,
       breakdown: accountBreakdownForMonth(
         series,

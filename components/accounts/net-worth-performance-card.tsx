@@ -78,15 +78,17 @@ function compactMonthLabel(month: string) {
 }
 
 function ChangeValue({
+  percent,
   value,
   currency,
   debt,
 }: {
+  percent?: number | null;
   value: number | null;
   currency: string;
   debt: boolean;
 }) {
-  if (value === null || value === 0) {
+  if (value === null || (value === 0 && percent == null)) {
     return <span className="text-muted-foreground">—</span>;
   }
 
@@ -95,11 +97,21 @@ function ChangeValue({
     <span
       className={cn(
         "text-right tabular-nums",
-        improving ? "text-positive" : "text-negative"
+        value === 0
+          ? "text-muted-foreground"
+          : improving
+            ? "text-positive"
+            : "text-negative"
       )}
     >
-      {value > 0 ? "+" : "−"}
+      {value === 0 ? "" : value > 0 ? "+" : "−"}
       {formatCurrency(Math.abs(value), currency, true)}
+      {percent != null && (
+        <span className="block text-xs sm:ml-1 sm:inline">
+          ({percent === 0 ? "" : percent > 0 ? "+" : "−"}
+          {Math.abs(percent).toFixed(1)}%)
+        </span>
+      )}
     </span>
   );
 }
@@ -130,10 +142,11 @@ function PerformanceTooltip({
         </span>
       </div>
       {point.previousMonth && (
-        <div className="mt-0.5 flex justify-between gap-4 text-muted-foreground">
+        <div className="mt-0.5 flex flex-wrap justify-between gap-x-2 text-muted-foreground">
           <span>from {monthLabel(point.previousMonth)}</span>
           <ChangeValue
             value={point.change}
+            percent={point.changePercent}
             currency={currency}
             debt={group === "debt"}
           />
@@ -383,7 +396,7 @@ export function NetWorthPerformanceCard({
           </CardContent>
           {!compact && (
             <CardContent className="overflow-x-auto">
-              <table className="w-full text-right text-sm whitespace-nowrap tabular-nums">
+              <table className="w-full text-right text-xs whitespace-nowrap tabular-nums sm:text-sm">
                 <thead className="text-xs text-muted-foreground">
                   <tr>
                     <th className="pb-2 text-left font-medium">Month</th>
@@ -403,6 +416,7 @@ export function NetWorthPerformanceCard({
                       <td className="pl-3">
                         <ChangeValue
                           value={point.change}
+                          percent={point.changePercent}
                           currency={primaryCurrency}
                           debt={group === "debt"}
                         />
