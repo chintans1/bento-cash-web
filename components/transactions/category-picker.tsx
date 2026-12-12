@@ -131,7 +131,7 @@ export function CategoryPicker({
   showIcon = appearance === "field",
   ariaLabel,
 }: {
-  categoryId: number | null;
+  categoryId: number | null | undefined;
   categoryName: string;
   options: CategoryOption[];
   /** Return false when the edit removes this row and the list will move focus. */
@@ -147,7 +147,10 @@ export function CategoryPicker({
   const skipFinalFocus = useRef(false);
 
   const selected = useMemo(
-    () => options.find((o) => o.id === (categoryId ?? -1)) ?? null,
+    () =>
+      categoryId === undefined
+        ? null
+        : (options.find((o) => o.id === (categoryId ?? -1)) ?? null),
     [options, categoryId]
   );
 
@@ -168,7 +171,7 @@ export function CategoryPicker({
       onInputValueChange={setQuery}
       value={selected}
       onValueChange={(option: CategoryOption | null) => {
-        if (!option || option.id === (categoryId ?? -1)) return;
+        if (!option || option.id === selected?.id) return;
         skipFinalFocus.current =
           onChange(option.id === -1 ? null : option.id) === false;
       }}

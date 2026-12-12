@@ -42,6 +42,27 @@ const transaction: Transaction = {
 };
 
 describe("transaction state", () => {
+  it("applies a shared date only to eligible rows with a different date", () => {
+    const edit = { date: "2026-10-02", tagIds: [], markReviewed: false };
+    expect(bulkTransactionPatch(transaction, edit)).toEqual({
+      date: edit.date,
+    });
+    expect(
+      bulkTransactionPatch({ ...transaction, date: edit.date }, edit)
+    ).toEqual({});
+    expect(
+      bulkTransactionPatch({ ...transaction, is_pending: true }, edit)
+    ).toEqual({});
+    expect(
+      bulkTransactionPatch({ ...transaction, group_parent_id: 5 }, edit)
+    ).toEqual({});
+    expect(
+      bulkTransactionPatch(
+        { ...transaction, recurring_id: 2 },
+        { ...edit, categoryId: 4, markReviewed: true }
+      )
+    ).toEqual({ date: edit.date, status: "reviewed" });
+  });
   it("adds tags without replacing existing tags and keeps review optional", () => {
     const tagged = { ...transaction, tag_ids: [2, 3] };
     expect(

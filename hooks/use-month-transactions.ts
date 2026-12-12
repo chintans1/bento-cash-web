@@ -293,11 +293,11 @@ export function useMonthTransactions(
         );
         if (activeRequestKey.current === key) {
           updateLocal((current) =>
-            current.map((transaction) => {
+            current.flatMap((transaction) => {
               const patch = changes.get(transaction.id);
               const canonical = byId.get(transaction.id);
               if (!patch || !canonical) return transaction;
-              return {
+              const next = {
                 ...transaction,
                 ...canonicalFieldsAtRevision(
                   canonical,
@@ -307,6 +307,9 @@ export function useMonthTransactions(
                   revision
                 ),
               };
+              return patch.date && !isInMonth(next.date, year, month)
+                ? []
+                : next;
             })
           );
         }
@@ -317,7 +320,7 @@ export function useMonthTransactions(
         markSaving(key, transactionIds, false);
       }
     },
-    [loadedKey, markSaving, updateLocal]
+    [loadedKey, markSaving, month, updateLocal, year]
   );
 
   const refresh = useCallback(async () => {

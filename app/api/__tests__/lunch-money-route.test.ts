@@ -540,9 +540,9 @@ describe("authenticated Lunch Money routes", () => {
       updateTransactions,
       "transactions/bulk",
       "PATCH",
-      { transactions: [{ id: 9, payee: "Shop" }] },
+      { transactions: [{ id: 9, payee: "Shop", date: "2026-09-04" }] },
       "updateTransactions",
-      [[{ id: 9, payee: "Shop" }]],
+      [[{ id: 9, payee: "Shop", date: "2026-09-04" }]],
     ],
   ] as const)(
     "routes %s",
@@ -696,6 +696,18 @@ describe("authenticated Lunch Money routes", () => {
     }
   );
 
+  it("rejects an invalid date before saving any bulk edits", async () => {
+    const response = await updateTransactions(
+      request("transactions/bulk", "PATCH", {
+        transactions: [
+          { id: 8, date: "2026-02-23" },
+          { id: 9, date: "2026-02-30" },
+        ],
+      })
+    );
+    expect(response.status).toBe(400);
+    expect(client.updateTransactions).not.toHaveBeenCalled();
+  });
   it("rejects a bulk currency edit for a Plaid transaction before writing", async () => {
     client.getTransaction.mockResolvedValue({
       id: 9,
