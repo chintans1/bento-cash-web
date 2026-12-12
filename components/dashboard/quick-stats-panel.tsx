@@ -37,7 +37,7 @@ function StatTile({
     <Card
       size="sm"
       className={cn(
-        "relative gap-2 rounded-none ring-0 focus-within:inset-ring-2 focus-within:inset-ring-ring",
+        "relative gap-2 rounded-none ring-0 first:rounded-tl-2xl last:rounded-br-2xl @max-2xl/main:nth-2:rounded-tr-2xl @max-2xl/main:nth-3:rounded-bl-2xl @2xl/main:first:rounded-bl-2xl @2xl/main:last:rounded-tr-2xl",
         onClick && "cursor-pointer transition-colors hover:bg-muted",
         open && "bg-accent inset-ring-2 inset-ring-primary"
       )}
@@ -48,7 +48,7 @@ function StatTile({
           aria-label={`${label}: ${value}. View transactions`}
           aria-expanded={open}
           aria-controls="quick-stats-details"
-          className="absolute inset-0 z-10 rounded-inherit"
+          className="absolute inset-0 z-10 rounded-inherit focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
         >
           <ChevronDown
             aria-hidden="true"
