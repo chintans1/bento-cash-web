@@ -17,12 +17,14 @@ export function DatePicker({
   onChange,
   disabled,
   label,
+  placeholder,
   defaultMonth,
 }: {
   value: string;
   onChange: (date: string) => void;
   disabled?: boolean;
   label: string;
+  placeholder?: string;
   defaultMonth?: Date;
 }) {
   const [open, setOpen] = useState(false);
@@ -32,7 +34,7 @@ export function DatePicker({
   const selectedYear = (selected ?? defaultMonth)?.getFullYear() ?? currentYear;
   const displayDate = selected
     ? format(selected, "MMM d, yyyy")
-    : "Choose date";
+    : (placeholder ?? "Choose date");
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -45,7 +47,11 @@ export function DatePicker({
           aria-hidden="true"
           className="size-4 text-muted-foreground"
         />
-        {displayDate}
+        <span
+          className={cn(!selected && placeholder && "text-muted-foreground")}
+        >
+          {displayDate}
+        </span>
       </PopoverTrigger>
       <PopoverContent
         aria-label={`Choose ${label.toLowerCase()}`}
