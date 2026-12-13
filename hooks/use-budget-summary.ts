@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { CategoryGroupEntry } from "@/lib/lunchmoney/analytics";
+import type { CategoryInfo } from "@/lib/lunchmoney/categories";
+import { summarizeMonthlyBudget } from "@/lib/lunchmoney/monthly-budget";
 import {
   getBudgetSummary,
   type AlignedSummaryResponse,
@@ -43,4 +46,20 @@ export function useBudgetSummary(
     error: !!current && !current.summary,
     retry: () => setAttempt((value) => value + 1),
   };
+}
+
+export function useMonthlyBudget(
+  year: number,
+  month: number,
+  scope: string | null,
+  categoryMap: ReadonlyMap<number, CategoryInfo>,
+  catGroups: CategoryGroupEntry[]
+) {
+  const { summary, loading, error } = useBudgetSummary(year, month, scope);
+  const monthlyBudget = useMemo(
+    () =>
+      summary ? summarizeMonthlyBudget(summary, categoryMap, catGroups) : null,
+    [summary, categoryMap, catGroups]
+  );
+  return { monthlyBudget, loading, error };
 }

@@ -8,8 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type { AlignedSummaryResponse } from "@/lib/lunchmoney/client";
-import type { CategoryInfo } from "@/lib/lunchmoney/categories";
+import type { MonthlyBudget } from "@/lib/lunchmoney/monthly-budget";
 
 /** Ring gauge showing what share of the month's budget has been spent. */
 function BudgetGauge({ pct, over }: { pct: number; over: boolean }) {
@@ -51,52 +50,24 @@ function BudgetGauge({ pct, over }: { pct: number; over: boolean }) {
   );
 }
 
-/**
- * Budget vs. actual for the month: a headline gauge across all budgeted
- * categories, then per-category progress. Returns null when the user has no
- * budgets configured, so the parent doesn't need to check before rendering.
- */
 export function BudgetProgressCard({
-  summary,
-  categoryMap,
+  budget,
+  receivedIncome,
   primaryCurrency,
   budgetHref,
 }: {
-  summary: AlignedSummaryResponse;
-  categoryMap: Map<number, CategoryInfo>;
+  budget: MonthlyBudget;
+  receivedIncome: number | null;
   primaryCurrency: string;
   budgetHref?: string;
 }) {
-  const categoryPosition = new Map(
-    Array.from(categoryMap.keys(), (id, index) => [id, index])
-  );
-  const budgeted = summary.categories
-    .filter((c) => c.totals.budgeted != null && c.totals.budgeted > 0)
-    .map((c) => {
-      const spent = c.totals.other_activity + c.totals.recurring_activity;
-      const budget = c.totals.budgeted!;
-      const catInfo = categoryMap.get(c.category_id);
-      return {
-        id: c.category_id,
-        name: catInfo?.name ?? "Unknown",
-        spent,
-        budget,
-      };
-    })
-    .sort(
-      (a, b) =>
-        (categoryPosition.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-          (categoryPosition.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
-        a.name.localeCompare(b.name) ||
-        a.id - b.id
-    );
+  const { rows, planned, spent, expectedIncome } = budget;
+  if (rows.length === 0 && expectedIncome === null) return null;
 
-  if (budgeted.length === 0) return null;
-
-  const totalBudget = budgeted.reduce((sum, b) => sum + b.budget, 0);
-  const totalSpent = budgeted.reduce((sum, b) => sum + b.spent, 0);
-  const remaining = totalBudget - totalSpent;
-  const totalPct = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
+  const remaining = planned - spent;
+  const remainingIncome =
+    receivedIncome === null ? null : receivedIncome - planned;
+  const money = (value: number) => formatCurrency(value, primaryCurrency);
 
   return (
     <Card>
@@ -114,74 +85,113 @@ export function BudgetProgressCard({
         )}
       </CardHeader>
       <CardContent>
-        <div className="mb-5 flex items-center gap-4">
-          <div className="grid flex-1 grid-cols-3 gap-2 text-xs">
-            <div>
-              <p className="text-muted-foreground">Budget</p>
-              <p className="mt-0.5 font-mono text-sm font-medium tabular-nums">
-                {formatCurrency(totalBudget, primaryCurrency)}
-              </p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Actual</p>
-              <p className="mt-0.5 font-mono text-sm font-medium tabular-nums">
-                {formatCurrency(totalSpent, primaryCurrency)}
-              </p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Remaining</p>
-              <p
-                className={cn(
-                  "mt-0.5 font-mono text-sm font-medium tabular-nums",
-                  remaining < 0 ? "text-negative" : "text-positive"
-                )}
-              >
-                {formatCurrency(remaining, primaryCurrency)}
-              </p>
-            </div>
+        {rows.length > 0 && (
+          <div className="mb-5 flex items-center gap-4">
+            <dl className="grid flex-1 grid-cols-3 gap-2 text-xs">
+              <div>
+                <dt className="text-muted-foreground">Planned</dt>
+                <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums">
+                  {money(planned)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Spent</dt>
+                <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums">
+                  {money(spent)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Remaining</dt>
+                <dd
+                  className={cn(
+                    "mt-0.5 font-mono text-sm font-medium tabular-nums",
+                    remaining < 0 ? "text-negative" : "text-positive"
+                  )}
+                >
+                  {money(remaining)}
+                </dd>
+              </div>
+            </dl>
+            <BudgetGauge pct={(spent / planned) * 100} over={remaining < 0} />
           </div>
-          <BudgetGauge pct={totalPct} over={remaining < 0} />
-        </div>
+        )}
 
-        <ul className="flex flex-col gap-3">
-          {budgeted.map((item) => {
-            const pct = Math.max(
-              0,
-              Math.min((item.spent / item.budget) * 100, 100)
-            );
-            const over = item.spent > item.budget;
-            return (
-              <li key={item.id}>
-                <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-medium">{item.name}</span>
-                  <span
-                    className={cn(
-                      "font-mono tabular-nums",
-                      over && "text-negative"
-                    )}
-                  >
-                    {formatCurrency(item.spent, primaryCurrency, false)}{" "}
-                    <span className="text-muted-foreground">
-                      / {formatCurrency(item.budget, primaryCurrency, false)}
+        {(receivedIncome !== null || expectedIncome !== null) && (
+          <dl
+            className={cn(
+              "grid grid-cols-2 gap-2 text-xs",
+              rows.length > 0 && "mb-5 border-b pb-4"
+            )}
+          >
+            <div>
+              <dt className="text-muted-foreground">Income received</dt>
+              <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums">
+                {receivedIncome === null ? "—" : money(receivedIncome)}
+              </dd>
+            </div>
+            {expectedIncome !== null ? (
+              <div>
+                <dt className="text-muted-foreground">Expected income</dt>
+                <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums">
+                  {money(expectedIncome)}
+                </dd>
+              </div>
+            ) : (
+              remainingIncome !== null && (
+                <div>
+                  <dt className="text-muted-foreground">
+                    Income less spending plan
+                  </dt>
+                  <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums">
+                    {money(remainingIncome)}
+                  </dd>
+                </div>
+              )
+            )}
+          </dl>
+        )}
+
+        {rows.length > 0 && (
+          <ul className="flex flex-col gap-3">
+            {rows.map((item) => {
+              const pct = Math.max(
+                0,
+                Math.min((item.spent / item.planned) * 100, 100)
+              );
+              const over = item.spent > item.planned;
+              return (
+                <li key={item.id}>
+                  <div className="mb-1 flex items-center justify-between text-xs">
+                    <span className="font-medium">{item.name}</span>
+                    <span
+                      className={cn(
+                        "font-mono tabular-nums",
+                        over && "text-negative"
+                      )}
+                    >
+                      {money(item.spent)}{" "}
+                      <span className="text-muted-foreground">
+                        / {money(item.planned)}
+                      </span>
                     </span>
-                  </span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-border">
-                  <div
-                    className={cn(
-                      "w-(--progress-width)",
-                      "h-full rounded-full",
-                      over ? "bg-negative/85" : "bg-primary"
-                    )}
-                    style={
-                      { "--progress-width": `${pct}%` } as React.CSSProperties
-                    }
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-border">
+                    <div
+                      className={cn(
+                        "w-(--progress-width)",
+                        "h-full rounded-full",
+                        over ? "bg-negative/85" : "bg-primary"
+                      )}
+                      style={
+                        { "--progress-width": `${pct}%` } as React.CSSProperties
+                      }
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </CardContent>
     </Card>
   );

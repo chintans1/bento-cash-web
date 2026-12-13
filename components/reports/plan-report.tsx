@@ -1,59 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  getBudgetSummary,
-  type AlignedSummaryResponse,
-} from "@/lib/lunchmoney/client";
-import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import type { CategoryGroupEntry } from "@/lib/lunchmoney/analytics";
+import type { CategoryInfo } from "@/lib/lunchmoney/categories";
+import { useMonthlyBudget } from "@/hooks/use-budget-summary";
 import { formatCurrency } from "@/lib/format";
 import { formatFullMonthKey, monthKeyOf } from "@/lib/date-utils";
 import { EmptyBreakdown, ReportMetric } from "./report-ui";
-import { compareBudget } from "@/lib/lunchmoney/report-comparisons";
 
 export function PlanReport({
   year,
   month,
   currency,
+  scope,
   categories,
   groups,
 }: {
   year: number;
   month: number;
   currency: string;
-  categories: Map<number, CategoryInfo>;
+  scope: string | null;
+  categories: ReadonlyMap<number, CategoryInfo>;
   groups: CategoryGroupEntry[];
 }) {
-  const [summary, setSummary] = useState<AlignedSummaryResponse | "failed">();
-  useEffect(() => {
-    let active = true;
-    void getBudgetSummary(year, month).then(
-      (value) => {
-        if (active) setSummary(value);
-      },
-      () => {
-        if (active) setSummary("failed");
-      }
-    );
-    return () => {
-      active = false;
-    };
-  }, [year, month]);
-
-  if (!summary)
+  const {
+    monthlyBudget: data,
+    loading,
+    error,
+  } = useMonthlyBudget(year, month, scope, categories, groups);
+  if (loading)
     return (
       <Skeleton
         aria-label="Loading plan comparison"
         className="h-48 rounded-2xl"
       />
     );
-  const data =
-    summary === "failed" ? null : compareBudget(summary, categories, groups);
+  const rows = data?.rows.toSorted(
+    (a, b) => b.spent - b.planned - (a.spent - a.planned)
+  );
   const key = monthKeyOf(year, month);
   const money = (value: number) => formatCurrency(value, currency, true);
   return (
@@ -71,7 +58,7 @@ export function PlanReport({
         )}
       </CardHeader>
       <CardContent className="space-y-4">
-        {summary === "failed" ? (
+        {error ? (
           <p role="alert">
             Couldn’t load the Lunch Money budget for this month.
           </p>
@@ -117,7 +104,7 @@ export function PlanReport({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {data.rows.map((row) => (
+                  {rows?.map((row) => (
                     <tr key={row.id}>
                       <th scope="row" className="py-3 font-medium">
                         {row.group ? (
