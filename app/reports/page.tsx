@@ -442,7 +442,6 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
                       )
                     : undefined
                 }
-                today={`${monthKeyOf(year, month)}-${String(today.getDate()).padStart(2, "0")}`}
               />
             </CardContent>
           </Card>
