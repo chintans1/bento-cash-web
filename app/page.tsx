@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { monthKeyOf } from "@/lib/date-utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
+import { useMonthlyBudget } from "@/hooks/use-budget-summary";
 import { useDashboardData } from "@/hooks/use-dashboard-data";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
@@ -25,7 +26,7 @@ import { ErrorState } from "@/components/ui/state-card";
 
 function HomePage() {
   const { hasDataSource, dataScopeKey } = useAuth();
-  const { retry: retryAppData, error: appError } = useAppData();
+  const { retry: retryAppData, error: appError, catGroups } = useAppData();
   const {
     year: selectedYear,
     month: selectedMonth,
@@ -40,7 +41,6 @@ function HomePage() {
     categoryMap,
     primaryCurrency,
     recurringItems,
-    budgetSummary,
     netWorth,
     netWorthHistory,
     netWorthHistoryLoading,
@@ -66,6 +66,13 @@ function HomePage() {
     maxCatSpend,
   } = useDashboardData(dataScopeKey, selectedYear, selectedMonth);
 
+  const { monthlyBudget } = useMonthlyBudget(
+    selectedYear,
+    selectedMonth,
+    dataScopeKey,
+    categoryMap,
+    catGroups
+  );
   const monthKey = monthKeyOf(selectedYear, selectedMonth);
   const transactionsHref = `/transactions?month=${monthKey}`;
   const budgetHref = `/budget?month=${monthKey}`;
@@ -190,10 +197,14 @@ function HomePage() {
         </div>
 
         <div className="flex flex-col gap-page-gap">
-          {budgetSummary && (
+          {monthlyBudget && (
             <BudgetProgressCard
-              summary={budgetSummary}
-              categoryMap={categoryMap}
+              budget={monthlyBudget}
+              receivedIncome={
+                loading || error || appError
+                  ? null
+                  : (quickStats?.totalIncome ?? 0)
+              }
               primaryCurrency={primaryCurrency}
               budgetHref={budgetHref}
             />

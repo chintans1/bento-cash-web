@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { AlignedSummaryResponse } from "@/lib/lunchmoney/client";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
+import { summarizeMonthlyBudget } from "@/lib/lunchmoney/monthly-budget";
 import { BudgetProgressCard } from "./budget-progress-card";
 
 const categoryInfo = (name: string): CategoryInfo => ({
@@ -55,12 +56,63 @@ describe("BudgetProgressCard", () => {
 
     const html = renderToStaticMarkup(
       <BudgetProgressCard
-        summary={summary}
-        categoryMap={categoryMap}
+        budget={summarizeMonthlyBudget(summary, categoryMap, [])!}
+        receivedIncome={null}
         primaryCurrency="usd"
       />
     );
     expect(html.indexOf("Rent")).toBeLessThan(html.indexOf("Groceries"));
     expect(html.indexOf("Groceries")).toBeLessThan(html.indexOf("Travel"));
+  });
+  it("counts a funded group once and displays income outside its spending plan", () => {
+    const categoryMap = new Map([
+      [1, categoryInfo("Home")],
+      [2, categoryInfo("Rent")],
+      [3, { ...categoryInfo("Paycheck"), is_income: true }],
+      [4, { ...categoryInfo("Excluded"), exclude_from_budget: true }],
+    ]);
+    const summary: AlignedSummaryResponse = {
+      aligned: true,
+      categories: [
+        [1, 1200, 700],
+        [2, 1000, 650],
+        [3, 2100, 1850],
+        [4, 600, 100],
+      ].map(([category_id, budgeted, other_activity]) => ({
+        category_id,
+        totals: {
+          budgeted,
+          other_activity,
+          recurring_activity: 0,
+          recurring_expected: 0,
+          recurring_remaining: 0,
+        },
+      })),
+    };
+
+    const html = renderToStaticMarkup(
+      <BudgetProgressCard
+        budget={
+          summarizeMonthlyBudget(summary, categoryMap, [
+            {
+              groupId: 1,
+              groupName: "Home",
+              items: [{ id: 2, name: "Rent" }],
+            },
+          ])!
+        }
+        receivedIncome={1900}
+        primaryCurrency="usd"
+      />
+    );
+    expect(html).toContain("$1,200");
+    expect(html).toContain("$700");
+    expect(html).toContain("$500");
+    expect(html).toContain("Income received");
+    expect(html).toContain("$1,900");
+    expect(html).toContain("Expected income");
+    expect(html).toContain("$2,100");
+    expect(html).not.toContain("Rent");
+    expect(html).not.toContain("Excluded");
   });
 });

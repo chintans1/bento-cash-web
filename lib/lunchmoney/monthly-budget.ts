@@ -1,3 +1,5 @@
+import type { CategoryGroupEntry } from "./analytics";
+import type { CategoryInfo } from "./categories";
 import type { AlignedSummaryResponse } from "./client";
 
 type MonthlyOccurrence = NonNullable<
@@ -31,6 +33,91 @@ function finiteBudgetNumber(value: unknown): number | null {
   }
   return null;
 }
+
+export function monthlyBudgetCategories(
+  summary: AlignedSummaryResponse,
+  categories: ReadonlyMap<number, CategoryInfo>
+) {
+  const totalsById = new Map(
+    summary.categories.map(({ category_id, totals }) => [category_id, totals])
+  );
+  return Array.from(categories).flatMap(([id, category]) => {
+    const totals = totalsById.get(id);
+    if (!totals || category.exclude_from_budget || category.exclude_from_totals)
+      return [];
+    return [
+      {
+        id,
+        name: category.name,
+        isIncome: category.is_income,
+        planned: summary.aligned ? finiteBudgetNumber(totals.budgeted) : null,
+        actual: (totals.other_activity ?? 0) + (totals.recurring_activity ?? 0),
+        recurringExpected: Math.max(0, totals.recurring_expected),
+        recurringRemaining: Math.max(0, totals.recurring_remaining),
+      },
+    ];
+  });
+}
+
+/** A funded group already includes its child allocations and activity. */
+export function summarizeMonthlyBudget(
+  summary: AlignedSummaryResponse,
+  categories: ReadonlyMap<number, CategoryInfo>,
+  groups: CategoryGroupEntry[]
+) {
+  if (!summary.aligned) return null;
+  const allocations = monthlyBudgetCategories(summary, categories);
+  const funded = new Map(
+    allocations
+      .filter(({ planned }) => planned !== null && planned > 0)
+      .map((row) => [row.id, row])
+  );
+  const groupIds = new Set<number>();
+  const coveredChildren = new Set<number>();
+  for (const { groupId, items } of groups) {
+    if (groupId === null) continue;
+    groupIds.add(groupId);
+    const group = funded.get(groupId);
+    if (!group) continue;
+    for (const { id } of items) {
+      if (funded.get(id)?.isIncome === group.isIncome) coveredChildren.add(id);
+    }
+  }
+
+  const spendingRows: {
+    id: number;
+    name: string;
+    group: boolean;
+    planned: number;
+    spent: number;
+  }[] = [];
+  let planned = 0;
+  let spent = 0;
+  let over = 0;
+  let expectedIncome: number | null = null;
+  for (const row of funded.values()) {
+    if (row.planned === null || coveredChildren.has(row.id)) continue;
+    if (row.isIncome) {
+      expectedIncome = (expectedIncome ?? 0) + row.planned;
+      continue;
+    }
+    spendingRows.push({
+      id: row.id,
+      name: row.name,
+      group: groupIds.has(row.id),
+      planned: row.planned,
+      spent: row.actual,
+    });
+    planned += row.planned;
+    spent += row.actual;
+    if (row.actual - row.planned >= 0.005) over++;
+  }
+  return { rows: spendingRows, planned, spent, over, expectedIncome };
+}
+
+export type MonthlyBudget = NonNullable<
+  ReturnType<typeof summarizeMonthlyBudget>
+>;
 
 export function monthlyBudgetAmount(
   category: AlignedSummaryResponse["categories"][number] | undefined,
