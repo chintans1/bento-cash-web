@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import {
@@ -8,6 +9,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import type { forecastPayrollIncome } from "@/lib/budget";
 import type { MonthlyBudget } from "@/lib/lunchmoney/monthly-budget";
 
@@ -178,24 +184,55 @@ export function BudgetProgressCard({
                       ? money(payrollExpected)
                       : "—"}
                 </dd>
-                <dd className="mt-0.5 text-muted-foreground">
-                  {payrollRemaining !== null && payrollExpected !== null
-                    ? `${money(payrollExpected)} monthly take-home plan`
-                    : showMonthlyPayroll
+                {payrollIncome &&
+                payrollRemaining !== null &&
+                payrollExpected !== null ? (
+                  <dd>
+                    <Popover>
+                      <PopoverTrigger className="pointer-press inline-flex min-h-8 items-center gap-1 rounded-sm text-left font-medium text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+                        Payroll breakdown
+                        <ChevronDown
+                          aria-hidden="true"
+                          className="size-3 shrink-0"
+                        />
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="end"
+                        aria-label="Payroll breakdown"
+                        className="w-max max-w-64 rounded-xl p-3"
+                      >
+                        <dl className="space-y-2 text-xs">
+                          <div className="flex justify-between gap-4">
+                            <dt className="text-muted-foreground">
+                              Monthly take-home plan
+                            </dt>
+                            <dd className="font-mono font-medium tabular-nums">
+                              {money(payrollExpected)}
+                            </dd>
+                          </div>
+                          <div className="flex justify-between gap-4">
+                            <dt className="text-muted-foreground">
+                              Pay recorded
+                            </dt>
+                            <dd className="font-mono font-medium tabular-nums">
+                              {money(payrollIncome.received)}
+                            </dd>
+                          </div>
+                        </dl>
+                      </PopoverContent>
+                    </Popover>
+                  </dd>
+                ) : (
+                  <dd className="mt-0.5 text-muted-foreground">
+                    {showMonthlyPayroll
                       ? "Link a paycheck category to track remaining pay"
                       : useScheduledIncome
                         ? "Scheduled recurring income"
                         : expectedIncome !== null
                           ? `${money(expectedIncome)} expected this month`
                           : "No income forecast"}
-                </dd>
-                {payrollIncome &&
-                  payrollRemaining !== null &&
-                  receivedIncome !== payrollIncome.received && (
-                    <dd className="mt-0.5 text-muted-foreground">
-                      {money(payrollIncome.received)} in pay recorded
-                    </dd>
-                  )}
+                  </dd>
+                )}
               </div>
             ) : (
               expectedIncome !== null && (
