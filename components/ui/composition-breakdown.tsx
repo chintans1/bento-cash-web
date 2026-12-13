@@ -12,7 +12,7 @@ export type CompositionEntry<Id> = {
   id: Id;
   label: string;
   detail?: string;
-  percent: number;
+  percent: number | null;
   amount: number;
   color: string;
   onSelect?: () => void;
@@ -38,6 +38,9 @@ export function CompositionBreakdown<Id extends string | number>({
   const { activeId, onHover, clearHighlight, rowHandlers } =
     useCompositionHighlight<Id>();
   const selectedEntry = entries.find((entry) => entry.id === selectedId);
+  const segments = entries.flatMap((entry) =>
+    entry.percent === null ? [] : [{ ...entry, percent: entry.percent }]
+  );
 
   return (
     <section
@@ -48,12 +51,14 @@ export function CompositionBreakdown<Id extends string | number>({
         <p className="mt-4 text-sm text-muted-foreground">{emptyMessage}</p>
       ) : (
         <>
-          <CompositionBar
-            segments={entries}
-            activeId={activeId ?? selectedEntry?.id}
-            onHover={onHover}
-            className="mt-3 mb-2"
-          />
+          {segments.length > 0 && (
+            <CompositionBar
+              segments={segments}
+              activeId={activeId ?? selectedEntry?.id}
+              onHover={onHover}
+              className="mt-3 mb-2"
+            />
+          )}
           <ul className="space-y-0.5">
             {entries.map((entry) => {
               const selected = selectedEntry?.id === entry.id;
@@ -84,9 +89,10 @@ export function CompositionBreakdown<Id extends string | number>({
                     </span>
                   </span>
                   <span className="shrink-0 text-muted-foreground tabular-nums">
-                    {entry.percent < 0.05
-                      ? "<0.1%"
-                      : `${entry.percent.toFixed(1)}%`}
+                    {entry.percent !== null &&
+                      (entry.percent < 0.05
+                        ? "<0.1%"
+                        : `${entry.percent.toFixed(1)}%`)}
                   </span>
                   <span className="min-w-20 shrink-0 text-right font-medium tabular-nums">
                     {formatCurrency(entry.amount, primaryCurrency, true)}

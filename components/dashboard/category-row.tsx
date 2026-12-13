@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/format";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { getTransactionsForCategory } from "@/lib/lunchmoney/analytics";
+import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import { type Transaction } from "@/lib/lunchmoney/client";
 import type { CategoryTotal, MoMDelta } from "@/lib/lunchmoney/analytics";
 import { MoMBadge } from "./mom-badge";
@@ -23,6 +24,7 @@ export function CategoryRow({
   cat,
   color,
   maxSpend,
+  categoryMap,
   delta,
   primaryCurrency,
   transactions,
@@ -31,6 +33,7 @@ export function CategoryRow({
   cat: CategoryTotal;
   color: string;
   maxSpend: number;
+  categoryMap: Map<number, CategoryInfo>;
   delta: MoMDelta | undefined;
   primaryCurrency: string;
   transactions: Transaction[];
@@ -38,11 +41,11 @@ export function CategoryRow({
   const [expanded, setExpanded] = useState(false);
 
   const topTxs = useMemo(
-    () => getTransactionsForCategory(transactions, cat.id),
-    [transactions, cat.id]
+    () => getTransactionsForCategory(transactions, cat.id, categoryMap),
+    [transactions, cat.id, categoryMap]
   );
 
-  const ratio = maxSpend > 0 ? cat.spend / maxSpend : 0;
+  const ratio = maxSpend > 0 ? Math.max(0, cat.spend / maxSpend) : 0;
   const labelWidthRem = 13;
   const barWidth = `min(100%, calc(${ratio * 100}% + ${labelWidthRem * (1 - ratio)}rem))`;
 
@@ -94,7 +97,7 @@ export function CategoryRow({
             >
               <span className="truncate text-muted-foreground">{tx.payee}</span>
               <span className="shrink-0 font-mono tabular-nums">
-                {formatCurrency(parseFloat(tx.amount), primaryCurrency, true)}
+                {formatCurrency(tx.to_base, primaryCurrency, true)}
               </span>
             </li>
           ))}

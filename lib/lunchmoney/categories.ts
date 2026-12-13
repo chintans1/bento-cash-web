@@ -34,6 +34,6 @@ export const UNCATEGORIZED_ID = -1;
 
 export const UNCATEGORIZED: CategoryInfo = {
   name: "Uncategorized",
-  is_income: false, // Could be income if its positive?
+  is_income: false,
   exclude_from_totals: false,
 };

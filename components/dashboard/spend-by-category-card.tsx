@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CategoryRow } from "./category-row";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import type { CategoryTotal, MoMDelta } from "@/lib/lunchmoney/analytics";
+import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import type { Transaction } from "@/lib/lunchmoney/client";
 
 export function SpendByCategoryCard({
@@ -11,6 +12,7 @@ export function SpendByCategoryCard({
   categoryTotals,
   momDeltas,
   maxCatSpend,
+  categoryMap,
   primaryCurrency,
   transactions,
   loading,
@@ -20,6 +22,7 @@ export function SpendByCategoryCard({
   categoryTotals: CategoryTotal[];
   momDeltas: Map<number, MoMDelta>;
   maxCatSpend: number;
+  categoryMap: Map<number, CategoryInfo>;
   primaryCurrency: string;
   transactions: Transaction[];
   loading: boolean;
@@ -48,6 +51,7 @@ export function SpendByCategoryCard({
                 cat={cat}
                 color={categoryColor(cat.name)}
                 maxSpend={maxCatSpend}
+                categoryMap={categoryMap}
                 delta={momDeltas.get(cat.id)}
                 primaryCurrency={primaryCurrency}
                 transactions={transactions}

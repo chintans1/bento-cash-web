@@ -55,7 +55,7 @@ export function RecentTransactionsCard({
           <ul className="flex flex-col gap-1">
             {transactions.map((tx) => {
               const amount = parseFloat(tx.amount);
-              const isIncome = amount < 0;
+              const isCredit = amount < 0;
               const category =
                 tx.category_id != null
                   ? categoryMap.get(tx.category_id)
@@ -108,10 +108,10 @@ export function RecentTransactionsCard({
                   <span
                     className={cn(
                       "shrink-0 font-mono text-xs tabular-nums",
-                      isIncome && "text-positive"
+                      isCredit && "text-positive"
                     )}
                   >
-                    {isIncome ? "+" : "−"}
+                    {isCredit ? "+" : "−"}
                     {formatCurrency(Math.abs(amount), primaryCurrency, true)}
                   </span>
                 </li>

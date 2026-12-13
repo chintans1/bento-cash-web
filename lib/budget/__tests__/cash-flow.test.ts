@@ -143,6 +143,22 @@ describe("salary cash flow", () => {
     expect(paychecksInMonth(plan, 2026, 2)).toBe(2);
   });
 
+  it("keeps a refund in spending if a saved paycheck category is no longer an income category", () => {
+    const flow = salaryCashFlow(
+      { ...DEMO_SALARY_PLAN, paycheckCategoryId: 10 },
+      2026,
+      11,
+      [tx({ to_base: -75, category_id: 10 })],
+      categories
+    );
+    expect(flow).toMatchObject({
+      recordedPay: null,
+      spending: -75,
+      remainingSpending: 0,
+      spendingCategories: [{ id: 10, amount: -75 }],
+    });
+  });
+
   it("uses posted pay and net expenses without inflating estimated investments for split deposits", () => {
     const plan = { ...DEMO_SALARY_PLAN, paycheckCategoryId: 5 };
     const result = salaryCashFlow(

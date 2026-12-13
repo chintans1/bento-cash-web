@@ -6,7 +6,6 @@ import {
   categoryFilterIds,
   buildCategoryMap,
   buildCategoryData,
-  filterExpenses,
   filterSpendTransactions,
   filterIncomeTxs,
   getSortedIncomeTxs,
@@ -229,30 +228,6 @@ describe("buildCategoryData", () => {
   });
 });
 
-// ── filterExpenses ────────────────────────────────────────────────────────────
-
-describe("filterExpenses", () => {
-  it("includes positive non-pending transactions", () => {
-    const tx = makeTx({ amount: "50.00" });
-    expect(filterExpenses([tx])).toHaveLength(1);
-  });
-
-  it("excludes pending transactions", () => {
-    const tx = makeTx({ amount: "50.00", is_pending: true });
-    expect(filterExpenses([tx])).toHaveLength(0);
-  });
-
-  it("excludes negative amounts (income/credits)", () => {
-    const tx = makeTx({ amount: "-50.00" });
-    expect(filterExpenses([tx])).toHaveLength(0);
-  });
-
-  it("excludes zero-amount transactions", () => {
-    const tx = makeTx({ amount: "0.00" });
-    expect(filterExpenses([tx])).toHaveLength(0);
-  });
-});
-
 // ── filterSpendTransactions ───────────────────────────────────────────────────
 
 describe("filterSpendTransactions", () => {
@@ -276,28 +251,12 @@ describe("filterSpendTransactions", () => {
     expect(filterSpendTransactions([tx], catMap)).toHaveLength(0);
   });
 
-  it("excludes negative amounts", () => {
-    const tx = makeTx({ amount: "-50.00", category_id: 1 });
-    expect(filterSpendTransactions([tx], catMap)).toHaveLength(0);
-  });
-});
-
-// ── filterSpendTransactions ───────────────────────────────────────────────────
-
-describe("filterSpendTransactions", () => {
-  const catMap = new Map<number, CategoryInfo>([
-    [1, { name: "Food", is_income: false, exclude_from_totals: false }],
-    [2, { name: "Transfers", is_income: false, exclude_from_totals: true }],
-  ]);
-
-  it("keeps positive, non-pending, countable transactions", () => {
-    const tx = makeTx({ amount: "25.00", category_id: 1 });
-    expect(filterSpendTransactions([tx], catMap)).toHaveLength(1);
-  });
-
-  it("excludes income", () => {
-    const tx = makeTx({ amount: "-25.00", category_id: 1 });
-    expect(filterSpendTransactions([tx], catMap)).toHaveLength(0);
+  it("keeps categorized refunds in spending and excludes uncategorized credits", () => {
+    const refund = makeTx({ amount: "-50.00", category_id: 1 });
+    const deposit = makeTx({ amount: "-25.00", category_id: null });
+    expect(filterSpendTransactions([refund, deposit], catMap)).toEqual([
+      refund,
+    ]);
   });
 
   it("excludes exclude_from_totals categories", () => {
@@ -321,7 +280,7 @@ describe("filterSpendTransactions", () => {
       0
     );
     expect(total).toBe(10);
-    expect(getTransactionsForCategory(txs, 1)).toHaveLength(1);
+    expect(getTransactionsForCategory(txs, 1, catMap)).toHaveLength(1);
   });
 });
 
@@ -418,7 +377,7 @@ describe("computeTransactionSummary", () => {
     ]);
   });
 
-  it("puts each spending category on the side of its net balance", () => {
+  it("keeps excess refunds in spending and omits categories that net to zero", () => {
     const categories = new Map([
       [1, { name: "Netflix", is_income: false, exclude_from_totals: false }],
       [2, { name: "Shopping", is_income: false, exclude_from_totals: false }],
@@ -436,10 +395,13 @@ describe("computeTransactionSummary", () => {
     ];
 
     expect(computeTransactionSummary(transactions, categories)).toEqual({
-      spend: 8,
-      income: 4,
-      spendingCategories: [{ id: 1, name: "Netflix", amount: 8, txCount: 2 }],
-      incomeCategories: [{ id: 2, name: "Shopping", amount: 4, txCount: 2 }],
+      spend: 4,
+      income: 0,
+      spendingCategories: [
+        { id: 1, name: "Netflix", amount: 8, txCount: 2 },
+        { id: 2, name: "Shopping", amount: -4, txCount: 2 },
+      ],
+      incomeCategories: [],
     });
   });
 });
@@ -641,13 +603,17 @@ describe("computeAverageMonthlySpend", () => {
 // ── getTransactionsForCategory ────────────────────────────────────────────────
 
 describe("getTransactionsForCategory", () => {
+  const catMap = new Map<number, CategoryInfo>([
+    [1, { name: "Electronics", is_income: false, exclude_from_totals: false }],
+  ]);
+
   it("returns transactions for the given category sorted by amount descending", () => {
     const txs = [
       makeTx({ id: 1, amount: "10.00", category_id: 1 }),
       makeTx({ id: 2, amount: "50.00", category_id: 1 }),
       makeTx({ id: 3, amount: "30.00", category_id: 1 }),
     ];
-    const result = getTransactionsForCategory(txs, 1);
+    const result = getTransactionsForCategory(txs, 1, catMap);
     expect(result[0].id).toBe(2);
     expect(result[1].id).toBe(3);
     expect(result[2].id).toBe(1);
@@ -657,7 +623,7 @@ describe("getTransactionsForCategory", () => {
     const txs = Array.from({ length: 8 }, (_, i) =>
       makeTx({ id: i, amount: "10.00", category_id: 1 })
     );
-    expect(getTransactionsForCategory(txs, 1)).toHaveLength(5);
+    expect(getTransactionsForCategory(txs, 1, catMap)).toHaveLength(5);
   });
 
   it("returns uncategorized transactions when categoryId is -1", () => {
@@ -665,20 +631,19 @@ describe("getTransactionsForCategory", () => {
       makeTx({ id: 1, amount: "20.00", category_id: null }),
       makeTx({ id: 2, amount: "30.00", category_id: 5 }),
     ];
-    const result = getTransactionsForCategory(txs, -1);
+    const result = getTransactionsForCategory(txs, -1, catMap);
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe(1);
   });
 
-  it("excludes pending and income transactions (via filterExpenses)", () => {
+  it("includes refunds and skips pending transactions", () => {
     const txs = [
       makeTx({ id: 1, amount: "20.00", category_id: 1, is_pending: true }),
       makeTx({ id: 2, amount: "-10.00", category_id: 1 }),
       makeTx({ id: 3, amount: "15.00", category_id: 1 }),
     ];
-    const result = getTransactionsForCategory(txs, 1);
-    expect(result).toHaveLength(1);
-    expect(result[0].id).toBe(3);
+    const result = getTransactionsForCategory(txs, 1, catMap);
+    expect(result.map((tx) => tx.id)).toEqual([3, 2]);
   });
 });
 
@@ -688,16 +653,28 @@ describe("filterIncomeTxs", () => {
   const catMap = new Map([
     [1, { name: "Salary", is_income: true, exclude_from_totals: false }],
     [2, { name: "Transfers", is_income: false, exclude_from_totals: true }],
+    [3, { name: "Electronics", is_income: false, exclude_from_totals: false }],
   ]);
 
-  it("includes negative non-pending transactions", () => {
-    const tx = makeTx({ amount: "-500.00" });
-    expect(filterIncomeTxs([tx], catMap)).toHaveLength(1);
+  it("includes uncategorized credits using the uncategorized sentinel", () => {
+    const tx = makeTx({ amount: "-500.00", category_id: -1 });
+    expect(filterIncomeTxs([tx], catMap)).toEqual([tx]);
   });
 
-  it("excludes positive amounts (expenses)", () => {
-    const tx = makeTx({ amount: "50.00" });
-    expect(filterIncomeTxs([tx], catMap)).toHaveLength(0);
+  it("excludes debits and zero amounts even in an income category", () => {
+    const txs = [
+      makeTx({ amount: "50.00", category_id: 1 }),
+      makeTx({ amount: "0.00", category_id: 1 }),
+    ];
+    expect(filterIncomeTxs(txs, catMap)).toEqual([]);
+  });
+
+  it("excludes credits in spending and unavailable categories", () => {
+    const txs = [
+      makeTx({ amount: "-50.00", category_id: 3 }),
+      makeTx({ amount: "-25.00", category_id: 99 }),
+    ];
+    expect(filterIncomeTxs(txs, catMap)).toEqual([]);
   });
 
   it("excludes pending transactions", () => {
