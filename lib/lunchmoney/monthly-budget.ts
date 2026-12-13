@@ -52,8 +52,8 @@ export function monthlyBudgetCategories(
         isIncome: category.is_income,
         planned: summary.aligned ? finiteBudgetNumber(totals.budgeted) : null,
         actual: (totals.other_activity ?? 0) + (totals.recurring_activity ?? 0),
-        recurringExpected: Math.max(0, totals.recurring_expected),
-        recurringRemaining: Math.max(0, totals.recurring_remaining),
+        recurringExpected: finiteBudgetNumber(totals.recurring_expected) ?? 0,
+        recurringRemaining: finiteBudgetNumber(totals.recurring_remaining) ?? 0,
       },
     ];
   });
@@ -72,15 +72,26 @@ export function summarizeMonthlyBudget(
       .filter(({ planned }) => planned !== null && planned > 0)
       .map((row) => [row.id, row])
   );
+  const incomeSchedules = new Map(
+    allocations
+      .filter(
+        (row) =>
+          row.isIncome &&
+          (row.recurringExpected > 0 || row.recurringRemaining > 0)
+      )
+      .map((row) => [row.id, row.recurringRemaining])
+  );
   const groupIds = new Set<number>();
   const coveredChildren = new Set<number>();
+  const coveredIncomeSchedules = new Set<number>();
   for (const { groupId, items } of groups) {
     if (groupId === null) continue;
     groupIds.add(groupId);
     const group = funded.get(groupId);
-    if (!group) continue;
     for (const { id } of items) {
-      if (funded.get(id)?.isIncome === group.isIncome) coveredChildren.add(id);
+      if (group && funded.get(id)?.isIncome === group.isIncome)
+        coveredChildren.add(id);
+      if (incomeSchedules.has(groupId)) coveredIncomeSchedules.add(id);
     }
   }
 
@@ -112,7 +123,20 @@ export function summarizeMonthlyBudget(
     spent += row.actual;
     if (row.actual - row.planned >= 0.005) over++;
   }
-  return { rows: spendingRows, planned, spent, over, expectedIncome };
+  let recurringIncomeRemaining: number | null = null;
+  for (const [id, remaining] of incomeSchedules) {
+    if (!coveredIncomeSchedules.has(id)) {
+      recurringIncomeRemaining = (recurringIncomeRemaining ?? 0) + remaining;
+    }
+  }
+  return {
+    rows: spendingRows,
+    planned,
+    spent,
+    over,
+    expectedIncome,
+    recurringIncomeRemaining,
+  };
 }
 
 export type MonthlyBudget = NonNullable<

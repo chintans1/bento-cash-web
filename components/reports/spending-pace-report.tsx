@@ -53,7 +53,6 @@ export function SpendingPaceReport({
     direction: "spending",
     through: pace.throughDate,
   });
-  if (pace.view === "flexible") spendingParams.set("recurring", "exclude");
   const hasSpending = pace.days.some(
     ({ actual, typical }) => actual !== 0 || (typical ?? 0) !== 0
   );

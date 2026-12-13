@@ -102,6 +102,7 @@ describe("BudgetProgressCard", () => {
           ])!
         }
         receivedIncome={1900}
+        receivedThrough="2026-12-13"
         primaryCurrency="usd"
       />
     );
@@ -110,9 +111,31 @@ describe("BudgetProgressCard", () => {
     expect(html).toContain("$500");
     expect(html).toContain("Income received");
     expect(html).toContain("$1,900");
-    expect(html).toContain("Expected income");
-    expect(html).toContain("$2,100");
+    expect(html).toContain("Through Dec 13");
+    expect(html).toContain("Income still expected");
+    expect(html).toContain("$200");
+    expect(html).toContain("$2,100 expected this month");
     expect(html).not.toContain("Rent");
     expect(html).not.toContain("Excluded");
+  });
+  it("uses scheduled incoming payments when there is no income budget", () => {
+    const html = renderToStaticMarkup(
+      <BudgetProgressCard
+        budget={{
+          rows: [],
+          planned: 0,
+          spent: 0,
+          over: 0,
+          expectedIncome: null,
+          recurringIncomeRemaining: 850,
+        }}
+        receivedIncome={1500}
+        primaryCurrency="usd"
+        receivedThrough="2026-12-13"
+      />
+    );
+    expect(html).toContain("Income still expected");
+    expect(html).toContain("$850");
+    expect(html).toContain("Scheduled recurring income");
   });
 });

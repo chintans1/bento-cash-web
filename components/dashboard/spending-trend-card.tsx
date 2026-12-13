@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   Card,
   CardAction,
@@ -9,16 +9,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SpendingPaceReport } from "@/components/reports/spending-pace-report";
 import { formatFullMonthKey, monthKeyOf, prevMonthOf } from "@/lib/date-utils";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import type { Transaction } from "@/lib/lunchmoney/client";
-import {
-  spendingPace,
-  type SpendingView,
-} from "@/lib/lunchmoney/report-comparisons";
+import { spendingPace } from "@/lib/lunchmoney/report-comparisons";
 
 export function SpendingTrendCard({
   transactions,
@@ -43,7 +39,6 @@ export function SpendingTrendCard({
   comparisonUnavailable: boolean;
   error: boolean;
 }) {
-  const [view, setView] = useState<SpendingView>("total");
   const now = new Date();
   const currentMonth =
     year === now.getFullYear() && month === now.getMonth() + 1;
@@ -62,8 +57,7 @@ export function SpendingTrendCard({
               },
             ],
             new Date(year, month - 1, day),
-            categoryMap,
-            view
+            categoryMap
           ),
     [
       loading,
@@ -74,7 +68,6 @@ export function SpendingTrendCard({
       month,
       day,
       categoryMap,
-      view,
     ]
   );
 
@@ -93,7 +86,7 @@ export function SpendingTrendCard({
           </CardAction>
         )}
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent>
         {loading ? (
           <Skeleton aria-label="Loading spending" className="h-64 rounded-xl" />
         ) : !pace ? (
@@ -101,42 +94,26 @@ export function SpendingTrendCard({
             Couldn’t load spending for this month.
           </p>
         ) : (
-          <>
-            <SegmentedControl
-              label="Spending view"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "total", label: "Total" },
-                {
-                  value: "flexible",
-                  label: "Flexible",
-                  ariaLabel:
-                    "Flexible spending, excluding recurring transactions",
-                },
-              ]}
-            />
-            <SpendingPaceReport
-              pace={pace}
-              currency={primaryCurrency}
-              compact
-              actualLabel={
-                currentMonth
-                  ? "This month"
-                  : formatFullMonthKey(monthKeyOf(year, month))
-              }
-              baselineLabel={formatFullMonthKey(
-                monthKeyOf(previous.year, previous.month)
-              )}
-              comparisonStatus={
-                comparisonLoading
-                  ? "loading"
-                  : comparisonUnavailable
-                    ? "unavailable"
-                    : undefined
-              }
-            />
-          </>
+          <SpendingPaceReport
+            pace={pace}
+            currency={primaryCurrency}
+            compact
+            actualLabel={
+              currentMonth
+                ? "This month"
+                : formatFullMonthKey(monthKeyOf(year, month))
+            }
+            baselineLabel={formatFullMonthKey(
+              monthKeyOf(previous.year, previous.month)
+            )}
+            comparisonStatus={
+              comparisonLoading
+                ? "loading"
+                : comparisonUnavailable
+                  ? "unavailable"
+                  : undefined
+            }
+          />
         )}
       </CardContent>
     </Card>
