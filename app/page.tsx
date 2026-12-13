@@ -3,10 +3,12 @@
 import { Suspense, useMemo } from "react";
 import { format } from "date-fns";
 import { monthKeyOf } from "@/lib/date-utils";
+import { forecastPayrollIncome } from "@/lib/budget";
 import { scheduledBills } from "@/lib/budget/scheduled-bills";
 import { isReportableTransaction } from "@/lib/lunchmoney/report-comparisons";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
+import { useBudgetPlan } from "@/hooks/use-budget-plan";
 import { useMonthlyBudget } from "@/hooks/use-budget-summary";
 import { useDashboardData } from "@/hooks/use-dashboard-data";
 import { ConnectionPrompt } from "@/components/connection-prompt";
@@ -28,7 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/state-card";
 
 function HomePage() {
-  const { hasDataSource, dataScopeKey } = useAuth();
+  const { hasDataSource, dataScopeKey, activeConnection, isDemo } = useAuth();
   const {
     retry: retryAppData,
     error: appError,
@@ -85,6 +87,35 @@ function HomePage() {
   const monthKey = monthKeyOf(selectedYear, selectedMonth);
   const today = format(new Date(), "yyyy-MM-dd");
   const isCurrentMonth = today.startsWith(`${monthKey}-`);
+  const { plan } = useBudgetPlan(
+    activeConnection?.id ?? null,
+    isDemo,
+    hasDataSource && isCurrentMonth
+  );
+  const payrollIncome = useMemo(
+    () =>
+      !loading && !error && !appError && plan && plan.annualSalary > 0
+        ? forecastPayrollIncome(
+            plan,
+            selectedYear,
+            selectedMonth,
+            incomePanelTxs,
+            categoryMap,
+            today
+          )
+        : null,
+    [
+      loading,
+      error,
+      appError,
+      plan,
+      selectedYear,
+      selectedMonth,
+      incomePanelTxs,
+      categoryMap,
+      today,
+    ]
+  );
   const upcomingBills = useMemo(
     () =>
       !isCurrentMonth ||
@@ -243,10 +274,11 @@ function HomePage() {
         </div>
 
         <div className="flex flex-col gap-page-gap">
-          {monthlyBudget && (
+          {(monthlyBudget || payrollIncome?.expected != null) && (
             <BudgetProgressCard
               budget={monthlyBudget}
               receivedIncome={receivedIncome}
+              payrollIncome={payrollIncome}
               receivedThrough={isCurrentMonth ? today : undefined}
               primaryCurrency={primaryCurrency}
               budgetHref={budgetHref}

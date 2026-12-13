@@ -11,6 +11,7 @@ import {
   DEFAULT_US_WITHHOLDING,
   DEMO_SALARY_PLAN,
   EMPTY_SALARY_PLAN,
+  forecastPayrollIncome,
   inferPaySchedule,
   inferSalaryCategories,
   paychecksInMonth,
@@ -133,6 +134,45 @@ describe("salary cash flow", () => {
       usesPaycheckRecords: false,
     });
   });
+  it("forecasts remaining paycheck income before any Lunch Money income budget exists", () => {
+    const plan = { ...DEMO_SALARY_PLAN, paycheckCategoryId: 5 };
+    const income = [
+      tx({ category_id: 5, to_base: -2800 }),
+      tx({ category_id: 5, to_base: -2800, is_pending: true }),
+      tx({ category_id: 5, to_base: -2800, date: "2026-11-15" }),
+      tx({ category_id: null, to_base: -900 }),
+    ];
+    expect(
+      forecastPayrollIncome(plan, 2026, 11, income, categories, "2026-11-14")
+    ).toEqual({ expected: 5680, remaining: 2840 });
+    expect(
+      forecastPayrollIncome(
+        { ...plan, paycheckCategoryId: null },
+        2026,
+        11,
+        income,
+        categories,
+        "2026-11-14"
+      )
+    ).toEqual({ expected: 5680, remaining: 2840 });
+    expect(
+      forecastPayrollIncome(plan, 2026, 11, income, categories, "2026-11-15")
+    ).toEqual({ expected: 5680, remaining: 0 });
+  });
+
+  it("shows the monthly plan when paycheck deposits cannot be identified", () => {
+    expect(
+      forecastPayrollIncome(
+        { ...DEMO_SALARY_PLAN, paycheckCategoryId: null },
+        2026,
+        11,
+        [tx({ to_base: -2800 })],
+        new Map(),
+        "2026-11-14"
+      )
+    ).toEqual({ expected: 5680, remaining: null });
+  });
+
   it("counts three biweekly paydays in a month when the schedule calls for it", () => {
     const plan = {
       ...EMPTY_SALARY_PLAN,

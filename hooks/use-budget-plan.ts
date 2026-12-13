@@ -9,16 +9,25 @@ import {
   type SalaryPlan,
 } from "@/lib/budget";
 
-export function useBudgetPlan(connectionId: string | null, isDemo: boolean) {
-  const [plan, setPlan] = useState<SalaryPlan | null>(null);
-  const [loadError, setLoadError] = useState(false);
+export function useBudgetPlan(
+  connectionId: string | null,
+  isDemo: boolean,
+  enabled = true
+) {
+  const scope = enabled ? (isDemo ? "demo" : connectionId) : null;
+  const [result, setResult] = useState<{
+    scope: string;
+    plan: SalaryPlan | null;
+  }>();
+  const [failedScope, setFailedScope] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const endpoint = `/api/settings/${SALARY_PLAN_KEY}?connectionId=${encodeURIComponent(connectionId ?? "")}`;
   const storageKey = `${SALARY_PLAN_KEY}:demo`;
 
   useEffect(() => {
+    if (scope === null) return;
     const controller = new AbortController();
-    async function load() {
+    async function load(requestedScope: string) {
       try {
         let value: string | null;
         if (isDemo) {
@@ -38,16 +47,21 @@ export function useBudgetPlan(connectionId: string | null, isDemo: boolean) {
               : EMPTY_SALARY_PLAN
             : readSalaryPlan(value);
         if (!next) throw new Error();
-        if (!controller.signal.aborted) setPlan(next);
+        if (!controller.signal.aborted) {
+          setResult({ scope: requestedScope, plan: next });
+          setFailedScope(null);
+        }
       } catch {
-        if (!controller.signal.aborted) setLoadError(true);
+        if (!controller.signal.aborted) setFailedScope(requestedScope);
       }
     }
-    void load();
+    void load(scope);
     return () => controller.abort();
-  }, [attempt, endpoint, isDemo, storageKey]);
+  }, [attempt, endpoint, isDemo, storageKey, scope]);
 
   async function save(next: SalaryPlan) {
+    if (scope === null)
+      throw new Error("Choose a budget before saving the salary plan.");
     const value = JSON.stringify(next);
     if (isDemo) {
       localStorage.setItem(storageKey, value);
@@ -60,15 +74,15 @@ export function useBudgetPlan(connectionId: string | null, isDemo: boolean) {
       if (!response.ok)
         throw new Error("Couldn’t save the salary plan. Try again.");
     }
-    setPlan(next);
+    setResult({ scope, plan: next });
   }
 
   return {
-    plan,
-    loadError,
+    plan: result?.scope === scope ? result.plan : null,
+    loadError: scope !== null && failedScope === scope,
     save,
     retry: () => {
-      setLoadError(false);
+      setFailedScope(null);
       setAttempt((current) => current + 1);
     },
   };

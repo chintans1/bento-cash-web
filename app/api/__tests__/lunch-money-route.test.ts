@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   getRequestUser: vi.fn(),
   hasSameOrigin: vi.fn(),
   resolveLunchMoneyClient: vi.fn(),
+  getFeatureSetting: vi.fn(),
 }));
 
 vi.mock("@/lib/server/session", () => ({
@@ -15,6 +16,11 @@ vi.mock("@/lib/server/lunch-money-client", () => ({
   resolveLunchMoneyClient: mocks.resolveLunchMoneyClient,
 }));
 
+vi.mock("@/lib/server/feature-settings", () => ({
+  getFeatureSetting: mocks.getFeatureSetting,
+}));
+
+import { DEMO_SALARY_PLAN, SALARY_PLAN_KEY } from "@/lib/budget/schema";
 import { GET as getMe } from "@/app/api/lunch-money/me/route";
 import {
   GET as getTransactions,
@@ -158,8 +164,66 @@ describe("authenticated Lunch Money routes", () => {
     );
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({
-      error: "Couldn’t save this budget in Lunch Money.",
+      error: "Couldn’t save this budget.",
     });
+  });
+
+  describe("syncing a payroll forecast", () => {
+    const payrollUpdate = {
+      ...budgetUpdate,
+      kind: "payroll",
+      amount: 5680,
+      previousAmount: 5000,
+    };
+    beforeEach(() => {
+      mocks.getFeatureSetting.mockResolvedValueOnce(
+        JSON.stringify({ ...DEMO_SALARY_PLAN, paycheckCategoryId: 7 })
+      );
+      client.getCategories.mockResolvedValueOnce({
+        categories: [{ id: 7, is_income: true }],
+      });
+      client.getMe.mockResolvedValueOnce({ primary_currency: "usd" });
+      client.getBudgetSummary.mockResolvedValueOnce({
+        aligned: true,
+        categories: [
+          {
+            category_id: 7,
+            occurrences: [{ ...budgetPeriod, budgeted: 5000 }],
+          },
+        ],
+      });
+    });
+
+    it("writes only the validated take-home forecast for the selected month and income category", async () => {
+      const response = await saveBudget(
+        request("budget-summary", "PUT", payrollUpdate)
+      );
+
+      expect(response.status).toBe(200);
+      expect(mocks.getFeatureSetting).toHaveBeenCalledWith(
+        "user-1",
+        "connection-1",
+        SALARY_PLAN_KEY
+      );
+      expect(client.upsertBudget).toHaveBeenCalledExactlyOnceWith({
+        start_date: "2026-09-01",
+        category_id: 7,
+        amount: 5680,
+        currency: "usd",
+        notes: "Keep this note",
+      });
+    });
+
+    it.each([{ previousAmount: 5100 }, { amount: 5700 }])(
+      "rejects a stale sync %j",
+      async (change) => {
+        const response = await saveBudget(
+          request("budget-summary", "PUT", { ...payrollUpdate, ...change })
+        );
+        expect(response.status).toBe(409);
+        expect(client.upsertBudget).not.toHaveBeenCalled();
+      }
+    );
   });
 
   it("syncs recurring-only expense categories into Lunch Money budgets in one request", async () => {

@@ -54,33 +54,42 @@ export function BudgetProgressCard({
   budget,
   receivedIncome,
   receivedThrough,
+  payrollIncome,
   primaryCurrency,
   budgetHref,
 }: {
-  budget: MonthlyBudget;
+  budget: MonthlyBudget | null;
   receivedIncome: number | null;
+  payrollIncome?: { expected: number | null; remaining: number | null } | null;
   receivedThrough?: string;
   primaryCurrency: string;
   budgetHref?: string;
 }) {
-  const { rows, planned, spent, expectedIncome, recurringIncomeRemaining } =
-    budget;
+  const rows = budget?.rows ?? [];
+  const planned = budget?.planned ?? 0;
+  const spent = budget?.spent ?? 0;
+  const expectedIncome = budget?.expectedIncome ?? null;
+  const recurringIncomeRemaining = budget?.recurringIncomeRemaining ?? null;
   const isCurrentMonth = receivedThrough !== undefined;
   const incomePlanRemaining =
     expectedIncome !== null && receivedIncome !== null
       ? Math.max(0, expectedIncome - receivedIncome)
       : null;
+  const payrollRemaining = payrollIncome?.remaining ?? null;
+  const payrollExpected = payrollIncome?.expected ?? null;
   const useScheduledIncome =
     recurringIncomeRemaining !== null &&
     (incomePlanRemaining === null ||
       recurringIncomeRemaining > incomePlanRemaining);
-  const remainingIncome = useScheduledIncome
-    ? recurringIncomeRemaining
-    : incomePlanRemaining;
+  const remainingIncome =
+    payrollRemaining ??
+    (useScheduledIncome ? recurringIncomeRemaining : incomePlanRemaining);
+  const showMonthlyPayroll =
+    remainingIncome === null && payrollExpected !== null;
   if (
     rows.length === 0 &&
     expectedIncome === null &&
-    (!isCurrentMonth || remainingIncome === null)
+    (!isCurrentMonth || (remainingIncome === null && payrollExpected === null))
   )
     return null;
 
@@ -156,16 +165,28 @@ export function BudgetProgressCard({
             </div>
             {isCurrentMonth ? (
               <div>
-                <dt className="text-muted-foreground">Income still expected</dt>
+                <dt className="text-muted-foreground">
+                  {showMonthlyPayroll
+                    ? "Planned paycheck income"
+                    : "Income still expected"}
+                </dt>
                 <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums">
-                  {remainingIncome === null ? "—" : money(remainingIncome)}
+                  {remainingIncome !== null
+                    ? money(remainingIncome)
+                    : showMonthlyPayroll
+                      ? money(payrollExpected)
+                      : "—"}
                 </dd>
                 <dd className="mt-0.5 text-muted-foreground">
-                  {useScheduledIncome
-                    ? "Scheduled recurring income"
-                    : expectedIncome !== null
-                      ? `${money(expectedIncome)} expected this month`
-                      : "No income forecast"}
+                  {payrollRemaining !== null
+                    ? "From your payroll plan"
+                    : showMonthlyPayroll
+                      ? "Link a paycheck category to track remaining pay"
+                      : useScheduledIncome
+                        ? "Scheduled recurring income"
+                        : expectedIncome !== null
+                          ? `${money(expectedIncome)} expected this month`
+                          : "No income forecast"}
                 </dd>
               </div>
             ) : (

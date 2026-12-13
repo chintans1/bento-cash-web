@@ -259,6 +259,20 @@ export function checksBeforeMonth(
   return checks;
 }
 
+export function projectMonthlyPayroll(
+  plan: SalaryPlan,
+  year: number,
+  month: number
+) {
+  const checks = paychecksInMonth(plan, year, month);
+  const priorChecks = checksBeforeMonth(plan, year, month);
+  return {
+    checks,
+    priorChecks,
+    payroll: projectPayroll(plan, year, checks, priorChecks),
+  };
+}
+
 export function previewPaycheck(plan: SalaryPlan, year: number, month: number) {
   return calculatePaycheck(plan, year, checksBeforeMonth(plan, year, month));
 }
