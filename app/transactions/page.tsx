@@ -88,6 +88,20 @@ function parseCategoryFilter(value: string | null): number | null {
   return Number.isSafeInteger(id) ? id : null;
 }
 
+// Tall summaries scroll with the page until their last row is visible.
+function observeSummaryHeight(sidebar: HTMLElement | null) {
+  if (!sidebar) return;
+
+  const observer = new ResizeObserver(([entry]) => {
+    sidebar.style.setProperty(
+      "--summary-height",
+      `${entry.borderBoxSize[0].blockSize}px`
+    );
+  });
+  observer.observe(sidebar, { box: "border-box" });
+  return () => observer.disconnect();
+}
+
 function TransactionsPage() {
   const { dataScopeKey, hasDataSource, isDemo } = useAuth();
   const {
@@ -549,7 +563,11 @@ function TransactionsPage() {
       />
 
       <PageSidebarLayout>
-        <PageSidebar aria-labelledby="transactions-month-summary">
+        <PageSidebar
+          ref={observeSummaryHeight}
+          aria-labelledby="transactions-month-summary"
+          className="@page-sidebar/main:sticky @page-sidebar/main:top-transaction-summary"
+        >
           <PageSidebarHeading id="transactions-month-summary">
             Month summary
           </PageSidebarHeading>
