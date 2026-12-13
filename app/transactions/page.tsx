@@ -144,9 +144,6 @@ function TransactionsPage() {
   const direction = searchParams.get("direction");
   const directionParam =
     direction === "income" || direction === "spending" ? direction : null;
-  const excludeRecurring =
-    directionParam === "spending" &&
-    searchParams.get("recurring") === "exclude";
   const through = searchParams.get("through");
   const throughDate =
     through?.startsWith(
@@ -176,7 +173,6 @@ function TransactionsPage() {
     filterAccountId,
     payeeParam,
     directionParam,
-    excludeRecurring,
     throughDate,
     reviewFilter,
     sortKey,
@@ -271,7 +267,6 @@ function TransactionsPage() {
       )
         return false;
       if (throughDate && tx.date > throughDate) return false;
-      if (excludeRecurring && tx.recurring_id != null) return false;
       if (
         directionParam &&
         (!isReportableTransaction(tx) ||
@@ -320,7 +315,6 @@ function TransactionsPage() {
     filterAccountId,
     payeeParam,
     directionParam,
-    excludeRecurring,
     throughDate,
     reviewFilter,
     sortKey,
@@ -485,7 +479,6 @@ function TransactionsPage() {
     const params = new URLSearchParams(searchParams.toString());
     params.delete("payee");
     params.delete("direction");
-    params.delete("recurring");
     params.delete("through");
     router.replace(`/transactions?${params}`, { scroll: false });
   }
@@ -630,9 +623,7 @@ function TransactionsPage() {
                   directionParam === "income"
                     ? "Income"
                     : directionParam === "spending"
-                      ? excludeRecurring
-                        ? "Flexible spending"
-                        : "Spending"
+                      ? "Spending"
                       : null,
                   payeeParam === "" ? "Unknown payee" : payeeParam,
                   throughDate
