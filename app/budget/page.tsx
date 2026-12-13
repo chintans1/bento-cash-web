@@ -32,7 +32,10 @@ import {
   salaryCashFlow,
 } from "@/lib/budget";
 import { monthKeyOf } from "@/lib/date-utils";
-import { syncRecurringBudgets } from "@/lib/lunchmoney/client";
+import {
+  syncRecurringBudgets,
+  updateMonthlyBudget,
+} from "@/lib/lunchmoney/client";
 import {
   monthlyBudgetAmount,
   monthlyBudgetOccurrence,
@@ -191,6 +194,55 @@ function BudgetWorkspace({
     () => categories.filter(({ id }) => budgetAmounts.has(id)),
     [categories, budgetAmounts]
   );
+  const paycheckCategoryId = plan?.paycheckCategoryId ?? null;
+  const paycheckCategory = categories.find(
+    ({ id }) => id === paycheckCategoryId
+  );
+  const paycheckInfo =
+    paycheckCategoryId === null
+      ? undefined
+      : categoryMap.get(paycheckCategoryId);
+  const incomeBudget = budgetSummary?.categories.find(
+    ({ category_id }) => category_id === paycheckCategoryId
+  );
+  const incomePeriod = monthlyBudgetOccurrence(
+    incomeBudget,
+    month.year,
+    month.month
+  );
+  const incomeBudgetAmount = monthlyBudgetAmount(incomeBudget, incomePeriod);
+  const incomeBudgetCurrency = incomePeriod?.budgeted_currency?.toLowerCase();
+  const plannedTakeHome = flow?.takeHome ?? null;
+  const payrollBudgetSync =
+    !budget.loading &&
+    !budget.error &&
+    budgetSummary?.aligned &&
+    paycheckCategory &&
+    paycheckInfo?.is_income &&
+    !paycheckInfo.exclude_from_budget &&
+    !paycheckInfo.exclude_from_totals &&
+    incomePeriod &&
+    (!incomeBudgetCurrency ||
+      incomeBudgetCurrency === primaryCurrency.toLowerCase()) &&
+    plannedTakeHome !== null &&
+    plannedTakeHome > 0 &&
+    plannedTakeHome !== incomeBudgetAmount
+      ? {
+          category: paycheckCategory.name,
+          amount: plannedTakeHome,
+          previousAmount: incomeBudgetAmount,
+          sync: () =>
+            updateMonthlyBudget({
+              year: month.year,
+              month: month.month,
+              categoryId: paycheckCategory.id,
+              amount: plannedTakeHome,
+              kind: "payroll",
+              previousAmount: incomeBudgetAmount,
+            }),
+        }
+      : undefined;
+
   const recurringSyncTotal = recurringCandidates.reduce(
     (sum, item) => sum + item.amount,
     0
@@ -280,6 +332,7 @@ function BudgetWorkspace({
           budgetAligned={budget.summary?.aligned}
           retryBudget={budget.retry}
           isCurrentMonth={!!through}
+          payrollBudgetSync={payrollBudgetSync}
           recurringSync={
             recurringCandidates.length > 0
               ? {

@@ -25,7 +25,7 @@ export {
   previewPaycheck,
   projectAnnualPayroll,
 } from "./payroll";
-export { salaryCashFlow } from "./cash-flow";
+export { forecastPayrollIncome, salaryCashFlow } from "./cash-flow";
 export { federalPayrollRules, type FilingStatus } from "./tax-tables";
 export {
   federalWithholding,

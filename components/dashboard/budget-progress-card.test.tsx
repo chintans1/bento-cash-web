@@ -138,4 +138,18 @@ describe("BudgetProgressCard", () => {
     expect(html).toContain("$850");
     expect(html).toContain("Scheduled recurring income");
   });
+  it("shows the payroll forecast even without a Lunch Money budget", () => {
+    const html = renderToStaticMarkup(
+      <BudgetProgressCard
+        budget={null}
+        receivedIncome={2157}
+        receivedThrough="2026-12-13"
+        payrollIncome={{ expected: 5680, remaining: 2840 }}
+        primaryCurrency="usd"
+      />
+    );
+    expect(html).toContain("Income still expected");
+    expect(html).toContain("$2,840");
+    expect(html).toContain("From your payroll plan");
+  });
 });
