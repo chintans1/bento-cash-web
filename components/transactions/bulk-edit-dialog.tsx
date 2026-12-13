@@ -125,6 +125,7 @@ export function BulkEditDialog({
             </div>
             <DatePicker
               label="Transaction date"
+              placeholder="Keep original dates"
               value={date}
               defaultMonth={
                 transactions[0] ? parseISO(transactions[0].date) : undefined
