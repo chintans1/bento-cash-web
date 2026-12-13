@@ -463,10 +463,11 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
               How these numbers are calculated
             </summary>
             <p className="mt-2 max-w-prose leading-relaxed">
-              Income and spending use posted transaction amounts in your budget
-              currency. Categories excluded from totals are left out, along with
-              pending and deleted transactions. Saved is income minus spending.
-              For payroll investments and withholding, see{" "}
+              Income includes credits in income categories and uncategorized
+              credits. Refunds reduce spending in their category. Amounts use
+              your budget currency. Categories excluded from totals are left
+              out, along with pending and deleted transactions. Saved is income
+              minus spending. For payroll investments and withholding, see{" "}
               <Link href="/budget" className="underline underline-offset-2">
                 Budget
               </Link>

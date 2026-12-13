@@ -5,7 +5,7 @@
  * the user's primary currency — not the raw `amount` string, which is in the
  * transaction's own currency. Adding those raw would quietly mix currencies
  * for anyone with a foreign account, and `to_base` is already a number, so the
- * sign convention (positive = expense, negative = income) survives without a
+ * sign convention (positive = debit, negative = credit) survives without a
  * parse at every call site. It is the same basis `net-worth-history.ts` and
  * `account-utils.ts` sum on.
  */
@@ -126,82 +126,33 @@ export function buildCategoryMap(
   return buildCategoryData(res).categoryMap;
 }
 
-/** Filters to non-pending expense transactions: to_base > 0 and not is_pending. */
-export function filterExpenses(transactions: Transaction[]): Transaction[] {
-  return transactions.filter((tx) => tx.to_base > 0 && !tx.is_pending);
+/** Classifies eligible cash flow using Lunch Money's credit/debit signs. */
+export function classifyCashFlowTransaction(
+  tx: Transaction,
+  catMap: ReadonlyMap<number, CategoryInfo>
+): "income" | "spending" | null {
+  if (tx.is_pending || !Number.isFinite(tx.to_base) || tx.to_base === 0)
+    return null;
+
+  const id = tx.category_id ?? UNCATEGORIZED_ID;
+  const category = catMap.get(id);
+  if (category?.exclude_from_totals) return null;
+  if (tx.to_base < 0 && (id === UNCATEGORIZED_ID || category?.is_income))
+    return "income";
+  return "spending";
 }
 
-/**
- * Filters to expense transactions that should count toward totals — positive
- * amount, not pending, and not in an exclude_from_totals category (e.g.
- * Transfers).
- *
- * Pending transactions are excluded to match `filterIncomeTxs` and
- * `countUncategorized`. They used to be counted here, which inflated every
- * spend figure — totals, category and merchant breakdowns, the charts — while
- * the category drill-down (via `filterExpenses`) left them out, so the numbers
- * didn't reconcile.
- */
+/** Includes refunds as signed offsets to spending. */
 export function filterSpendTransactions(
   transactions: Transaction[],
   catMap: Map<number, CategoryInfo>
 ): Transaction[] {
-  return transactions.filter((tx) => {
-    if (tx.to_base <= 0 || tx.is_pending) {
-      return false;
-    }
-
-    if (tx.category_id != null) {
-      const cat = catMap.get(tx.category_id);
-      if (cat?.exclude_from_totals) {
-        return false;
-      }
-    }
-    return true;
-  });
+  return transactions.filter(
+    (tx) => classifyCashFlowTransaction(tx, catMap) === "spending"
+  );
 }
 
-function groupAmountsByCategory(
-  transactions: Transaction[],
-  catMap: Map<number, CategoryInfo>,
-  limit: number
-) {
-  const map = new Map<
-    number,
-    { id: number; name: string; amount: number; txCount: number }
-  >();
-  for (const tx of transactions) {
-    const catId = tx.category_id ?? UNCATEGORIZED_ID;
-    const total = map.get(catId) ?? {
-      id: catId,
-      name: catMap.get(catId)?.name ?? UNCATEGORIZED.name,
-      amount: 0,
-      txCount: 0,
-    };
-    total.amount += Math.abs(tx.to_base);
-    total.txCount++;
-    map.set(catId, total);
-  }
-  return Array.from(map.values())
-    .sort((a, b) => b.amount - a.amount)
-    .slice(0, limit);
-}
-
-/** Groups filtered spend by category, ranked by amount. */
-export function computeCategoryTotals(
-  transactions: Transaction[],
-  catMap: Map<number, CategoryInfo>,
-  limit = 10
-): CategoryTotal[] {
-  return groupAmountsByCategory(
-    filterSpendTransactions(transactions, catMap),
-    catMap,
-    limit
-  ).map(({ amount, ...category }) => ({ ...category, spend: amount }));
-}
-
-/** Totals for the Transactions summary, with credits offsetting spending within their category. */
-export function computeTransactionSummary(
+function groupCategoryActivity(
   transactions: Transaction[],
   catMap: Map<number, CategoryInfo>,
   through?: string
@@ -210,77 +161,103 @@ export function computeTransactionSummary(
     number,
     {
       name: string;
-      netSpending: boolean;
       debits: number;
-      credits: number;
-      debitCount: number;
-      creditCount: number;
+      refunds: number;
+      spendingCount: number;
+      income: number;
+      incomeCount: number;
     }
   >();
+
   for (const tx of transactions) {
     if (through && tx.date > through) continue;
-    if (tx.is_pending || !Number.isFinite(tx.to_base) || tx.to_base === 0)
-      continue;
+    const kind = classifyCashFlowTransaction(tx, catMap);
+    if (kind === null) continue;
     const id = tx.category_id ?? UNCATEGORIZED_ID;
-    const category = catMap.get(id);
-    if (category?.exclude_from_totals) continue;
     let total = byCategory.get(id);
     if (!total) {
       total = {
-        name: category?.name ?? UNCATEGORIZED.name,
-        // Without a known spending category, keep classifying each entry by sign.
-        netSpending: id !== UNCATEGORIZED_ID && category?.is_income === false,
+        name:
+          catMap.get(id)?.name ??
+          (id === UNCATEGORIZED_ID ? UNCATEGORIZED.name : "Unknown category"),
         debits: 0,
-        credits: 0,
-        debitCount: 0,
-        creditCount: 0,
+        refunds: 0,
+        spendingCount: 0,
+        income: 0,
+        incomeCount: 0,
       };
       byCategory.set(id, total);
     }
-    if (tx.to_base > 0) {
-      total.debits += tx.to_base;
-      total.debitCount++;
+    if (kind === "income") {
+      total.income -= tx.to_base;
+      total.incomeCount++;
     } else {
-      total.credits -= tx.to_base;
-      total.creditCount++;
+      if (tx.to_base > 0) total.debits += tx.to_base;
+      else total.refunds -= tx.to_base;
+      total.spendingCount++;
     }
   }
 
   const spendingCategories: CategoryAmount[] = [];
   const incomeCategories: CategoryAmount[] = [];
-  let spend = 0;
-  let income = 0;
   for (const [
     id,
-    { name, netSpending, debits, credits, debitCount, creditCount },
+    { name, debits, refunds, spendingCount, income, incomeCount },
   ] of byCategory) {
-    const net = debits - credits;
-    // Ignore floating point residue when the debits and credits cancel out.
-    const netAmount =
-      Math.abs(net) <= Number.EPSILON * Math.max(debits, credits) ? 0 : net;
-    const categorySpend = netSpending ? Math.max(0, netAmount) : debits;
-    const categoryIncome = netSpending ? Math.max(0, -netAmount) : credits;
-    if (categorySpend > 0) {
-      spend += categorySpend;
+    const net = debits - refunds;
+    // Ignore floating point residue when purchases and refunds cancel out.
+    if (Math.abs(net) > Number.EPSILON * Math.max(debits, refunds)) {
       spendingCategories.push({
         id,
         name,
-        amount: categorySpend,
-        txCount: netSpending ? debitCount + creditCount : debitCount,
+        amount: net,
+        txCount: spendingCount,
       });
     }
-    if (categoryIncome > 0) {
-      income += categoryIncome;
-      incomeCategories.push({
-        id,
-        name,
-        amount: categoryIncome,
-        txCount: netSpending ? debitCount + creditCount : creditCount,
-      });
+    if (income > 0) {
+      incomeCategories.push({ id, name, amount: income, txCount: incomeCount });
     }
   }
-  spendingCategories.sort((a, b) => b.amount - a.amount);
-  incomeCategories.sort((a, b) => b.amount - a.amount);
+  return { spendingCategories, incomeCategories };
+}
+
+function rankCategoryAmounts(a: CategoryAmount, b: CategoryAmount) {
+  return b.amount - a.amount;
+}
+
+/** Groups net spending by category, ranked by amount. */
+export function computeCategoryTotals(
+  transactions: Transaction[],
+  catMap: Map<number, CategoryInfo>,
+  limit = 10
+): CategoryTotal[] {
+  return groupCategoryActivity(transactions, catMap)
+    .spendingCategories.sort(rankCategoryAmounts)
+    .slice(0, limit)
+    .map(({ amount, ...category }) => ({ ...category, spend: amount }));
+}
+
+/** Totals and category breakdown for the Transactions summary. */
+export function computeTransactionSummary(
+  transactions: Transaction[],
+  catMap: Map<number, CategoryInfo>,
+  through?: string
+) {
+  const { spendingCategories, incomeCategories } = groupCategoryActivity(
+    transactions,
+    catMap,
+    through
+  );
+  const spend = spendingCategories.reduce(
+    (sum, category) => sum + category.amount,
+    0
+  );
+  const income = incomeCategories.reduce(
+    (sum, category) => sum + category.amount,
+    0
+  );
+  spendingCategories.sort(rankCategoryAmounts);
+  incomeCategories.sort(rankCategoryAmounts);
   return { income, spend, incomeCategories, spendingCategories };
 }
 
@@ -384,7 +361,7 @@ export function computeAverageMonthlySpend(
   return totals.reduce((a, b) => a + b, 0) / totals.length;
 }
 
-/** Mirrors computeAverageMonthlySpend but sums income (negative-amount) transactions. */
+/** Averages eligible income across the supplied months. */
 export function computeAverageMonthlyIncome(
   monthlyTxArrays: Transaction[][],
   catMap: Map<number, CategoryInfo>
@@ -412,31 +389,25 @@ export function estimateMonthlyContrib(
   const slice = monthlyHistories.slice(-windowMonths);
   if (slice.length === 0) return 0;
   const surpluses = slice.map((txs) => {
-    const income = filterIncomeTxs(txs, catMap).reduce(
-      (sum, tx) => sum + Math.abs(tx.to_base),
-      0
-    );
-    const spend = filterSpendTransactions(txs, catMap).reduce(
-      (sum, tx) => sum + tx.to_base,
-      0
-    );
+    const { income, spend } = computeMonthTotals(txs, catMap);
     return Math.max(0, income - spend);
   });
   return surpluses.reduce((a, b) => a + b, 0) / surpluses.length;
 }
 
-/** Given a category id (UNCATEGORIZED_ID for uncategorized), returns up to 5 expense transactions sorted by amount descending. */
+/** Returns the largest spending transactions and refunds for one category. */
 export function getTransactionsForCategory(
   transactions: Transaction[],
-  categoryId: number
+  categoryId: number,
+  catMap: Map<number, CategoryInfo>
 ): Transaction[] {
-  return filterExpenses(transactions)
-    .filter((tx) =>
-      categoryId === UNCATEGORIZED_ID
-        ? tx.category_id == null
-        : tx.category_id === categoryId
+  return transactions
+    .filter(
+      (tx) =>
+        (tx.category_id ?? UNCATEGORIZED_ID) === categoryId &&
+        classifyCashFlowTransaction(tx, catMap) === "spending"
     )
-    .sort((a, b) => b.to_base - a.to_base)
+    .sort((a, b) => Math.abs(b.to_base) - Math.abs(a.to_base))
     .slice(0, 5);
 }
 
@@ -450,22 +421,14 @@ export type QuickStats = {
   peakAmount: number;
 };
 
-/**
- * Filters to income transactions: negative amount, not pending, and not in an
- * exclude_from_totals category. Mirrors filterSpendTransactions for consistency.
- */
+/** Includes only eligible credits in income categories or without a category. */
 export function filterIncomeTxs(
   transactions: Transaction[],
   catMap: Map<number, CategoryInfo>
 ): Transaction[] {
-  return transactions.filter((tx) => {
-    if (tx.to_base >= 0 || tx.is_pending) return false;
-    if (tx.category_id != null) {
-      const cat = catMap.get(tx.category_id);
-      if (cat?.exclude_from_totals) return false;
-    }
-    return true;
-  });
+  return transactions.filter(
+    (tx) => classifyCashFlowTransaction(tx, catMap) === "income"
+  );
 }
 
 /** Income transactions, newest first; same-day ties put the largest credit on top. */
@@ -648,18 +611,17 @@ export function getRecentTransactions(
 
 export type MonthTotals = { income: number; spend: number };
 
-/** Income and spend totals for a month's transactions, both as positive numbers. */
+/** Income and net spending totals for a month's transactions. */
 export function computeMonthTotals(
   transactions: Transaction[],
   catMap: Map<number, CategoryInfo>
 ): MonthTotals {
-  const income = filterIncomeTxs(transactions, catMap).reduce(
-    (sum, tx) => sum + Math.abs(tx.to_base),
-    0
-  );
-  const spend = filterSpendTransactions(transactions, catMap).reduce(
-    (sum, tx) => sum + tx.to_base,
-    0
-  );
+  let income = 0;
+  let spend = 0;
+  for (const tx of transactions) {
+    const kind = classifyCashFlowTransaction(tx, catMap);
+    if (kind === "income") income -= tx.to_base;
+    if (kind === "spending") spend += tx.to_base;
+  }
   return { income, spend };
 }

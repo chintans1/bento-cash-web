@@ -57,6 +57,7 @@ describe("report comparisons", () => {
       [
         transaction(125, { payee: "Market", date: "2026-02-02" }),
         transaction(25, { payee: " market ", date: "2026-02-03" }),
+        transaction(-50, { payee: "Market", date: "2026-02-04" }),
         transaction(70, { is_split_parent: true }),
         transaction(30, { status: "delete_pending" }),
         transaction(30, { group_parent_id: 11 }),
@@ -73,10 +74,10 @@ describe("report comparisons", () => {
     expect(rows).toEqual([
       expect.objectContaining({
         name: "Market",
-        amount: 150,
+        amount: 100,
         previous: 100,
         months: new Map([
-          ["2026-02", 150],
+          ["2026-02", 100],
           ["2026-01", 100],
         ]),
       }),
@@ -90,13 +91,16 @@ describe("report comparisons", () => {
     expect(
       compareIncome(
         [
-          transaction(-100, { payee: "Employer" }),
-          transaction(-200, { payee: "employer" }),
+          transaction(-100, { payee: "Employer", category_id: 2 }),
+          transaction(-200, { payee: "employer", category_id: null }),
+          transaction(-50, { payee: "Market" }),
         ],
-        [transaction(-250, { payee: "Employer" })],
+        [transaction(-250, { payee: "Employer", category_id: 2 })],
         categories
-      )[0]
-    ).toMatchObject({ amount: 300, previous: 250, payments: 2 });
+      )
+    ).toEqual([
+      expect.objectContaining({ amount: 300, previous: 250, payments: 2 }),
+    ]);
   });
 
   it("uses the same-day comparison and only projects the days remaining", () => {
@@ -225,6 +229,25 @@ describe("buildReportData", () => {
     expect(report.savingsRate).toBeCloseTo(66.67, 1);
     expect(report.lowestIncome).toBe(4_000);
     expect(report.latestSpendChange).toBe(100);
+  });
+
+  it("keeps a refund-only category in spending and out of income sources", () => {
+    const report = buildReportData(
+      [[transaction(-75, { payee: "Market" })]],
+      periods.slice(0, 1),
+      categories
+    );
+
+    expect(report.months[0]).toMatchObject({
+      income: 0,
+      spend: -75,
+      saved: 75,
+    });
+    expect(report.spendingCategories[0]).toMatchObject({
+      name: "Food",
+      total: -75,
+    });
+    expect(report.incomeSources).toEqual([]);
   });
 
   it("excludes pending and transfer transactions from every report", () => {

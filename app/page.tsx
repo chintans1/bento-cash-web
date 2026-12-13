@@ -174,6 +174,7 @@ function HomePage() {
             categoryTotals={categoryTotals}
             momDeltas={momDeltas}
             maxCatSpend={maxCatSpend}
+            categoryMap={categoryMap}
             primaryCurrency={primaryCurrency}
             transactions={transactions}
             loading={loading}

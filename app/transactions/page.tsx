@@ -34,6 +34,7 @@ import { useAppData } from "@/hooks/use-app-data";
 import { useMonthTransactions } from "@/hooks/use-month-transactions";
 import {
   computeTransactionSummary,
+  classifyCashFlowTransaction,
   categoryFilterIds,
 } from "@/lib/lunchmoney/analytics";
 import { UNCATEGORIZED, UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
@@ -265,14 +266,11 @@ function TransactionsPage() {
         (tx.payee?.trim() ?? "").toLowerCase() !== payeeParam.toLowerCase()
       )
         return false;
-      if (directionParam === "income" && tx.to_base >= 0) return false;
-      if (directionParam === "spending" && tx.to_base <= 0) return false;
       if (throughDate && tx.date > throughDate) return false;
       if (
         directionParam &&
         (!isReportableTransaction(tx) ||
-          categoryMap.get(tx.category_id ?? UNCATEGORIZED_ID)
-            ?.exclude_from_totals)
+          classifyCashFlowTransaction(tx, categoryMap) !== directionParam)
       )
         return false;
       if (
@@ -417,7 +415,12 @@ function TransactionsPage() {
       const removesRow =
         (selectedCategoryIds !== null &&
           !selectedCategoryIds.has(newCatId ?? UNCATEGORIZED_ID)) ||
-        (reviewFilter === "unreviewed" && shouldReview);
+        (reviewFilter === "unreviewed" && shouldReview) ||
+        (directionParam !== null &&
+          classifyCashFlowTransaction(
+            { ...transaction, category_id: newCatId },
+            categoryMap
+          ) !== directionParam);
       if (removesRow) {
         const next = current[index + 1] ?? current[index - 1];
         pendingFocusRef.current = { id: next?.id, target: "category" };
@@ -435,7 +438,14 @@ function TransactionsPage() {
       void update(txId, patch);
       if (removesRow) return false;
     },
-    [selectedCategoryIds, monthKey, reviewFilter, update]
+    [
+      selectedCategoryIds,
+      monthKey,
+      reviewFilter,
+      directionParam,
+      categoryMap,
+      update,
+    ]
   );
 
   const handlePayeeChange = useCallback(

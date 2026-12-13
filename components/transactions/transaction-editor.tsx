@@ -707,7 +707,7 @@ export function TransactionEditor({
                     <Tooltip>
                       <TooltipTrigger
                         render={<InputGroupButton size="icon-xs" />}
-                        aria-label="Apply income direction"
+                        aria-label="Set amount as credit"
                         aria-pressed={draft.direction === "income"}
                         disabled={amountLocked}
                         className="bg-muted text-base leading-none hover:bg-foreground/10"
@@ -730,7 +730,7 @@ export function TransactionEditor({
                           {draft.direction === "income" ? "+" : "−"}
                         </span>
                       </TooltipTrigger>
-                      <TooltipContent>− Spending · + Income</TooltipContent>
+                      <TooltipContent>− Debit · + Credit</TooltipContent>
                     </Tooltip>
                   </InputGroupAddon>
                   <InputGroupInput
