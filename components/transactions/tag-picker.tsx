@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Plus, Search, Tag as TagIcon, X } from "lucide-react";
 import type { Tag } from "@/lib/lunchmoney/client";
 import {
@@ -25,6 +25,7 @@ export function TagPicker({
   appearance?: "field" | "cell";
   onChange: (ids: number[]) => void;
 }) {
+  const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const cell = appearance === "cell";
@@ -113,6 +114,10 @@ export function TagPicker({
           )}
         </PopoverTrigger>
         <PopoverContent
+          initialFocus={() => {
+            searchRef.current?.focus({ preventScroll: true });
+            return false;
+          }}
           align={cell ? "end" : "start"}
           aria-label="Edit tags"
           className="max-h-(--available-height) max-w-(--available-width) gap-0 overflow-hidden p-1.5"
@@ -123,7 +128,7 @@ export function TagPicker({
               className="pointer-events-none absolute top-5 left-3 size-3.5 -translate-y-1/2 text-muted-foreground"
             />
             <input
-              autoFocus
+              ref={searchRef}
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
