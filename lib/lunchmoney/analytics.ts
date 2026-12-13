@@ -9,7 +9,6 @@
  * parse at every call site. It is the same basis `net-worth-history.ts` and
  * `account-utils.ts` sum on.
  */
-import { prevMonthOf } from "../date-utils";
 import type { CategoriesResponse, Transaction } from "./client";
 import {
   compareCategoriesByOrder,
@@ -498,103 +497,6 @@ export function computeQuickStats(
     peakDay: peak.date,
     peakAmount: peak.amount,
   };
-}
-
-// ── Trend series ─────────────────────────────────────────────────────────────
-
-export type CumulativeSpendPoint = {
-  day: number;
-  /** First day represented by this three-day window. */
-  windowStart: number;
-  /** Cumulative non-recurring spend in the selected month. */
-  currentFlexible: number | null;
-  /** Cumulative recurring spend in the selected month. */
-  currentRecurring: number | null;
-  /** Cumulative total spend in the selected month. */
-  currentTotal: number | null;
-  /** Cumulative non-recurring spend in the previous month. */
-  previousFlexible: number | null;
-  /** Cumulative recurring spend in the previous month. */
-  previousRecurring: number | null;
-  /** Cumulative total spend in the previous month. */
-  previousTotal: number | null;
-};
-
-/**
- * Three-day cumulative spend windows for the selected month against the
- * previous one. Grouping days 1–3, 4–6, and so on absorbs small posting-date
- * differences while retaining the exact cumulative value at every boundary.
- * Both series stop at the selected month's elapsed day so future spending from
- * the previous month cannot flatten the period being compared. A partial
- * current window is included so the headline still reconciles through today.
- */
-export function computeCumulativeSpendComparison(
-  transactions: Transaction[],
-  prevTransactions: Transaction[],
-  catMap: Map<number, CategoryInfo>,
-  year: number,
-  month: number,
-  today: Date
-): CumulativeSpendPoint[] {
-  const prev = prevMonthOf(year, month);
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const daysInPrevMonth = new Date(prev.year, prev.month, 0).getDate();
-
-  const isCurrentMonth =
-    year === today.getFullYear() && month === today.getMonth() + 1;
-  const lastDayWithData = isCurrentMonth ? today.getDate() : daysInMonth;
-
-  const dayTotals = (txs: Transaction[]) => {
-    const totals = new Map<number, { flexible: number; recurring: number }>();
-    for (const tx of filterSpendTransactions(txs, catMap)) {
-      const day = parseInt(tx.date.slice(8, 10), 10);
-      const value = totals.get(day) ?? { flexible: 0, recurring: 0 };
-      if (tx.recurring_id != null) {
-        value.recurring += tx.to_base;
-      } else {
-        value.flexible += tx.to_base;
-      }
-      totals.set(day, value);
-    }
-    return totals;
-  };
-
-  const currentTotals = dayTotals(transactions);
-  const prevTotals = dayTotals(prevTransactions);
-  const comparisonEndDay = Math.min(lastDayWithData, daysInMonth);
-  const pointDays = new Set<number>();
-  for (let day = 3; day <= comparisonEndDay; day += 3) pointDays.add(day);
-  pointDays.add(comparisonEndDay);
-
-  const points: CumulativeSpendPoint[] = [];
-  let currentFlexible = 0;
-  let currentRecurring = 0;
-  let previousFlexible = 0;
-  let previousRecurring = 0;
-  for (let day = 1; day <= comparisonEndDay; day++) {
-    const current = currentTotals.get(day);
-    const previous = prevTotals.get(day);
-    currentFlexible += current?.flexible ?? 0;
-    currentRecurring += current?.recurring ?? 0;
-    previousFlexible += previous?.flexible ?? 0;
-    previousRecurring += previous?.recurring ?? 0;
-
-    if (!pointDays.has(day)) continue;
-
-    const hasCurrent = day <= Math.min(lastDayWithData, daysInMonth);
-    const hasPrevious = day <= daysInPrevMonth;
-    points.push({
-      day,
-      windowStart: Math.floor((day - 1) / 3) * 3 + 1,
-      currentFlexible: hasCurrent ? currentFlexible : null,
-      currentRecurring: hasCurrent ? currentRecurring : null,
-      currentTotal: hasCurrent ? currentFlexible + currentRecurring : null,
-      previousFlexible: hasPrevious ? previousFlexible : null,
-      previousRecurring: hasPrevious ? previousRecurring : null,
-      previousTotal: hasPrevious ? previousFlexible + previousRecurring : null,
-    });
-  }
-  return points;
 }
 
 /** Most recent non-pending transactions, newest first. */

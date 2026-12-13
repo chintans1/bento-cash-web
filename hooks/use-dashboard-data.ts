@@ -8,7 +8,6 @@ import {
 } from "@/lib/lunchmoney/client";
 import {
   computeCategoryTotals,
-  computeCumulativeSpendComparison,
   computeDailySpend,
   computeMerchantTotals,
   computeMonthTotals,
@@ -20,7 +19,6 @@ import {
   getSortedIncomeTxs,
   getSortedSpendTxs,
   type CategoryTotal,
-  type CumulativeSpendPoint,
   type MerchantTotal,
   type MonthTotals,
   type MoMDelta,
@@ -59,6 +57,7 @@ export type CashFlowMonthPoint = {
 export type DashboardData = {
   // Raw data
   transactions: Transaction[];
+  previousTransactions: Transaction[];
   categoryMap: Map<number, CategoryInfo>;
   primaryCurrency: string;
   recurringItems: RecurringItem[];
@@ -81,7 +80,6 @@ export type DashboardData = {
   categoryTotals: CategoryTotal[];
   momDeltas: Map<number, MoMDelta>;
   merchantTotals: MerchantTotal[];
-  cumulativeSpend: CumulativeSpendPoint[];
   prevMonthTotals: MonthTotals;
   /** 3-month cash flow series ending at (and including) the selected month, oldest first. */
   cashFlowHistory: CashFlowMonthPoint[];
@@ -289,19 +287,6 @@ export function useDashboardData(
     [balanceHistory, accounts, year, month]
   );
 
-  const cumulativeSpend = useMemo(
-    () =>
-      computeCumulativeSpendComparison(
-        transactions,
-        prevTransactions,
-        categoryMap,
-        year,
-        month,
-        now
-      ),
-    [transactions, prevTransactions, categoryMap, year, month, now]
-  );
-
   /** Current and prior 2 months' income and spend for the 3-month cash flow chart. */
   const currentMonthTotals = useMemo(
     () => computeMonthTotals(transactions, categoryMap),
@@ -400,6 +385,7 @@ export function useDashboardData(
 
   return {
     transactions,
+    previousTransactions: prevTransactions,
     categoryMap,
     primaryCurrency,
     recurringItems,
@@ -415,7 +401,6 @@ export function useDashboardData(
     categoryTotals,
     momDeltas,
     merchantTotals,
-    cumulativeSpend,
     prevMonthTotals,
     cashFlowHistory,
     cashFlowHistoryLoading,
