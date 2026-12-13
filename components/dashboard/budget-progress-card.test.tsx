@@ -144,12 +144,12 @@ describe("BudgetProgressCard", () => {
         budget={null}
         receivedIncome={2157}
         receivedThrough="2026-12-13"
-        payrollIncome={{ expected: 5680, remaining: 2840 }}
+        payrollIncome={{ expected: 14440, received: 2157, remaining: 12283 }}
         primaryCurrency="usd"
       />
     );
     expect(html).toContain("Income still expected");
-    expect(html).toContain("$2,840");
-    expect(html).toContain("From your payroll plan");
+    expect(html).toContain("$12,283");
+    expect(html).toContain("$14,440 monthly take-home plan");
   });
 });

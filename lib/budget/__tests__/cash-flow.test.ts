@@ -104,6 +104,7 @@ describe("salary cash flow", () => {
     );
     expect(flow).toMatchObject({
       recordedPay: 4700,
+      remainingTakeHome: 980,
       recordedInvestment: 500,
       actualSavings: 2900,
       usesPaycheckRecords: true,
@@ -144,7 +145,7 @@ describe("salary cash flow", () => {
     ];
     expect(
       forecastPayrollIncome(plan, 2026, 11, income, categories, "2026-11-14")
-    ).toEqual({ expected: 5680, remaining: 2840 });
+    ).toEqual({ expected: 5680, received: 2800, remaining: 2880 });
     expect(
       forecastPayrollIncome(
         { ...plan, paycheckCategoryId: null },
@@ -154,10 +155,42 @@ describe("salary cash flow", () => {
         categories,
         "2026-11-14"
       )
-    ).toEqual({ expected: 5680, remaining: 2840 });
+    ).toEqual({ expected: 5680, received: 2800, remaining: 2880 });
     expect(
       forecastPayrollIncome(plan, 2026, 11, income, categories, "2026-11-15")
-    ).toEqual({ expected: 5680, remaining: 0 });
+    ).toEqual({ expected: 5680, received: 5600, remaining: 80 });
+  });
+
+  it("subtracts posted paycheck amounts from the monthly plan instead of counting deposits as whole checks", () => {
+    const plan = {
+      ...EMPTY_SALARY_PLAN,
+      annualSalary: 173_280,
+      paycheckCategoryId: 5,
+    };
+    const posted = [
+      tx({ date: "2026-12-08", category_id: 5, to_base: -2157 }),
+      tx({ date: "2026-12-09", category_id: null, to_base: -500 }),
+    ];
+    const forecast = (deposits: Transaction[]) =>
+      forecastPayrollIncome(plan, 2026, 12, deposits, categories, "2026-12-13");
+
+    expect(forecast(posted)).toEqual({
+      expected: 14_440,
+      received: 2157,
+      remaining: 12_283,
+    });
+    expect(
+      forecast([
+        ...posted,
+        tx({ date: "2026-12-10", category_id: 5, to_base: -300 }),
+      ])
+    ).toMatchObject({ remaining: 11_983 });
+    expect(
+      forecast([
+        ...posted,
+        tx({ date: "2026-12-10", category_id: 5, to_base: -13_000 }),
+      ])
+    ).toMatchObject({ remaining: 0 });
   });
 
   it("shows the monthly plan when paycheck deposits cannot be identified", () => {
@@ -170,7 +203,7 @@ describe("salary cash flow", () => {
         new Map(),
         "2026-11-14"
       )
-    ).toEqual({ expected: 5680, remaining: null });
+    ).toEqual({ expected: 5680, received: 0, remaining: null });
   });
 
   it("counts three biweekly paydays in a month when the schedule calls for it", () => {
@@ -299,8 +332,8 @@ describe("salary cash flow", () => {
       plannedSavings: 4370,
       postedCash: 550,
       cashAfterBills: 450,
-      projectedCash: 3290,
-      remainingTakeHome: 2840,
+      projectedCash: 3330,
+      remainingTakeHome: 2880,
       remainingSpending: 100,
       employerMatch: 270,
     });
@@ -316,10 +349,10 @@ describe("salary cash flow", () => {
       );
     }
     expect(preview(10, 400)).toMatchObject({
-      projectedCash: 3140,
+      projectedCash: 3180,
       remainingSpending: 250,
     });
-    expect(preview(9, 1000).projectedCash).toBe(3290);
+    expect(preview(9, 1000).projectedCash).toBe(3330);
     expect(preview(10, 400, false)).toMatchObject({
       postedCash: null,
       remainingTakeHome: 5680,
@@ -431,7 +464,7 @@ describe("salary cash flow", () => {
       spending: 2980,
       plannedSpending: 3300,
       plannedCash: 2380,
-      projectedCash: 2340,
+      projectedCash: 2380,
       recurring: 3300,
       recurringRemaining: 320,
       unplannedSpending: 0,

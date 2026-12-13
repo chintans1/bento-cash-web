@@ -16,7 +16,6 @@ import {
   comparePaycheck,
   inferSalaryCategories,
   projectMonthlyPayroll,
-  projectPayroll,
   regularCheckIndex,
 } from "./payroll";
 import { paycheckNet, round, type SalaryPlan } from "./schema";
@@ -101,16 +100,12 @@ function monthlyPayrollIncome(
     checks,
     usesPaycheckRecords ? paycheckRecords.length : payDates.size
   );
+  // A deposit can cover part of a paycheck or contain multiple checks.
   const remainingTakeHome =
-    through && (postedPay !== null || tracksPaychecks)
-      ? recordedChecks >= checks
-        ? 0
-        : projectPayroll(
-            plan,
-            year,
-            checks - recordedChecks,
-            priorChecks + recordedChecks
-          ).takeHome
+    through &&
+    payroll.takeHome !== null &&
+    (postedPay !== null || tracksPaychecks)
+      ? round(Math.max(0, payroll.takeHome - (postedPay ?? 0)))
       : null;
   return {
     payroll,
@@ -145,7 +140,7 @@ export function forecastPayrollIncome(
     paycheckCategoryId,
     through
   );
-  const { payroll, remainingTakeHome } = monthlyPayrollIncome(
+  const { payroll, postedPay, remainingTakeHome } = monthlyPayrollIncome(
     plan,
     year,
     month,
@@ -153,7 +148,11 @@ export function forecastPayrollIncome(
     paycheckCategoryId !== null,
     through
   );
-  return { expected: payroll.takeHome, remaining: remainingTakeHome };
+  return {
+    expected: payroll.takeHome,
+    received: postedPay ?? 0,
+    remaining: remainingTakeHome,
+  };
 }
 
 export function salaryCashFlow(

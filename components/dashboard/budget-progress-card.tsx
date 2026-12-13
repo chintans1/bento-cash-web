@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import type { forecastPayrollIncome } from "@/lib/budget";
 import type { MonthlyBudget } from "@/lib/lunchmoney/monthly-budget";
 
 /** Ring gauge showing what share of the month's budget has been spent. */
@@ -60,7 +61,7 @@ export function BudgetProgressCard({
 }: {
   budget: MonthlyBudget | null;
   receivedIncome: number | null;
-  payrollIncome?: { expected: number | null; remaining: number | null } | null;
+  payrollIncome?: ReturnType<typeof forecastPayrollIncome> | null;
   receivedThrough?: string;
   primaryCurrency: string;
   budgetHref?: string;
@@ -178,8 +179,8 @@ export function BudgetProgressCard({
                       : "—"}
                 </dd>
                 <dd className="mt-0.5 text-muted-foreground">
-                  {payrollRemaining !== null
-                    ? "From your payroll plan"
+                  {payrollRemaining !== null && payrollExpected !== null
+                    ? `${money(payrollExpected)} monthly take-home plan`
                     : showMonthlyPayroll
                       ? "Link a paycheck category to track remaining pay"
                       : useScheduledIncome
@@ -188,6 +189,13 @@ export function BudgetProgressCard({
                           ? `${money(expectedIncome)} expected this month`
                           : "No income forecast"}
                 </dd>
+                {payrollIncome &&
+                  payrollRemaining !== null &&
+                  receivedIncome !== payrollIncome.received && (
+                    <dd className="mt-0.5 text-muted-foreground">
+                      {money(payrollIncome.received)} in pay recorded
+                    </dd>
+                  )}
               </div>
             ) : (
               expectedIncome !== null && (
