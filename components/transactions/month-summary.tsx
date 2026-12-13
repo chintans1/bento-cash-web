@@ -21,14 +21,12 @@ const CATEGORY_LIMIT = { Income: 5, Spending: 6 };
 function CategoryBreakdown({
   label,
   categories,
-  total,
   primaryCurrency,
   selectedCategoryId,
   onCategorySelect,
 }: {
   label: "Income" | "Spending";
   categories: CategoryAmount[];
-  total: number;
   primaryCurrency: string;
   selectedCategoryId: number | null;
   onCategorySelect: (id: number) => void;
@@ -53,6 +51,10 @@ function CategoryBreakdown({
         }
       : null;
   const segments = other ? [...entries, other] : entries;
+  const positiveTotal = segments.reduce(
+    (sum, { amount }) => sum + Math.max(0, amount),
+    0
+  );
 
   return (
     <CompositionBreakdown
@@ -66,7 +68,7 @@ function CategoryBreakdown({
       entries={segments.map(({ id, name, amount, color, txCount }) => ({
         id: id ?? "other",
         label: name,
-        percent: (amount / total) * 100,
+        percent: amount > 0 ? (amount / positiveTotal) * 100 : null,
         amount,
         color,
         detail: `${txCount} ${txCount === 1 ? "transaction" : "transactions"}`,
@@ -110,7 +112,6 @@ export function MonthSummary({
       <CategoryBreakdown
         label="Income"
         categories={incomeCategories}
-        total={income}
         primaryCurrency={primaryCurrency}
         selectedCategoryId={selectedCategoryId}
         onCategorySelect={onCategorySelect}
@@ -118,7 +119,6 @@ export function MonthSummary({
       <CategoryBreakdown
         label="Spending"
         categories={spendingCategories}
-        total={spend}
         primaryCurrency={primaryCurrency}
         selectedCategoryId={selectedCategoryId}
         onCategorySelect={onCategorySelect}

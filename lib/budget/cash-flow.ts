@@ -2,7 +2,10 @@ import type {
   AlignedSummaryResponse,
   Transaction,
 } from "@/lib/lunchmoney/client";
-import type { CategoryGroupEntry } from "@/lib/lunchmoney/analytics";
+import {
+  classifyCashFlowTransaction,
+  type CategoryGroupEntry,
+} from "@/lib/lunchmoney/analytics";
 import {
   UNCATEGORIZED_ID,
   type CategoryInfo,
@@ -30,32 +33,20 @@ export function postedSpending(
   const uncategorized: Transaction[] = [];
   for (const tx of transactions) {
     if (
-      tx.is_pending ||
       tx.status === "delete_pending" ||
       tx.is_split_parent ||
       tx.group_parent_id != null ||
-      (through && tx.date > through) ||
-      !Number.isFinite(tx.to_base)
+      (through && tx.date > through)
     )
       continue;
-    if (
-      paycheckCategoryId != null &&
-      tx.category_id === paycheckCategoryId &&
-      tx.to_base < 0
-    ) {
+    const categoryId = tx.category_id ?? UNCATEGORIZED_ID;
+    const kind = classifyCashFlowTransaction(tx, categories);
+    if (kind === "income" && categoryId === paycheckCategoryId) {
       recordedPay -= tx.to_base;
       payDates.add(tx.date);
       continue;
     }
-    const category =
-      tx.category_id == null ? undefined : categories.get(tx.category_id);
-    if (
-      category?.exclude_from_totals ||
-      category?.is_income ||
-      (tx.to_base <= 0 && !category)
-    )
-      continue;
-    const categoryId = tx.category_id ?? UNCATEGORIZED_ID;
+    if (kind !== "spending" || categories.get(categoryId)?.is_income) continue;
     onPosted?.(tx, categoryId);
     if (categoryId === UNCATEGORIZED_ID) uncategorized.push(tx);
     spendingByCategory.set(
@@ -111,7 +102,7 @@ export function salaryCashFlow(
   };
   const rowsById = new Map<number, SpendingRow>();
   for (const [id, net] of spendingByCategory) {
-    const amount = round(Math.max(0, net));
+    const amount = round(net);
     const allocation = budgetByCategory.get(id);
     if (amount === 0 && !allocation) continue;
     rowsById.set(id, {
@@ -182,10 +173,11 @@ export function salaryCashFlow(
         else if (allocation?.budgeted == null) addUnplanned(child);
         childrenExpected += childBudget?.recurring ?? 0;
         childrenRemaining += childRemaining;
-        childrenProjected += Math.max(
-          child.planned ?? 0,
-          child.amount + childRemaining
-        );
+        const childProjected = child.amount + childRemaining;
+        childrenProjected +=
+          child.planned === null
+            ? childProjected
+            : Math.max(child.planned, childProjected);
       }
       // Lunch Money group amounts cover the children. Child totals also
       // provide a floor when the group has no budget or its allocation is lower.
@@ -203,7 +195,8 @@ export function salaryCashFlow(
     }
     spending += amount;
     plannedSpending += planned ?? 0;
-    projectedSpending += Math.max(planned ?? 0, projected);
+    projectedSpending +=
+      planned === null ? projected : Math.max(planned, projected);
     recurring += expected;
     recurringRemaining += remaining;
     spendingCategories.push({

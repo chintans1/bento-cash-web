@@ -176,8 +176,8 @@ export function QuickStatsPanel({
                       : "Uncategorized";
                   const isCategorized =
                     tx.category_id != null && categoryMap.has(tx.category_id);
-                  const amt = parseFloat(tx.amount);
-                  const isIncome = amt < 0;
+                  const amt = tx.to_base;
+                  const isCredit = amt < 0;
                   return (
                     <TableRow key={tx.id}>
                       <TableCell className="w-14 font-mono text-xs text-muted-foreground">
@@ -187,7 +187,7 @@ export function QuickStatsPanel({
                         {tx.payee}
                       </TableCell>
                       <TableCell className="w-28 text-right text-xs">
-                        {!isIncome && (
+                        {openPanel !== "income" && (
                           <span
                             className={
                               isCategorized
@@ -202,10 +202,10 @@ export function QuickStatsPanel({
                       <TableCell
                         className={cn(
                           "w-24 text-right font-mono text-xs tabular-nums",
-                          isIncome ? "text-positive" : "text-foreground"
+                          isCredit ? "text-positive" : "text-foreground"
                         )}
                       >
-                        {isIncome ? "+" : ""}
+                        {isCredit ? "+" : ""}
                         {formatCurrency(Math.abs(amt), primaryCurrency, true)}
                       </TableCell>
                     </TableRow>
