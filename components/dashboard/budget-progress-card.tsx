@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatShortDate } from "@/lib/format";
 import {
   Card,
   CardAction,
@@ -53,20 +53,38 @@ function BudgetGauge({ pct, over }: { pct: number; over: boolean }) {
 export function BudgetProgressCard({
   budget,
   receivedIncome,
+  receivedThrough,
   primaryCurrency,
   budgetHref,
 }: {
   budget: MonthlyBudget;
   receivedIncome: number | null;
+  receivedThrough?: string;
   primaryCurrency: string;
   budgetHref?: string;
 }) {
-  const { rows, planned, spent, expectedIncome } = budget;
-  if (rows.length === 0 && expectedIncome === null) return null;
+  const { rows, planned, spent, expectedIncome, recurringIncomeRemaining } =
+    budget;
+  const isCurrentMonth = receivedThrough !== undefined;
+  const incomePlanRemaining =
+    expectedIncome !== null && receivedIncome !== null
+      ? Math.max(0, expectedIncome - receivedIncome)
+      : null;
+  const useScheduledIncome =
+    recurringIncomeRemaining !== null &&
+    (incomePlanRemaining === null ||
+      recurringIncomeRemaining > incomePlanRemaining);
+  const remainingIncome = useScheduledIncome
+    ? recurringIncomeRemaining
+    : incomePlanRemaining;
+  if (
+    rows.length === 0 &&
+    expectedIncome === null &&
+    (!isCurrentMonth || remainingIncome === null)
+  )
+    return null;
 
   const remaining = planned - spent;
-  const remainingIncome =
-    receivedIncome === null ? null : receivedIncome - planned;
   const money = (value: number) => formatCurrency(value, primaryCurrency);
 
   return (
@@ -116,7 +134,9 @@ export function BudgetProgressCard({
           </div>
         )}
 
-        {(receivedIncome !== null || expectedIncome !== null) && (
+        {(isCurrentMonth ||
+          receivedIncome !== null ||
+          expectedIncome !== null) && (
           <dl
             className={cn(
               "grid grid-cols-2 gap-2 text-xs",
@@ -128,22 +148,32 @@ export function BudgetProgressCard({
               <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums">
                 {receivedIncome === null ? "—" : money(receivedIncome)}
               </dd>
+              {receivedThrough && receivedIncome !== null && (
+                <dd className="mt-0.5 text-muted-foreground">
+                  Through {formatShortDate(receivedThrough)}
+                </dd>
+              )}
             </div>
-            {expectedIncome !== null ? (
+            {isCurrentMonth ? (
               <div>
-                <dt className="text-muted-foreground">Expected income</dt>
+                <dt className="text-muted-foreground">Income still expected</dt>
                 <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums">
-                  {money(expectedIncome)}
+                  {remainingIncome === null ? "—" : money(remainingIncome)}
+                </dd>
+                <dd className="mt-0.5 text-muted-foreground">
+                  {useScheduledIncome
+                    ? "Scheduled recurring income"
+                    : expectedIncome !== null
+                      ? `${money(expectedIncome)} expected this month`
+                      : "No income forecast"}
                 </dd>
               </div>
             ) : (
-              remainingIncome !== null && (
+              expectedIncome !== null && (
                 <div>
-                  <dt className="text-muted-foreground">
-                    Income less spending plan
-                  </dt>
+                  <dt className="text-muted-foreground">Expected income</dt>
                   <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums">
-                    {money(remainingIncome)}
+                    {money(expectedIncome)}
                   </dd>
                 </div>
               )

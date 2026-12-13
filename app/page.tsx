@@ -1,7 +1,10 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useMemo } from "react";
+import { format } from "date-fns";
 import { monthKeyOf } from "@/lib/date-utils";
+import { scheduledBills } from "@/lib/budget/scheduled-bills";
+import { isReportableTransaction } from "@/lib/lunchmoney/report-comparisons";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
 import { useMonthlyBudget } from "@/hooks/use-budget-summary";
@@ -26,7 +29,13 @@ import { ErrorState } from "@/components/ui/state-card";
 
 function HomePage() {
   const { hasDataSource, dataScopeKey } = useAuth();
-  const { retry: retryAppData, error: appError, catGroups } = useAppData();
+  const {
+    retry: retryAppData,
+    error: appError,
+    catGroups,
+    recurringItemsLoading,
+    recurringItemsError,
+  } = useAppData();
   const {
     year: selectedYear,
     month: selectedMonth,
@@ -74,6 +83,40 @@ function HomePage() {
     catGroups
   );
   const monthKey = monthKeyOf(selectedYear, selectedMonth);
+  const today = format(new Date(), "yyyy-MM-dd");
+  const isCurrentMonth = today.startsWith(`${monthKey}-`);
+  const upcomingBills = useMemo(
+    () =>
+      !isCurrentMonth ||
+      loading ||
+      error ||
+      recurringItemsLoading ||
+      recurringItemsError
+        ? []
+        : scheduledBills(recurringItems, transactions, null, today).filter(
+            ({ date }) => date >= today
+          ),
+    [
+      isCurrentMonth,
+      loading,
+      error,
+      recurringItemsLoading,
+      recurringItemsError,
+      recurringItems,
+      transactions,
+      today,
+    ]
+  );
+  const receivedIncome =
+    loading || error || appError
+      ? null
+      : incomePanelTxs.reduce(
+          (income, tx) =>
+            tx.date <= today && isReportableTransaction(tx)
+              ? income - tx.to_base
+              : income,
+          0
+        );
   const transactionsHref = `/transactions?month=${monthKey}`;
   const budgetHref = `/budget?month=${monthKey}`;
 
@@ -203,20 +246,21 @@ function HomePage() {
           {monthlyBudget && (
             <BudgetProgressCard
               budget={monthlyBudget}
-              receivedIncome={
-                loading || error || appError
-                  ? null
-                  : (quickStats?.totalIncome ?? 0)
-              }
+              receivedIncome={receivedIncome}
+              receivedThrough={isCurrentMonth ? today : undefined}
               primaryCurrency={primaryCurrency}
               budgetHref={budgetHref}
             />
           )}
 
-          <UpcomingBillsCard
-            items={recurringItems}
-            primaryCurrency={primaryCurrency}
-          />
+          {isCurrentMonth && (
+            <UpcomingBillsCard
+              bills={upcomingBills}
+              loading={loading || recurringItemsLoading}
+              error={Boolean(error || recurringItemsError)}
+              primaryCurrency={primaryCurrency}
+            />
+          )}
 
           <RecentTransactionsCard
             transactionsHref={transactionsHref}

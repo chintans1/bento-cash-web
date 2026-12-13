@@ -360,6 +360,7 @@ const DEMO_CATEGORY_BUDGETS = new Map([
   [5, 280],
   [6, 200],
   [9, 2100],
+  [10, 5700],
 ]);
 
 // Deterministic per-(year, month, index) so navigation is consistent.
@@ -851,21 +852,22 @@ export function createDemoClient(): LMClient {
       ])
         .filter(
           (category) =>
-            !category.is_income &&
-            !category.exclude_from_budget &&
-            !category.exclude_from_totals
+            !category.exclude_from_budget && !category.exclude_from_totals
         )
-        .map(({ id }) => [
+        .map(({ id, is_income }) => [
           id,
           {
-            budgeted:
-              monthlyBudgetOverrides.get(`${monthKey}:${id}`) ??
-              DEMO_CATEGORY_BUDGETS.get(id) ??
-              null,
-            other_activity: 0,
-            recurring_activity: 0,
-            recurring_expected: 0,
-            recurring_remaining: 0,
+            isIncome: is_income,
+            totals: {
+              budgeted:
+                monthlyBudgetOverrides.get(`${monthKey}:${id}`) ??
+                DEMO_CATEGORY_BUDGETS.get(id) ??
+                null,
+              other_activity: 0,
+              recurring_activity: 0,
+              recurring_expected: 0,
+              recurring_remaining: 0,
+            },
           },
         ])
     );
@@ -878,8 +880,11 @@ export function createDemoClient(): LMClient {
     for (const transaction of transactionsForMonth(year, month).transactions) {
       const { category_id: id, recurring_id: recurringId } = transaction;
       if (id == null || transaction.status === "delete_pending") continue;
-      const totals = categories.get(id);
-      if (!totals) continue;
+      const category = categories.get(id);
+      if (!category || (category.isIncome && transaction.to_base >= 0))
+        continue;
+      const { isIncome, totals } = category;
+      const activity = isIncome ? -transaction.to_base : transaction.to_base;
       const posted =
         !transaction.is_pending && Number(transaction.date.slice(8)) <= through;
       const expected =
@@ -888,16 +893,16 @@ export function createDemoClient(): LMClient {
           : recurring.get(recurringId);
       if (expected !== undefined && recurringId != null) {
         matched.add(recurringId);
-        totals.recurring_expected += expected;
-        if (posted) totals.recurring_activity += transaction.to_base;
-        else totals.recurring_remaining += expected;
+        totals.recurring_expected += Math.abs(expected);
+        if (posted) totals.recurring_activity += activity;
+        else totals.recurring_remaining += Math.abs(expected);
       } else if (posted) {
-        totals.other_activity += transaction.to_base;
+        totals.other_activity += activity;
       }
     }
     return {
       aligned: true,
-      categories: [...categories].map(([category_id, totals]) => ({
+      categories: [...categories].map(([category_id, { totals }]) => ({
         category_id,
         totals,
         occurrences: [
@@ -961,8 +966,12 @@ export function createDemoClient(): LMClient {
       Promise.resolve({ manual: DEMO_ACCOUNTS, plaid: DEMO_PLAID_ACCOUNTS }),
 
     getRecurringItems: async (period) => {
-      if (!period) return DEMO_RECURRING;
-      const month = `${period.year}-${String(period.month).padStart(2, "0")}`;
+      const now = new Date();
+      const { year, month } = period ?? {
+        year: now.getFullYear(),
+        month: now.getMonth() + 1,
+      };
+      const monthKey = `${year}-${String(month).padStart(2, "0")}`;
       return DEMO_RECURRING.map((item) =>
         item.status === "suggested"
           ? item
@@ -970,7 +979,7 @@ export function createDemoClient(): LMClient {
               ...item,
               matches: {
                 expected_occurrence_dates: [
-                  `${month}-${item.transaction_criteria.anchor_date.slice(8)}`,
+                  `${monthKey}-${item.transaction_criteria.anchor_date.slice(8)}`,
                 ],
               },
             }

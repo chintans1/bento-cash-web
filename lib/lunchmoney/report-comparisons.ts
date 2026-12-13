@@ -117,14 +117,11 @@ export function compareIncome(
   );
 }
 
-export type SpendingView = "total" | "flexible";
-
 export function spendingPace(
   current: Transaction[],
   prior: { period: ReportPeriod; transactions: Transaction[] }[],
   asOf: Date,
-  categories: Map<number, CategoryInfo>,
-  view: SpendingView = "total"
+  categories: Map<number, CategoryInfo>
 ) {
   const through = asOf.getDate();
   const year = asOf.getFullYear();
@@ -146,11 +143,7 @@ export function spendingPace(
     for (const tx of transactions) {
       if (!isReportableTransaction(tx)) continue;
       hasActivity = true;
-      if (
-        (view === "flexible" && tx.recurring_id != null) ||
-        classifyCashFlowTransaction(tx, categories) !== "spending"
-      )
-        continue;
+      if (classifyCashFlowTransaction(tx, categories) !== "spending") continue;
       const day = Number(tx.date.slice(8, 10));
       if (day < 1 || day > lastDay || !Number.isInteger(day)) continue;
       totals[day] += tx.to_base;
@@ -212,7 +205,6 @@ export function spendingPace(
   return {
     days,
     throughDate,
-    view,
     current: actual[through],
     typical,
     baselineCount,

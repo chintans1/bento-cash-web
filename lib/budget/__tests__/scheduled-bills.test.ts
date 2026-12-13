@@ -12,6 +12,8 @@ const item = {
   },
 } as RecurringItem;
 const charge = {
+  id: 100,
+  to_base: 40,
   date: "2026-12-09",
   recurring_id: 10,
   category_id: 7,
@@ -33,7 +35,7 @@ describe("scheduled budget expenses", () => {
         [{ ...item, overrides: {} }],
         [
           { ...charge, is_pending: true },
-          { ...charge, date: "2026-12-17" },
+          { ...charge, id: 101, date: "2026-12-17" },
         ],
         ids,
         today
@@ -60,11 +62,45 @@ describe("scheduled budget expenses", () => {
       )
     ).toEqual([]);
   });
+  it("uses the provider's missing dates without counting the matched bill again", () => {
+    const confirmed = {
+      ...item,
+      matches: {
+        expected_occurrence_dates: ["2026-12-10", "2026-12-17"],
+        found_transactions: [{ transaction_id: charge.id, date: charge.date }],
+        missing_transaction_dates: ["2026-12-17"],
+      },
+    };
+    expect(
+      scheduledBills([confirmed], [], null, today).map((bill) => bill.date)
+    ).toEqual(["2026-12-17"]);
+    expect(
+      scheduledBills([confirmed], [charge], null, today).map(
+        (bill) => bill.date
+      )
+    ).toEqual(["2026-12-17"]);
+    expect(
+      scheduledBills(
+        [confirmed],
+        [{ ...charge, is_pending: true }],
+        null,
+        today
+      ).map((bill) => bill.date)
+    ).toEqual(["2026-12-10", "2026-12-17"]);
+  });
+
+  it("hides a future due date already paid early and keeps the next occurrence", () => {
+    const beforeDue = "2026-12-09";
+    expect(
+      scheduledBills([item], [charge], null, beforeDue).map((bill) => bill.date)
+    ).toEqual(["2026-12-17"]);
+  });
+
   it("clears the schedule once all charges post", () => {
     expect(
       scheduledBills(
         [item],
-        [charge, { ...charge, date: "2026-12-17" }],
+        [charge, { ...charge, id: 101, date: "2026-12-17" }],
         ids,
         "2026-12-18"
       )

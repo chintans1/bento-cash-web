@@ -136,7 +136,7 @@ describe("report comparisons", () => {
     });
   });
 
-  it("uses daily flexible spending for the headline, projection, and category drivers", () => {
+  it("includes recurring bills and refunds and ignores unposted activity", () => {
     const pace = spendingPace(
       [
         transaction(75, { date: "2026-03-02" }),
@@ -157,17 +157,18 @@ describe("report comparisons", () => {
         },
       ],
       new Date(2026, 2, 5),
-      categories,
-      "flexible"
+      categories
     );
     expect(pace).toMatchObject({
       throughDate: "2026-03-05",
-      current: 50,
-      typical: 20,
-      projected: 110,
-      drivers: [{ categoryId: 1, amount: 50, previous: 20 }],
+      current: 1550,
+      typical: 1520,
+      projected: 1610,
+      drivers: [{ categoryId: 1, amount: 1550, previous: 1520 }],
     });
-    expect(pace.days.map(({ actual }) => actual)).toEqual([0, 75, 75, 50, 50]);
+    expect(pace.days.map(({ actual }) => actual)).toEqual([
+      0, 75, 75, 1550, 1550,
+    ]);
   });
 
   it("stops at the selected month's last day without projecting a completed month", () => {

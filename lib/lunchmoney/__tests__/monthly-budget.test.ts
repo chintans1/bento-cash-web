@@ -6,6 +6,7 @@ import {
   monthlyBudgetOccurrence,
   previewBudgetAmount,
   recurringOnlyBudgetCandidates,
+  summarizeMonthlyBudget,
 } from "../monthly-budget";
 
 type SummaryCategory = AlignedSummaryResponse["categories"][number];
@@ -304,5 +305,36 @@ describe("previewBudgetAmount", () => {
     const updated = previewBudgetAmount(summary, 2, 350);
     expect(updated.categories[0].totals.budgeted).toBe(100);
     expect(updated.categories[1].totals.budgeted).toBe(350);
+  });
+});
+
+it("counts remaining recurring income once across an income group and its categories", () => {
+  const categoryMap = new Map([
+    [10, { name: "Income", is_income: true, exclude_from_totals: false }],
+    [11, { name: "Paycheck", is_income: true, exclude_from_totals: false }],
+    [12, { name: "Rent", is_income: false, exclude_from_totals: false }],
+  ]);
+  const budget = summarizeMonthlyBudget(
+    {
+      aligned: true,
+      categories: [10, 11, 12].map((id) =>
+        categoryWith({
+          category_id: id,
+          totals: { recurring_expected: 2000, recurring_remaining: 1000 },
+        })
+      ),
+    },
+    categoryMap,
+    [
+      {
+        groupId: 10,
+        groupName: "Income",
+        items: [{ id: 11, name: "Paycheck" }],
+      },
+    ]
+  );
+  expect(budget).toMatchObject({
+    expectedIncome: null,
+    recurringIncomeRemaining: 1000,
   });
 });
