@@ -1,251 +1,142 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipFrame,
-  type ChartConfig,
-} from "@/components/ui/chart";
+  Card,
+  CardAction,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatCompactCurrency, formatCurrency } from "@/lib/format";
-import { MONTH_NAMES, prevMonthOf } from "@/lib/date-utils";
-import type { CumulativeSpendPoint } from "@/lib/lunchmoney/analytics";
+import { SpendingPaceReport } from "@/components/reports/spending-pace-report";
+import { formatFullMonthKey, monthKeyOf, prevMonthOf } from "@/lib/date-utils";
+import type { CategoryInfo } from "@/lib/lunchmoney/categories";
+import type { Transaction } from "@/lib/lunchmoney/client";
+import {
+  spendingPace,
+  type SpendingView,
+} from "@/lib/lunchmoney/report-comparisons";
 
-const chartConfig = {
-  current: { label: "This month", color: "var(--series-1)" },
-  previous: { label: "Last month", color: "var(--muted-foreground)" },
-} satisfies ChartConfig;
-
-type SpendView = "flexible" | "total";
-
-/**
- * Cumulative spend for the selected month drawn against the previous month, so
- * "am I running hot this month?" is answerable at a glance.
- */
 export function SpendingTrendCard({
-  data,
+  transactions,
+  previousTransactions,
+  categoryMap,
   year,
   month,
   primaryCurrency,
   loading,
   comparisonLoading,
   comparisonUnavailable,
+  error,
 }: {
-  data: CumulativeSpendPoint[];
+  transactions: Transaction[];
+  previousTransactions: Transaction[];
+  categoryMap: Map<number, CategoryInfo>;
   year: number;
   month: number;
   primaryCurrency: string;
   loading: boolean;
   comparisonLoading: boolean;
   comparisonUnavailable: boolean;
+  error: boolean;
 }) {
-  const [view, setView] = useState<SpendView>("flexible");
-  const prev = prevMonthOf(year, month);
-  const currentPoint = data.findLast((point) => point.currentTotal != null);
-  const previousPoint = data.findLast(
-    (point) =>
-      point.day <= (currentPoint?.day ?? 0) && point.previousTotal != null
-  );
-  const currentFlexible = currentPoint?.currentFlexible ?? 0;
-  const currentRecurring = currentPoint?.currentRecurring ?? 0;
-  const currentTotal = currentPoint?.currentTotal ?? 0;
-  const currentAmount = view === "flexible" ? currentFlexible : currentTotal;
-  const previousAmount =
-    view === "flexible"
-      ? (previousPoint?.previousFlexible ?? 0)
-      : (previousPoint?.previousTotal ?? 0);
-  const diff = currentAmount - previousAmount;
-  const chartData = useMemo(
+  const [view, setView] = useState<SpendingView>("total");
+  const now = new Date();
+  const currentMonth =
+    year === now.getFullYear() && month === now.getMonth() + 1;
+  const day = currentMonth ? now.getDate() : new Date(year, month, 0).getDate();
+  const previous = prevMonthOf(year, month);
+  const pace = useMemo(
     () =>
-      data.map((point) => ({
-        day: point.day,
-        windowStart: point.windowStart,
-        current:
-          view === "flexible" ? point.currentFlexible : point.currentTotal,
-        previous: comparisonUnavailable
-          ? null
-          : view === "flexible"
-            ? point.previousFlexible
-            : point.previousTotal,
-      })),
-    [data, view, comparisonUnavailable]
+      loading || error
+        ? null
+        : spendingPace(
+            transactions,
+            [
+              {
+                period: prevMonthOf(year, month),
+                transactions: previousTransactions,
+              },
+            ],
+            new Date(year, month - 1, day),
+            categoryMap,
+            view
+          ),
+    [
+      loading,
+      error,
+      transactions,
+      previousTransactions,
+      year,
+      month,
+      day,
+      categoryMap,
+      view,
+    ]
   );
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <CardTitle className="text-lg">Spending</CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">
-              3-day grouped · {MONTH_NAMES[month - 1]}
-              {!comparisonUnavailable && ` vs ${MONTH_NAMES[prev.month - 1]}`}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-xl font-semibold tabular-nums">
-              {formatCurrency(currentAmount, primaryCurrency)}
-            </p>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {comparisonUnavailable ? (
-                "Comparison unavailable"
-              ) : comparisonLoading ? (
-                "Loading comparison…"
-              ) : (
-                <>
-                  {diff >= 0 ? "+" : "−"}
-                  {formatCurrency(Math.abs(diff), primaryCurrency)} vs last
-                  month
-                  {currentPoint ? ` through day ${currentPoint.day}` : ""}
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <SegmentedControl
-            label="Spending view"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "flexible", label: "Flexible" },
-              { value: "total", label: "Total" },
-            ]}
-          />
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {formatCurrency(currentFlexible, primaryCurrency)} flexible ·{" "}
-            {formatCurrency(currentRecurring, primaryCurrency)} recurring
-          </p>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="mb-3 flex items-center gap-4 text-xs">
-          <span className="flex items-center gap-1.5">
-            <span className="h-0.5 w-4 rounded-full bg-series-1" />
-            <span className="text-muted-foreground">This month</span>
-          </span>
-          {!comparisonUnavailable && (
-            <span className="flex items-center gap-1.5">
-              <span className="h-0.5 w-4 rounded-full bg-muted-foreground" />
-              <span className="text-muted-foreground">Last month</span>
-            </span>
-          )}
-        </div>
-
-        {loading || comparisonLoading ? (
-          <Skeleton className="h-48 rounded-xl" />
-        ) : (
-          <ChartContainer config={chartConfig} className="h-48 w-full">
-            <AreaChart
-              data={chartData}
-              margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
+        <CardTitle className="text-lg">Spending</CardTitle>
+        {currentMonth && (
+          <CardAction>
+            <Link
+              href="/reports?report=pace&baseline=1"
+              className="pointer-press -my-2 inline-flex min-h-10 items-center pl-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
-              <defs>
-                <linearGradient id="spend-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop
-                    offset="0%"
-                    stopColor="var(--series-1)"
-                    stopOpacity={0.3}
-                  />
-                  <stop
-                    offset="100%"
-                    stopColor="var(--series-1)"
-                    stopOpacity={0}
-                  />
-                </linearGradient>
-              </defs>
-              <CartesianGrid
-                vertical={false}
-                stroke="var(--border)"
-                strokeDasharray="3 3"
-              />
-              <XAxis
-                dataKey="day"
-                type="number"
-                domain={["dataMin", "dataMax"]}
-                ticks={chartData.map((point) => point.day)}
-                tickLine={false}
-                axisLine={false}
-                tick={{ fontSize: 10 }}
-                interval="preserveStartEnd"
-                minTickGap={24}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                width={48}
-                tick={{ fontSize: 10 }}
-                tickFormatter={(v: number) =>
-                  formatCompactCurrency(v, primaryCurrency)
-                }
-              />
-              <ChartTooltip
-                cursor={{ stroke: "var(--border)" }}
-                content={({ active, payload, label }) => {
-                  if (!active || !payload?.length) return null;
-                  const windowStart = Number(payload[0]?.payload?.windowStart);
-                  const windowEnd = Number(label);
-                  const windowLabel =
-                    windowStart === windowEnd
-                      ? `Day ${windowEnd}`
-                      : `Days ${windowStart}–${windowEnd}`;
-                  return (
-                    <ChartTooltipFrame>
-                      <p className="mb-1 text-muted-foreground">
-                        {windowLabel}
-                      </p>
-                      {payload.map((entry) => (
-                        <p
-                          key={String(entry.dataKey)}
-                          className="flex justify-between gap-4 tabular-nums"
-                        >
-                          <span className="text-muted-foreground">
-                            {entry.dataKey === "current"
-                              ? MONTH_NAMES[month - 1]
-                              : MONTH_NAMES[prev.month - 1]}
-                          </span>
-                          <span className="font-medium">
-                            {formatCurrency(
-                              Number(entry.value),
-                              primaryCurrency
-                            )}
-                          </span>
-                        </p>
-                      ))}
-                    </ChartTooltipFrame>
-                  );
-                }}
-              />
-              {!comparisonUnavailable && (
-                <Area
-                  isAnimationActive={false}
-                  dataKey="previous"
-                  type="monotone"
-                  stroke="var(--muted-foreground)"
-                  strokeWidth={1.5}
-                  fill="none"
-                  connectNulls
-                  dot={false}
-                  activeDot={{ r: 3, strokeWidth: 0 }}
-                />
+              Spending report →
+            </Link>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {loading ? (
+          <Skeleton aria-label="Loading spending" className="h-64 rounded-xl" />
+        ) : !pace ? (
+          <p className="text-sm text-muted-foreground" role="status">
+            Couldn’t load spending for this month.
+          </p>
+        ) : (
+          <>
+            <SegmentedControl
+              label="Spending view"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "total", label: "Total" },
+                {
+                  value: "flexible",
+                  label: "Flexible",
+                  ariaLabel:
+                    "Flexible spending, excluding recurring transactions",
+                },
+              ]}
+            />
+            <SpendingPaceReport
+              pace={pace}
+              currency={primaryCurrency}
+              compact
+              actualLabel={
+                currentMonth
+                  ? "This month"
+                  : formatFullMonthKey(monthKeyOf(year, month))
+              }
+              baselineLabel={formatFullMonthKey(
+                monthKeyOf(previous.year, previous.month)
               )}
-              <Area
-                isAnimationActive={false}
-                dataKey="current"
-                type="monotone"
-                stroke="var(--series-1)"
-                strokeWidth={2.5}
-                fill="url(#spend-fill)"
-                connectNulls
-                dot={false}
-                activeDot={{ r: 3, strokeWidth: 0 }}
-              />
-            </AreaChart>
-          </ChartContainer>
+              comparisonStatus={
+                comparisonLoading
+                  ? "loading"
+                  : comparisonUnavailable
+                    ? "unavailable"
+                    : undefined
+              }
+            />
+          </>
         )}
       </CardContent>
     </Card>

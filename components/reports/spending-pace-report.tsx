@@ -8,28 +8,30 @@ import {
 } from "@/components/ui/chart";
 import Link from "next/link";
 import { formatCompactCurrency, formatCurrency } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { spendingPace } from "@/lib/lunchmoney/report-comparisons";
 import { amountChange } from "./report-breakdown";
 import { EmptyBreakdown, ReportMetric } from "./report-ui";
 
 const config = {
   actual: { label: "This month", color: "var(--series-1)" },
-  typical: {
-    label: "Recent months average",
-    color: "var(--muted-foreground)",
-  },
+  typical: { color: "var(--muted-foreground)" },
 };
 
 export function SpendingPaceReport({
   pace,
   currency,
-  today,
   baselineLabel,
+  actualLabel = config.actual.label,
+  compact = false,
+  comparisonStatus,
 }: {
   pace: ReturnType<typeof spendingPace>;
   currency: string;
-  today: string;
   baselineLabel?: string;
+  actualLabel?: string;
+  compact?: boolean;
+  comparisonStatus?: "loading" | "unavailable";
 }) {
   const money = (value: number) => formatCurrency(value, currency, true);
   const change = pace.typical === null ? null : pace.current - pace.typical;
@@ -40,30 +42,55 @@ export function SpendingPaceReport({
       : `${pace.baselineCount}-month average`);
   const chartConfig = {
     ...config,
+    actual: { ...config.actual, label: actualLabel },
     typical: {
       ...config.typical,
-      label: baselineLabel ?? config.typical.label,
+      label: baseline,
     },
   };
+  const spendingParams = new URLSearchParams({
+    month: pace.throughDate.slice(0, 7),
+    direction: "spending",
+    through: pace.throughDate,
+  });
+  if (pace.view === "flexible") spendingParams.set("recurring", "exclude");
+  const hasSpending = pace.days.some(
+    ({ actual, typical }) => actual !== 0 || (typical ?? 0) !== 0
+  );
   return (
-    <div className="space-y-5">
+    <div className={compact ? "space-y-4" : "space-y-5"}>
       <div className="flex flex-wrap items-start justify-between gap-5">
         <div>
           <h2 className="text-sm text-muted-foreground">
             Spent through{" "}
-            {new Date(today + "T12:00:00").toLocaleDateString("en-US", {
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })}
+            {new Date(pace.throughDate + "T12:00:00").toLocaleDateString(
+              "en-US",
+              {
+                month: compact ? "short" : "long",
+                day: "numeric",
+                year: compact ? undefined : "numeric",
+              }
+            )}
           </h2>
-          <p className="mt-1 text-3xl font-semibold tabular-nums">
+          <p
+            className={cn(
+              "mt-1 font-semibold tabular-nums",
+              compact ? "text-2xl" : "text-3xl"
+            )}
+          >
             {money(pace.current)}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {change === null
-              ? "No comparison data"
-              : amountChange(change, currency)}
+          <p
+            className="mt-1 text-xs text-muted-foreground"
+            role={comparisonStatus ? "status" : undefined}
+          >
+            {comparisonStatus === "loading"
+              ? "Loading comparison…"
+              : comparisonStatus === "unavailable"
+                ? "Comparison unavailable"
+                : change === null
+                  ? "No comparison data"
+                  : amountChange(change, currency)}
           </p>
         </div>
         <div className="flex flex-wrap gap-x-8 gap-y-3">
@@ -78,12 +105,14 @@ export function SpendingPaceReport({
             <ReportMetric
               label="Projected month end"
               value={money(pace.projected)}
-              note="Includes typical spending after today"
+              note={
+                compact ? undefined : "Includes typical spending after today"
+              }
             />
           )}
         </div>
       </div>
-      {pace.current === 0 && !pace.typical ? (
+      {!hasSpending ? (
         <EmptyBreakdown>No spending to show yet.</EmptyBreakdown>
       ) : (
         <>
@@ -93,7 +122,7 @@ export function SpendingPaceReport({
                 className="w-5 border-t-2 border-series-1"
                 aria-hidden="true"
               />{" "}
-              This month
+              {actualLabel}
             </span>
             {pace.typical !== null && (
               <span className="flex items-center gap-2">
@@ -107,12 +136,22 @@ export function SpendingPaceReport({
           </div>
           <ChartContainer
             config={chartConfig}
-            className="aspect-auto h-64 w-full"
-            initialDimension={{ width: 700, height: 256 }}
+            className={cn("aspect-auto w-full", compact ? "h-48" : "h-64")}
+            initialDimension={{ width: 700, height: compact ? 192 : 256 }}
           >
-            <LineChart data={pace.days} margin={{ right: 12 }}>
+            <LineChart
+              data={pace.days}
+              margin={{ right: 12 }}
+              aria-label="Cumulative spending by day"
+            >
               <CartesianGrid vertical={false} />
-              <XAxis dataKey="day" tickLine={false} axisLine={false} />
+              <XAxis
+                dataKey="day"
+                tickLine={false}
+                axisLine={false}
+                minTickGap={16}
+                interval="preserveStartEnd"
+              />
               <YAxis
                 tickLine={false}
                 axisLine={false}
@@ -124,7 +163,9 @@ export function SpendingPaceReport({
               <ChartTooltip
                 content={
                   <ChartTooltipContent
-                    labelFormatter={(day) => `Day ${day}`}
+                    labelFormatter={(_, entries) =>
+                      `Day ${entries[0].payload.day}`
+                    }
                     formatter={(value, name) => (
                       <div className="flex w-full justify-between gap-4">
                         <span>
@@ -165,13 +206,13 @@ export function SpendingPaceReport({
           <ul className="divide-y divide-border">
             {pace.drivers.slice(0, 3).map((row) => (
               <li
-                key={row.key}
-                className="flex items-center justify-between gap-3 py-2 text-xs"
+                key={row.categoryId}
+                className="flex min-h-10 items-center justify-between gap-3 py-1 text-xs"
               >
-                {row.amount > 0 ? (
+                {row.amount !== 0 ? (
                   <Link
-                    className="underline underline-offset-2"
-                    href={`/transactions?month=${today.slice(0, 7)}&direction=spending&category=${row.categoryId}&through=${today}`}
+                    className="inline-flex min-h-8 items-center rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    href={`/transactions?${spendingParams}&category=${row.categoryId}`}
                   >
                     {row.name}
                   </Link>

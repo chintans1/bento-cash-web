@@ -136,6 +136,56 @@ describe("report comparisons", () => {
     });
   });
 
+  it("uses daily flexible spending for the headline, projection, and category drivers", () => {
+    const pace = spendingPace(
+      [
+        transaction(75, { date: "2026-03-02" }),
+        transaction(-25, { date: "2026-03-04" }),
+        transaction(1_500, { date: "2026-03-04", recurring_id: 7 }),
+        transaction(300, { date: "2026-03-05", is_pending: true }),
+        transaction(600, { date: "2026-03-05", status: "delete_pending" }),
+        transaction(80, { date: "2026-03-20" }),
+      ],
+      [
+        {
+          period: periods[1],
+          transactions: [
+            transaction(20, { date: "2026-02-04" }),
+            transaction(60, { date: "2026-02-14" }),
+            transaction(1_500, { date: "2026-02-01", recurring_id: 7 }),
+          ],
+        },
+      ],
+      new Date(2026, 2, 5),
+      categories,
+      "flexible"
+    );
+    expect(pace).toMatchObject({
+      throughDate: "2026-03-05",
+      current: 50,
+      typical: 20,
+      projected: 110,
+      drivers: [{ categoryId: 1, amount: 50, previous: 20 }],
+    });
+    expect(pace.days.map(({ actual }) => actual)).toEqual([0, 75, 75, 50, 50]);
+  });
+
+  it("stops at the selected month's last day without projecting a completed month", () => {
+    const pace = spendingPace(
+      [transaction(30, { date: "2026-03-31" })],
+      [
+        {
+          period: periods[1],
+          transactions: [transaction(60, { date: "2026-02-28" })],
+        },
+      ],
+      new Date(2026, 2, 31),
+      categories
+    );
+    expect(pace.days.at(-1)).toEqual({ day: 31, actual: 30, typical: 60 });
+    expect(pace.projected).toBeNull();
+  });
+
   it("adds recurring actuals to other budget activity", () => {
     const totals = {
       budgeted: 100,

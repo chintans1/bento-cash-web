@@ -1,6 +1,11 @@
 import { UNCATEGORIZED_ID, type CategoryInfo } from "./categories";
 import type { Transaction } from "./client";
-import { filterIncomeTxs, filterSpendTransactions } from "./analytics";
+import {
+  classifyCashFlowTransaction,
+  filterIncomeTxs,
+  filterSpendTransactions,
+} from "./analytics";
+import { monthKeyOf } from "../date-utils";
 import type { ReportPeriod } from "./reports";
 
 export function reportableTransactions(transactions: Transaction[]) {
@@ -112,82 +117,109 @@ export function compareIncome(
   );
 }
 
+export type SpendingView = "total" | "flexible";
+
 export function spendingPace(
   current: Transaction[],
   prior: { period: ReportPeriod; transactions: Transaction[] }[],
-  today: Date,
-  categories: Map<number, CategoryInfo>
+  asOf: Date,
+  categories: Map<number, CategoryInfo>,
+  view: SpendingView = "total"
 ) {
-  const through = today.getDate();
-  function daily(transactions: Transaction[], lastDay: number) {
+  const through = asOf.getDate();
+  const year = asOf.getFullYear();
+  const month = asOf.getMonth() + 1;
+  const monthDays = new Date(year, month, 0).getDate();
+  const throughDate = `${monthKeyOf(year, month)}-${String(through).padStart(2, "0")}`;
+  const categoryAmounts = new Map<
+    number,
+    { amount: number; previous: number }
+  >();
+
+  function daily(
+    transactions: Transaction[],
+    lastDay: number,
+    field: "amount" | "previous"
+  ) {
     const totals = Array<number>(lastDay + 1).fill(0);
-    for (const tx of filterSpendTransactions(
-      reportableTransactions(transactions),
-      categories
-    )) {
+    let hasActivity = false;
+    for (const tx of transactions) {
+      if (!isReportableTransaction(tx)) continue;
+      hasActivity = true;
+      if (
+        (view === "flexible" && tx.recurring_id != null) ||
+        classifyCashFlowTransaction(tx, categories) !== "spending"
+      )
+        continue;
       const day = Number(tx.date.slice(8, 10));
-      if (day > 0 && day <= lastDay) totals[day] += tx.to_base;
+      if (day < 1 || day > lastDay || !Number.isInteger(day)) continue;
+      totals[day] += tx.to_base;
+      if (day > through) continue;
+
+      const id = tx.category_id ?? UNCATEGORIZED_ID;
+      const row = categoryAmounts.get(id) ?? { amount: 0, previous: 0 };
+      row[field] += tx.to_base;
+      categoryAmounts.set(id, row);
     }
     for (let day = 1; day <= lastDay; day++) totals[day] += totals[day - 1];
-    return totals;
+    return { totals, hasActivity };
   }
-  const actual = daily(current, through);
-  const available = prior.filter(({ transactions }) =>
-    transactions.some(isReportableTransaction)
-  );
-  const baselines = available.map(({ period, transactions }) =>
-    daily(transactions, new Date(period.year, period.month, 0).getDate())
-  );
+
+  const actual = daily(current, through, "amount").totals;
+  const baselines = prior.flatMap(({ period, transactions }) => {
+    const { totals, hasActivity } = daily(
+      transactions,
+      new Date(period.year, period.month, 0).getDate(),
+      "previous"
+    );
+    return hasActivity ? [totals] : [];
+  });
+  const baselineCount = baselines.length;
+  function averageAt(day: number) {
+    return (
+      baselines.reduce(
+        (sum, values) => sum + values[Math.min(day, values.length - 1)],
+        0
+      ) / baselineCount
+    );
+  }
   const days = Array.from({ length: through }, (_, index) => {
     const day = index + 1;
-    const typical = baselines.length
-      ? baselines.reduce(
-          (sum, values) => sum + values[Math.min(day, values.length - 1)],
-          0
-        ) / baselines.length
-      : null;
-    return { day, actual: actual[day], typical };
+    return {
+      day,
+      actual: actual[day],
+      typical: baselineCount ? averageAt(day) : null,
+    };
   });
   const typical = days.at(-1)?.typical ?? null;
-  const monthDays = new Date(
-    today.getFullYear(),
-    today.getMonth() + 1,
-    0
-  ).getDate();
-  const drivers = compareSpending(
-    current.filter((tx) => Number(tx.date.slice(8, 10)) <= through),
-    available.flatMap(({ transactions }) =>
-      transactions.filter((tx) => Number(tx.date.slice(8, 10)) <= through)
-    ),
-    categories,
-    "category"
-  )
-    .map((row) => ({
-      ...row,
-      previous: baselines.length ? row.previous / baselines.length : 0,
-    }))
-    .filter((row) => Math.abs(row.amount - row.previous) >= 0.01)
-    .sort(
-      (a, b) =>
-        Math.abs(b.amount - b.previous) - Math.abs(a.amount - a.previous)
-    );
+  const drivers = baselineCount
+    ? Array.from(categoryAmounts, ([categoryId, { amount, previous }]) => ({
+        categoryId,
+        name:
+          categories.get(categoryId)?.name ??
+          (categoryId === UNCATEGORIZED_ID
+            ? "Uncategorized"
+            : "Unknown category"),
+        amount,
+        previous: previous / baselineCount,
+      }))
+        .filter((row) => Math.abs(row.amount - row.previous) >= 0.01)
+        .sort(
+          (a, b) =>
+            Math.abs(b.amount - b.previous) - Math.abs(a.amount - a.previous)
+        )
+    : [];
   return {
     days,
-    through,
+    throughDate,
+    view,
     current: actual[through],
     typical,
-    baselineCount: baselines.length,
+    baselineCount,
     projected:
-      typical === null
+      typical === null || through === monthDays
         ? null
-        : actual[through] +
-          baselines.reduce(
-            (sum, values) =>
-              sum + values[Math.min(monthDays, values.length - 1)],
-            0
-          ) /
-            baselines.length -
-          typical,
+        : actual[through] + averageAt(monthDays) - typical,
     drivers,
   };
 }

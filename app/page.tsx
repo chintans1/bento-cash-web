@@ -38,6 +38,7 @@ function HomePage() {
 
   const {
     transactions,
+    previousTransactions,
     categoryMap,
     primaryCurrency,
     recurringItems,
@@ -53,7 +54,6 @@ function HomePage() {
     categoryTotals,
     momDeltas,
     merchantTotals,
-    cumulativeSpend,
     prevMonthTotals,
     cashFlowHistory,
     cashFlowHistoryLoading,
@@ -167,13 +167,16 @@ function HomePage() {
       <div className="grid grid-cols-1 items-start gap-page-gap @4xl/main:grid-cols-3">
         <div className="flex flex-col gap-page-gap @4xl/main:col-span-2">
           <SpendingTrendCard
-            data={cumulativeSpend}
+            transactions={transactions}
+            previousTransactions={previousTransactions}
+            categoryMap={categoryMap}
             year={selectedYear}
             month={selectedMonth}
             primaryCurrency={primaryCurrency}
             loading={loading}
             comparisonLoading={comparisonLoading}
             comparisonUnavailable={comparisonUnavailable}
+            error={Boolean(error || appError)}
           />
 
           <SpendByCategoryCard
