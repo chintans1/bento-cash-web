@@ -291,12 +291,6 @@
     2rem minmax(0, 1fr) minmax(8rem, 20%)
     4rem 6.5rem 2rem 2rem;
 }
-@utility top-transaction-summary {
-  top: min(
-    var(--spacing-page-gap),
-    100dvh - var(--summary-height, 0px) - var(--spacing-page-gap)
-  );
-}
 @utility max-h-transaction-summary {
   max-height: calc(100dvh - 2 * var(--spacing-page-gap));
 }
