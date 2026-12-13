@@ -127,7 +127,7 @@ export function MonthSummary({
   );
 
   return (
-    <SummaryCard className="@page-sidebar/main:max-h-transaction-summary @page-sidebar/main:overflow-y-auto">
+    <SummaryCard>
       {loading ? (
         <div
           role="status"
