@@ -142,7 +142,7 @@ describe("BudgetProgressCard", () => {
     const html = renderToStaticMarkup(
       <BudgetProgressCard
         budget={null}
-        receivedIncome={2157}
+        receivedIncome={2200}
         receivedThrough="2026-12-13"
         payrollIncome={{ expected: 14440, received: 2157, remaining: 12283 }}
         primaryCurrency="usd"
@@ -150,6 +150,8 @@ describe("BudgetProgressCard", () => {
     );
     expect(html).toContain("Income still expected");
     expect(html).toContain("$12,283");
-    expect(html).toContain("$14,440 monthly take-home plan");
+    expect(html).toContain("Payroll breakdown");
+    expect(html).not.toContain("Monthly take-home plan");
+    expect(html).not.toContain("Pay recorded");
   });
 });
