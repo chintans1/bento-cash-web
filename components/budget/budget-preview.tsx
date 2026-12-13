@@ -275,11 +275,7 @@ export function BudgetPreview({
               Cancel
             </Button>
             <Button type="submit" disabled={saving || !changed}>
-              {saving
-                ? "Saving…"
-                : editor.isDemo
-                  ? "Save demo budget"
-                  : "Save to Lunch Money"}
+              {saving ? "Saving…" : "Save"}
             </Button>
           </SheetFooter>
         </form>

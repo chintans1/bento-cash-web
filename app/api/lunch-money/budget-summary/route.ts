@@ -1,6 +1,7 @@
 import { LunchMoneyError } from "@lunch-money/lunch-money-js-v2";
 import { z } from "zod";
 import {
+  monthlyBudgetAmount,
   monthlyBudgetOccurrence,
   recurringOnlyBudgetCandidates,
 } from "@/lib/lunchmoney/monthly-budget";
@@ -11,6 +12,10 @@ import {
   positiveId,
 } from "@/lib/server/lunch-money-route";
 
+import { projectMonthlyPayroll } from "@/lib/budget/payroll";
+import { readSalaryPlan, SALARY_PLAN_KEY } from "@/lib/budget/schema";
+import { getFeatureSetting } from "@/lib/server/feature-settings";
+
 export const GET = (request: Request) =>
   lunchMoneyRoute(request, monthQuery, (client, { year, month }) =>
     client.getBudgetSummary(year, month)
@@ -18,6 +23,8 @@ export const GET = (request: Request) =>
 
 const updateSchema = monthQuery.extend({
   categoryId: positiveId,
+  kind: z.literal("payroll").optional(),
+  previousAmount: z.number().min(0).nullable().optional(),
   amount: z
     .number()
     .min(0)
@@ -36,16 +43,14 @@ function handleBudgetWriteError(error: unknown) {
       { error: "Lunch Money is busy. Try again shortly." },
       429
     );
-  return lunchMoneyJson(
-    { error: "Couldn’t save this budget in Lunch Money." },
-    502
-  );
+  return lunchMoneyJson({ error: "Couldn’t save this budget." }, 502);
 }
 
 export const PUT = (request: Request) =>
-  lunchMoneyRoute(request, updateSchema, async (client, input) => {
+  lunchMoneyRoute(request, updateSchema, async (client, input, userId) => {
     try {
       const { year, month, categoryId, amount } = input;
+      const payrollSync = input.kind === "payroll";
       const [summary, { categories }] = await Promise.all([
         client.getBudgetSummary(year, month),
         client.getCategories(),
@@ -53,17 +58,15 @@ export const PUT = (request: Request) =>
       const category = categories
         .flatMap((category) => [category, ...(category.children ?? [])])
         .find(({ id }) => id === categoryId);
-      const occurrence = monthlyBudgetOccurrence(
-        summary.categories.find(
-          ({ category_id }) => category_id === categoryId
-        ),
-        year,
-        month
+      const budgetCategory = summary.categories.find(
+        ({ category_id }) => category_id === categoryId
       );
+      const occurrence = monthlyBudgetOccurrence(budgetCategory, year, month);
       if (
         !category ||
         category.is_group ||
-        category.is_income ||
+        Boolean(category.is_income) !== payrollSync ||
+        (payrollSync && category.archived) ||
         category.exclude_from_totals ||
         category.exclude_from_budget ||
         !summary.aligned ||
@@ -84,6 +87,46 @@ export const PUT = (request: Request) =>
           { error: "Edit budgets in a different currency in Lunch Money." },
           400
         );
+
+      if (payrollSync) {
+        const saved = await getFeatureSetting(
+          userId,
+          input.connectionId,
+          SALARY_PLAN_KEY
+        );
+        const plan = saved === null ? null : readSalaryPlan(saved);
+        if (
+          !plan ||
+          plan.annualSalary <= 0 ||
+          plan.paycheckCategoryId !== categoryId ||
+          amount <= 0
+        ) {
+          return lunchMoneyJson(
+            { error: "Link an income category to your saved payroll plan." },
+            400
+          );
+        }
+        const { payroll } = projectMonthlyPayroll(plan, year, month);
+        if (payroll.takeHome !== amount) {
+          return lunchMoneyJson(
+            {
+              error: "The payroll forecast changed. Reload it before syncing.",
+            },
+            409
+          );
+        }
+        const currentAmount = monthlyBudgetAmount(budgetCategory, occurrence);
+        if (currentAmount === amount) return lunchMoneyJson({ data: null });
+        if (currentAmount !== input.previousAmount) {
+          return lunchMoneyJson(
+            {
+              error:
+                "The income budget changed. Review the current amount before syncing.",
+            },
+            409
+          );
+        }
+      }
 
       await client.upsertBudget({
         start_date: occurrence.start_date,

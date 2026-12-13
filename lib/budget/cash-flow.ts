@@ -13,9 +13,9 @@ import {
 import { monthlyBudgetCategories } from "@/lib/lunchmoney/monthly-budget";
 import {
   calculatePaycheck,
-  checksBeforeMonth,
   comparePaycheck,
-  paychecksInMonth,
+  inferSalaryCategories,
+  projectMonthlyPayroll,
   projectPayroll,
   regularCheckIndex,
 } from "./payroll";
@@ -59,6 +59,103 @@ export function postedSpending(
   return { recordedPay, payDates, spendingByCategory, uncategorized };
 }
 
+function monthlyPayrollIncome(
+  plan: SalaryPlan,
+  year: number,
+  month: number,
+  {
+    recordedPay,
+    payDates,
+  }: Pick<ReturnType<typeof postedSpending>, "recordedPay" | "payDates">,
+  tracksPaychecks: boolean,
+  through?: string
+) {
+  const { checks, priorChecks, payroll } = projectMonthlyPayroll(
+    plan,
+    year,
+    month
+  );
+  const recorded = payDates.size > 0 ? round(recordedPay) : null;
+  const monthPrefix = `${year}-${String(month).padStart(2, "0")}-`;
+  const paycheckRecords = (plan.paychecks ?? [])
+    .filter(
+      ({ date }) =>
+        date.startsWith(monthPrefix) && (!through || date <= through)
+    )
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const stubTotals = paycheckRecords.reduce(
+    (sum, check) => ({
+      net: sum.net + paycheckNet(check),
+      gross: sum.gross + check.gross,
+      investments: sum.investments + check.investments,
+    }),
+    { net: 0, gross: 0, investments: 0 }
+  );
+  // A stub can cover several bank deposits. Use its gross and investments
+  // when the ledger has no deposits yet or the two sources reconcile.
+  const usesPaycheckRecords =
+    paycheckRecords.length > 0 &&
+    (recorded === null || recorded === round(stubTotals.net));
+  const postedPay = usesPaycheckRecords ? round(stubTotals.net) : recorded;
+  const recordedChecks = Math.min(
+    checks,
+    usesPaycheckRecords ? paycheckRecords.length : payDates.size
+  );
+  const remainingTakeHome =
+    through && (postedPay !== null || tracksPaychecks)
+      ? recordedChecks >= checks
+        ? 0
+        : projectPayroll(
+            plan,
+            year,
+            checks - recordedChecks,
+            priorChecks + recordedChecks
+          ).takeHome
+      : null;
+  return {
+    payroll,
+    checks,
+    priorChecks,
+    postedPay,
+    paycheckRecords,
+    stubTotals,
+    recordedChecks,
+    usesPaycheckRecords,
+    remainingTakeHome,
+  };
+}
+
+export function forecastPayrollIncome(
+  plan: SalaryPlan,
+  year: number,
+  month: number,
+  incomeTransactions: Transaction[],
+  categories: Map<number, CategoryInfo>,
+  through: string
+) {
+  const id =
+    plan.paycheckCategoryId ??
+    inferSalaryCategories(categories).paycheckCategoryId;
+  const category = id === null ? undefined : categories.get(id);
+  const paycheckCategoryId =
+    category?.is_income && !category.exclude_from_totals ? id : null;
+  const deposits = postedSpending(
+    incomeTransactions,
+    categories,
+    paycheckCategoryId,
+    through
+  );
+  const { payroll, remainingTakeHome } = monthlyPayrollIncome(
+    plan,
+    year,
+    month,
+    deposits,
+    paycheckCategoryId !== null,
+    through
+  );
+  return { expected: payroll.takeHome, remaining: remainingTakeHome };
+}
+
 export function salaryCashFlow(
   plan: SalaryPlan,
   year: number,
@@ -69,11 +166,31 @@ export function salaryCashFlow(
   through?: string,
   categoryGroups: CategoryGroupEntry[] = []
 ) {
-  const checks = paychecksInMonth(plan, year, month);
-  const priorChecks = checksBeforeMonth(plan, year, month);
-  const payroll = projectPayroll(plan, year, checks, priorChecks);
-  const { recordedPay, payDates, spendingByCategory, uncategorized } =
-    postedSpending(transactions, categories, plan.paycheckCategoryId, through);
+  const deposits = postedSpending(
+    transactions,
+    categories,
+    plan.paycheckCategoryId,
+    through
+  );
+  const { spendingByCategory, uncategorized } = deposits;
+  const {
+    payroll,
+    checks,
+    priorChecks,
+    postedPay,
+    paycheckRecords,
+    stubTotals,
+    recordedChecks,
+    usesPaycheckRecords,
+    remainingTakeHome,
+  } = monthlyPayrollIncome(
+    plan,
+    year,
+    month,
+    deposits,
+    plan.paycheckCategoryId !== null,
+    through
+  );
   const budgetByCategory = new Map<
     number,
     { budgeted: number | null; recurring: number; remaining: number }
@@ -217,33 +334,7 @@ export function salaryCashFlow(
     plan.rentCategoryId === null
       ? 0
       : round(Math.max(0, spendingByCategory.get(plan.rentCategoryId) ?? 0));
-  const recorded = payDates.size > 0 ? round(recordedPay) : null;
-  const monthPrefix = `${year}-${String(month).padStart(2, "0")}-`;
-  const paycheckRecords = (plan.paychecks ?? [])
-    .filter(
-      ({ date }) =>
-        date.startsWith(monthPrefix) && (!through || date <= through)
-    )
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const stubTotals = paycheckRecords.reduce(
-    (sum, check) => ({
-      net: sum.net + paycheckNet(check),
-      gross: sum.gross + check.gross,
-      investments: sum.investments + check.investments,
-    }),
-    { net: 0, gross: 0, investments: 0 }
-  );
-  // A stub can cover several bank deposits. Use its gross and investments
-  // when the ledger has no deposits yet or the two sources reconcile.
-  const usesPaycheckRecords =
-    paycheckRecords.length > 0 &&
-    (recorded === null || recorded === round(stubTotals.net));
-  const postedPay = usesPaycheckRecords ? round(stubTotals.net) : recorded;
   const postedCash = postedPay === null ? null : round(postedPay - spending);
-  const recordedChecks = Math.min(
-    checks,
-    usesPaycheckRecords ? paycheckRecords.length : payDates.size
-  );
   const recordedInvestment = usesPaycheckRecords
     ? round(stubTotals.investments)
     : round(payroll.perCheckInvestment * recordedChecks);
@@ -260,19 +351,6 @@ export function salaryCashFlow(
       : null;
   const plannedSavings =
     plannedCash === null ? null : round(plannedCash + payroll.invested);
-  const remainingTakeHome =
-    through &&
-    hasBudget &&
-    (postedPay !== null || plan.paycheckCategoryId !== null)
-      ? recordedChecks >= checks
-        ? 0
-        : projectPayroll(
-            plan,
-            year,
-            checks - recordedChecks,
-            priorChecks + recordedChecks
-          ).takeHome
-      : null;
   return {
     ...payroll,
     checks,
@@ -290,7 +368,7 @@ export function salaryCashFlow(
     remainingTakeHome,
     remainingSpending: round(projectedSpending - spending),
     projectedCash:
-      remainingTakeHome !== null
+      hasBudget && remainingTakeHome !== null
         ? round((postedPay ?? 0) + remainingTakeHome - projectedSpending)
         : null,
     recordedInvestment,

@@ -59,7 +59,7 @@ type RecurringMonth = { year: number; month: number };
 export type MonthlyBudgetUpdate = RecurringMonth & {
   categoryId: number;
   amount: number;
-};
+} & ({ kind?: undefined } | { kind: "payroll"; previousAmount: number | null });
 export type RecurringBudgetSyncResult = {
   synced: number;
 };

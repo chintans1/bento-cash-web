@@ -67,6 +67,75 @@ const percent = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
 });
 
+type PayrollBudget = {
+  category: string;
+  amount: number;
+  previousAmount: number | null;
+  sync: () => Promise<void>;
+};
+
+function PayrollBudgetSync({
+  budget,
+  currency,
+  onRefresh,
+}: {
+  budget: PayrollBudget;
+  currency: string;
+  onRefresh: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const savingRef = useRef(false);
+  const money = (amount: number) => formatCurrency(amount, currency, true);
+
+  async function sync() {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError(undefined);
+    try {
+      await budget.sync();
+      onRefresh();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Couldn’t sync the income budget."
+      );
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-(--card-spacing) py-panel-row">
+      <div className="min-w-0 space-y-0.5 text-xs">
+        <p className="font-medium">Income budget for {budget.category}</p>
+        <p className="text-muted-foreground">
+          {budget.previousAmount === null
+            ? `Set the monthly income budget to ${money(budget.amount)}.`
+            : `Update the monthly income budget from ${money(budget.previousAmount)} to ${money(budget.amount)}.`}
+        </p>
+        {error && (
+          <p role="alert" className="text-negative">
+            {error}
+          </p>
+        )}
+      </div>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={saving}
+        onClick={() => void sync()}
+      >
+        {saving ? "Syncing…" : "Sync income budget"}
+      </Button>
+    </div>
+  );
+}
+
 export function BudgetFlow({
   flow,
   currency,
@@ -86,6 +155,7 @@ export function BudgetFlow({
   budgetAligned,
   retryBudget,
   isCurrentMonth,
+  payrollBudgetSync,
   recurringSync,
   history: historyContext,
   review,
@@ -109,6 +179,7 @@ export function BudgetFlow({
   budgetAligned?: boolean;
   retryBudget: () => void;
   isCurrentMonth: boolean;
+  payrollBudgetSync?: PayrollBudget;
   recurringSync?: {
     count: number;
     total: number;
@@ -598,6 +669,14 @@ export function BudgetFlow({
               >
                 Retry budget
               </Button>
+            )}
+            {payrollBudgetSync && (
+              <PayrollBudgetSync
+                key={monthKey}
+                budget={payrollBudgetSync}
+                currency={currency}
+                onRefresh={retryBudget}
+              />
             )}
             {hasRecurringSync && recurringSync && (
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-(--card-spacing) py-panel-row">

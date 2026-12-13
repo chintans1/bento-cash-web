@@ -360,7 +360,6 @@ const DEMO_CATEGORY_BUDGETS = new Map([
   [5, 280],
   [6, 200],
   [9, 2100],
-  [10, 5700],
 ]);
 
 // Deterministic per-(year, month, index) so navigation is consistent.
