@@ -165,7 +165,9 @@ export function MonthSummary({
               />
             }
           />
-          <div className="hidden @page-sidebar/main:block">{breakdown}</div>
+          <div className="hidden pb-3 @page-sidebar/main:block">
+            {breakdown}
+          </div>
           <details className="group/breakdown @page-sidebar/main:hidden">
             <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-xs font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
               Income and spending breakdown
