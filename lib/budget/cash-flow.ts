@@ -10,6 +10,7 @@ import {
   UNCATEGORIZED_ID,
   type CategoryInfo,
 } from "@/lib/lunchmoney/categories";
+import { monthlyBudgetCategories } from "@/lib/lunchmoney/monthly-budget";
 import {
   calculatePaycheck,
   checksBeforeMonth,
@@ -77,19 +78,19 @@ export function salaryCashFlow(
     number,
     { budgeted: number | null; recurring: number; remaining: number }
   >();
-  for (const { category_id: id, totals } of budget?.categories ?? []) {
-    const category = categories.get(id);
-    if (
-      category?.is_income ||
-      category?.exclude_from_totals ||
-      id === plan.paycheckCategoryId
-    )
-      continue;
-    const budgeted = budget?.aligned ? (totals.budgeted ?? null) : null;
-    const recurring = Math.max(0, totals.recurring_expected);
-    const remaining = through ? Math.max(0, totals.recurring_remaining) : 0;
-    if (budgeted !== null || recurring > 0 || remaining > 0) {
-      budgetByCategory.set(id, { budgeted, recurring, remaining });
+  for (const category of budget
+    ? monthlyBudgetCategories(budget, categories)
+    : []) {
+    const { id, planned, isIncome, recurringExpected, recurringRemaining } =
+      category;
+    if (isIncome || id === plan.paycheckCategoryId) continue;
+    const remaining = through ? recurringRemaining : 0;
+    if (planned !== null || recurringExpected > 0 || remaining > 0) {
+      budgetByCategory.set(id, {
+        budgeted: planned,
+        recurring: recurringExpected,
+        remaining,
+      });
       if (!spendingByCategory.has(id)) spendingByCategory.set(id, 0);
     }
   }

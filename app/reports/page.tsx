@@ -408,6 +408,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
             key={monthKeyOf(budgetPeriod.year, budgetPeriod.month)}
             {...budgetPeriod}
             currency={primaryCurrency}
+            scope={scope}
             categories={categoryMap}
             groups={catGroups}
           />

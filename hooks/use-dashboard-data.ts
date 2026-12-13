@@ -2,9 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  getBudgetSummary,
   getTransactionsForMonth,
-  type AlignedSummaryResponse,
   type RecurringItem,
   type Transaction,
 } from "@/lib/lunchmoney/client";
@@ -64,7 +62,6 @@ export type DashboardData = {
   categoryMap: Map<number, CategoryInfo>;
   primaryCurrency: string;
   recurringItems: RecurringItem[];
-  budgetSummary: AlignedSummaryResponse | null;
   /** null until the accounts request resolves — it loads after the main render. */
   netWorth: NetWorth | null;
   /** Month-end net worth for the year ending at the selected month. */
@@ -125,10 +122,6 @@ export function useDashboardData(
   const [twoMonthsAgoFailedKey, setTwoMonthsAgoFailedKey] = useState<
     string | null
   >(null);
-  const [budgetResult, setBudgetResult] = useState<{
-    key: string;
-    summary: AlignedSummaryResponse;
-  } | null>(null);
   const { history: balanceHistory, error: netWorthHistoryError } =
     useBalanceHistory(session);
   const {
@@ -175,8 +168,6 @@ export function useDashboardData(
   const cashFlowHistoryLoading =
     comparisonLoading || (!twoMonthsAgoReady && !twoMonthsAgoUnavailable);
 
-  const budgetSummary =
-    budgetResult?.key === monthKey ? budgetResult.summary : null;
   const isLoading =
     session !== null &&
     currentResult?.key !== monthKey &&
@@ -229,12 +220,6 @@ export function useDashboardData(
       .catch(() => {
         if (!cancelled) setTwoMonthsAgoFailedKey(twoMonthsAgoKey);
       });
-
-    getBudgetSummary(year, month)
-      .then((summary) => {
-        if (!cancelled) setBudgetResult({ key: monthKey, summary });
-      })
-      .catch(() => {});
 
     return () => {
       cancelled = true;
@@ -418,7 +403,6 @@ export function useDashboardData(
     categoryMap,
     primaryCurrency,
     recurringItems,
-    budgetSummary,
     netWorth,
     netWorthHistory,
     netWorthHistoryError,

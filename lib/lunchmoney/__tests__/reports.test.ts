@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Transaction } from "../client";
 import type { CategoryInfo } from "../categories";
 import { buildReportData, describeMonthlyChange } from "../reports";
+import { summarizeMonthlyBudget } from "../monthly-budget";
 import {
-  compareBudget,
   compareIncome,
   compareSpending,
   spendingPace,
@@ -145,7 +145,7 @@ describe("report comparisons", () => {
       recurring_remaining: 15,
     };
     expect(
-      compareBudget(
+      summarizeMonthlyBudget(
         {
           aligned: true,
           categories: [
@@ -154,7 +154,8 @@ describe("report comparisons", () => {
             { category_id: 3, totals },
           ],
         },
-        categories
+        categories,
+        []
       )
     ).toMatchObject({ planned: 100, spent: 125, over: 1 });
   });
@@ -174,7 +175,7 @@ describe("report comparisons", () => {
       exclude_from_totals: false,
     });
     expect(
-      compareBudget(
+      summarizeMonthlyBudget(
         {
           aligned: true,
           categories: [

@@ -1,7 +1,6 @@
 import { UNCATEGORIZED_ID, type CategoryInfo } from "./categories";
-import type { AlignedSummaryResponse, Transaction } from "./client";
+import type { Transaction } from "./client";
 import { filterIncomeTxs, filterSpendTransactions } from "./analytics";
-import type { CategoryGroupEntry } from "./analytics";
 import type { ReportPeriod } from "./reports";
 
 export function reportableTransactions(transactions: Transaction[]) {
@@ -190,57 +189,5 @@ export function spendingPace(
             baselines.length -
           typical,
     drivers,
-  };
-}
-
-export function compareBudget(
-  summary: AlignedSummaryResponse,
-  categories: Map<number, CategoryInfo>,
-  groups: CategoryGroupEntry[] = []
-) {
-  if (!summary.aligned) return null;
-  const plannedIds = new Set(
-    summary.categories
-      .filter(({ totals }) => (totals.budgeted ?? 0) > 0)
-      .map(({ category_id }) => category_id)
-  );
-  const groupIds = new Set<number>();
-  const coveredChildren = new Set<number>();
-  for (const group of groups) {
-    if (group.groupId == null) continue;
-    groupIds.add(group.groupId);
-    if (plannedIds.has(group.groupId)) {
-      for (const child of group.items) coveredChildren.add(child.id);
-    }
-  }
-  const rows = summary.categories
-    .flatMap(({ category_id: id, totals }) => {
-      const category = categories.get(id);
-      if (
-        !category ||
-        coveredChildren.has(id) ||
-        category.is_income ||
-        category.exclude_from_totals ||
-        totals.budgeted == null ||
-        totals.budgeted <= 0
-      )
-        return [];
-      return [
-        {
-          id,
-          name: category.name,
-          group: groupIds.has(id),
-          planned: totals.budgeted,
-          spent:
-            (totals.other_activity ?? 0) + (totals.recurring_activity ?? 0),
-        },
-      ];
-    })
-    .sort((a, b) => b.spent - b.planned - (a.spent - a.planned));
-  return {
-    rows,
-    planned: rows.reduce((total, row) => total + row.planned, 0),
-    spent: rows.reduce((total, row) => total + row.spent, 0),
-    over: rows.filter((row) => row.spent - row.planned >= 0.005).length,
   };
 }
