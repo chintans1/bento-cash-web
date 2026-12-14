@@ -1,113 +1,108 @@
 "use client";
 
-import { type NormalizedAccount, sumBalances } from "@/lib/accounts/normalize";
-import { BUCKETS, getInvestmentBucket } from "@/lib/accounts/investments";
+import { useState } from "react";
+import { INVESTMENT_GROUPS } from "@/lib/accounts/investments";
+import type { groupAccounts, AccountGrouping } from "@/lib/accounts/groups";
 import { formatCurrency } from "@/lib/format";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 
+type Groups = ReturnType<typeof groupAccounts>;
+
 export function AllocationBreakdown({
-  accounts,
+  byType,
+  byInstitution,
   primaryCurrency,
 }: {
-  accounts: NormalizedAccount[];
+  byType: Groups;
+  byInstitution: Groups;
   primaryCurrency: string;
 }) {
-  const total = sumBalances(accounts);
-  if (total === 0) return null;
-
-  const bucketRows = BUCKETS.map((bucket) => {
-    const bucketAccounts = accounts.filter(
-      (account) => getInvestmentBucket(account) === bucket
-    );
-    return { bucket, bucketAccounts, amount: sumBalances(bucketAccounts) };
-  }).filter((r) => r.amount > 0);
-
-  const matchedIds = new Set(
-    bucketRows.flatMap((r) => r.bucketAccounts.map((a) => a.id))
-  );
-  const otherAccounts = accounts.filter((a) => !matchedIds.has(a.id));
-  const otherAmount = sumBalances(otherAccounts);
-
-  const rows = [
-    ...bucketRows,
-    ...(otherAmount > 0.01
-      ? [
-          {
-            bucket: {
-              label: "Other",
-              color: "var(--muted-foreground)",
-            },
-            bucketAccounts: otherAccounts,
-            amount: otherAmount,
-          },
-        ]
-      : []),
-  ];
-
+  const [grouping, setGrouping] = useState<AccountGrouping>("type");
+  const groups = grouping === "type" ? byType : byInstitution;
+  const rows = groups.toSorted((a, b) => b.total - a.total);
+  const total = rows.reduce((sum, row) => sum + row.total, 0);
+  const showShares = total > 0 && rows.every((row) => row.total >= 0);
   return (
-    <Card className="mb-page-gap">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-lg">Allocation</CardTitle>
-        <CardDescription>Select a group to see its accounts</CardDescription>
+    <Card size="sm" className="gap-2">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+        <CardTitle className="text-sm font-semibold">Allocation</CardTitle>
+        <SegmentedControl
+          label="Allocation by"
+          options={[
+            { value: "type", label: "Type" },
+            { value: "institution", label: "Institution" },
+          ]}
+          value={grouping}
+          onChange={setGrouping}
+        />
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {rows.map(({ bucket, bucketAccounts, amount }) => {
-          const pct = (amount / total) * 100;
+      <CardContent>
+        {rows.map(({ id, label, accounts, total: amount }) => {
+          const color =
+            grouping === "type"
+              ? INVESTMENT_GROUPS.find((g) => g.id === id)?.color
+              : "var(--series-1)";
+          const pct = showShares ? (amount / total) * 100 : null;
+          const available = accounts.some((a) => a.balanceValid);
           return (
-            <Popover key={bucket.label}>
+            <Popover key={grouping + id}>
               <PopoverTrigger
-                render={
-                  <button className="block min-h-10 w-full rounded-lg text-left" />
-                }
+                openOnHover
+                delay={80}
+                closeDelay={80}
+                className="block w-full rounded-lg py-panel-row text-left outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-sm text-muted-foreground">
-                    {bucket.label}
+                <span className="flex items-baseline justify-between gap-2 text-xs">
+                  <span className="min-w-0 font-medium wrap-anywhere">
+                    {label}
                   </span>
-                  <div className="flex shrink-0 items-baseline gap-2">
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {available
+                      ? formatCurrency(amount, primaryCurrency, true)
+                      : "—"}
+                  </span>
+                </span>
+                {pct !== null && available && (
+                  <span className="mt-1 flex items-center gap-3">
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                      <span
+                        className="block h-full w-(--share) rounded-full bg-(--allocation)"
+                        style={
+                          {
+                            "--share": pct + "%",
+                            "--allocation": color,
+                          } as React.CSSProperties
+                        }
+                      />
+                    </span>
+                    <span className="w-12 text-right text-xs text-muted-foreground tabular-nums">
                       {pct.toFixed(1)}%
                     </span>
-                    <span className="font-mono text-sm font-medium tabular-nums">
-                      {formatCurrency(amount, primaryCurrency, true)}
-                    </span>
-                  </div>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-border">
-                  <div
-                    className="h-full w-(--progress-width) rounded-full bg-(--allocation-color)"
-                    style={
-                      {
-                        "--progress-width": `${pct}%`,
-                        "--allocation-color": bucket.color,
-                      } as React.CSSProperties
-                    }
-                  />
-                </div>
+                  </span>
+                )}
               </PopoverTrigger>
-              <PopoverContent side="bottom" align="start" sideOffset={8}>
-                <p className="mb-2 text-xs font-semibold text-muted-foreground">
-                  {bucket.label}
-                </p>
-                <ul className="space-y-1.5">
-                  {bucketAccounts.map((a) => (
+              <PopoverContent
+                side="left"
+                align="center"
+                initialFocus={false}
+                className="max-h-72 max-w-viewport-inset gap-2 overflow-auto rounded-xl p-3 text-xs"
+                aria-label={label}
+              >
+                <p className="font-medium text-muted-foreground">{label}</p>
+                <ul className="space-y-2">
+                  {accounts.map((a) => (
                     <li
                       key={a.id}
-                      className="flex items-baseline justify-between gap-4"
+                      className="flex items-baseline justify-between gap-3"
                     >
-                      <span className="min-w-0 truncate text-sm">{a.name}</span>
-                      <span className="shrink-0 font-mono text-sm tabular-nums">
+                      <span className="min-w-0 wrap-anywhere">{a.name}</span>
+                      <span className="shrink-0 tabular-nums">
                         {a.balanceValid
                           ? formatCurrency(a.toBase, primaryCurrency, true)
                           : "—"}
@@ -115,14 +110,6 @@ export function AllocationBreakdown({
                     </li>
                   ))}
                 </ul>
-                {bucketAccounts.length > 1 && (
-                  <div className="mt-2 flex justify-between border-t border-border pt-2">
-                    <span className="text-xs text-muted-foreground">Total</span>
-                    <span className="font-mono text-xs font-medium tabular-nums">
-                      {formatCurrency(amount, primaryCurrency, true)}
-                    </span>
-                  </div>
-                )}
               </PopoverContent>
             </Popover>
           );

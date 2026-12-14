@@ -4,6 +4,7 @@ import {
   computeAccountHistorySeries,
   computeNetWorthHistory,
   computeNetWorthPerformance,
+  computePortfolioHistory,
   historyForAccountGroup,
   paddedChartDomain,
   trailingMonths,
@@ -512,5 +513,49 @@ describe("account-group performance", () => {
     expect(computeNetWorthPerformance([], groupedAccounts, "cash", 12)).toEqual(
       { points: [], domain: [0, 1] }
     );
+  });
+});
+
+describe("computePortfolioHistory", () => {
+  it("uses only selected, available accounts and retains the preceding month for changes", () => {
+    const portfolio = [
+      { id: "manual-1", name: "IRA", balanceValid: true },
+      { id: "plaid-1", name: "Plan", balanceValid: true },
+      { id: "manual-2", name: "Revoked", balanceValid: false },
+      { id: "manual-3", name: "Closed", balanceValid: true, status: "closed" },
+    ] as NormalizedAccount[];
+    const history = [
+      manual(1, [
+        ["2026-01", 100],
+        ["2026-02", 125],
+        ["2026-03", 90],
+      ]),
+      plaid(1, [
+        ["2026-01", 20],
+        ["2026-02", 25],
+        ["2026-03", 30],
+      ]),
+      manual(2, [["2026-02", 300]]),
+      manual(3, [["2026-02", 400]]),
+      plaid(4, [["2026-02", 500]]),
+    ];
+    const { points } = computePortfolioHistory(history, portfolio, 2);
+    expect(points).toMatchObject([
+      { month: "2026-02", total: 150, change: 30 },
+      {
+        month: "2026-03",
+        total: 120,
+        change: -30,
+        breakdown: [
+          { name: "IRA", balance: 90 },
+          { name: "Plan", balance: 30 },
+        ],
+      },
+    ]);
+    expect(
+      computePortfolioHistory(history, [portfolio[1]], 0).points.map(
+        (p) => p.total
+      )
+    ).toEqual([20, 25, 30]);
   });
 });

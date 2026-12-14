@@ -282,8 +282,28 @@ const DEMO_ACCOUNTS: ManualAccount[] = [
     institution_name: "Vanguard",
     type: "investment" as const,
     subtype: "401k",
-    balance: "48250.00",
-    to_base: 48250.0,
+    balance: "30250.00",
+    to_base: 30250,
+  },
+  {
+    id: 1005,
+    name: "Roth IRA",
+    display_name: "Fidelity Roth IRA",
+    institution_name: "Fidelity",
+    type: "investment" as const,
+    subtype: "roth ira",
+    balance: "12000.00",
+    to_base: 12000,
+  },
+  {
+    id: 1006,
+    name: "Brokerage",
+    display_name: "Individual brokerage",
+    institution_name: "Fidelity",
+    type: "investment" as const,
+    subtype: "brokerage",
+    balance: "6000.00",
+    to_base: 6000,
   },
 ].map(demoAccount);
 
@@ -600,6 +620,8 @@ function demoBalanceHistory(): BalanceHistoryAccount[] {
     1002: 0.012,
     1003: 0.0,
     1004: 0.018,
+    1005: 0.009,
+    1006: 0.003,
     1101: 0,
   };
 

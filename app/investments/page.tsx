@@ -1,212 +1,135 @@
 "use client";
 
+import Link from "next/link";
+import { useMemo, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { groupByInstitution, sumBalances } from "@/lib/accounts/normalize";
-import { isInvestment } from "@/lib/accounts/investments";
-import { isCheckingAccount, isSavingsAccount } from "@/lib/accounts/investable";
-import {
-  computeAverageMonthlySpend,
-  computeAverageMonthlyIncome,
-} from "@/lib/lunchmoney/analytics";
 import { useAppData } from "@/hooks/use-app-data";
-import { useTransactionHistory } from "@/hooks/use-transaction-history";
+import { useBalanceHistory } from "@/hooks/use-balance-history";
+import { isInvestment } from "@/lib/accounts/investments";
+import { groupAccounts } from "@/lib/accounts/groups";
+import { AccountDetailSheet } from "@/components/accounts/account-detail-sheet";
+import { AccountSection } from "@/components/accounts/account-section";
 import { AllocationBreakdown } from "@/components/investments/allocation-breakdown";
-import { GrowthProjection } from "@/components/investments/growth-projection";
-import { InstitutionGroups } from "@/components/investments/institution-groups";
-import { CashOverview } from "@/components/investments/cash-overview";
-import { StatsStrip } from "@/components/investments/stats-strip";
+import { PortfolioHistory } from "@/components/investments/portfolio-history";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ErrorState } from "@/components/ui/state-card";
-import { formatCurrency } from "@/lib/format";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
-
-/** Months of history the averages and the projection's contribution run on. */
-const LOOKBACK_MONTHS = 6;
+  PageSidebarLayout,
+  PageSidebar,
+} from "@/components/ui/page-sidebar-layout";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/state-card";
+import { Card } from "@/components/ui/card";
 
 export default function InvestmentsPage() {
   const { hasDataSource, dataScopeKey } = useAuth();
-  const {
-    accounts: allAccounts,
-    primaryCurrency,
-    categoryMap,
-    loading,
-    error,
-    retry,
-    patchAccount,
-  } = useAppData();
-  // Non-critical: the page renders without it, the averages just stay blank.
-  const { months: history } = useTransactionHistory(
-    LOOKBACK_MONTHS,
-    dataScopeKey
+  const { accounts, primaryCurrency, loading, error, retry } = useAppData();
+  const portfolio = useMemo(
+    () => accounts.filter((a) => a.status !== "closed" && isInvestment(a)),
+    [accounts]
   );
+  const { history, error: historyError } = useBalanceHistory(
+    portfolio.length ? dataScopeKey : null
+  );
+  const byType = useMemo(() => groupAccounts(portfolio, "type"), [portfolio]);
+  const byInstitution = useMemo(
+    () => groupAccounts(portfolio, "institution"),
+    [portfolio]
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const selected = accounts.find((a) => a.id === selectedId);
 
   if (!hasDataSource) return <ConnectionPrompt />;
-
-  const accounts = allAccounts.filter((a) => a.status !== "closed");
-  const investmentAccounts = accounts.filter(isInvestment);
-  const rest = accounts.filter((a) => !isInvestment(a));
-
-  const checkingAccounts = rest.filter(isCheckingAccount);
-  const savingsAccounts = rest.filter(isSavingsAccount);
-  const otherAccounts = rest.filter(
-    (a) => !isCheckingAccount(a) && !isSavingsAccount(a)
-  );
-
-  const totalPortfolio = sumBalances(investmentAccounts);
-  const cashTotal = sumBalances([...checkingAccounts, ...savingsAccounts]);
-  const liabilityTotal = sumBalances(
-    otherAccounts.filter((a) => a.isLiability)
-  );
-
-  const avgMonthlySpend = history
-    ? computeAverageMonthlySpend(history, categoryMap)
-    : null;
-  const avgMonthlyIncome = history
-    ? computeAverageMonthlyIncome(history, categoryMap)
-    : null;
-
   return (
     <div>
       <PageHeader title="Investments" />
-      {/* Hero */}
-      <div className="mb-page-gap text-center">
-        <p className="mb-1 text-sm text-muted-foreground">Portfolio Value</p>
-        {loading ? (
-          <Skeleton className="mx-auto h-12 w-56 rounded-lg" />
-        ) : (
-          <p className="font-heading text-4xl font-bold tabular-nums sm:text-5xl">
-            {formatCurrency(totalPortfolio, primaryCurrency, true)}
-          </p>
-        )}
-        {!loading && !error && investmentAccounts.length > 0 && (
-          <p className="mt-1 text-sm text-muted-foreground">
-            across {investmentAccounts.length} account
-            {investmentAccounts.length !== 1 ? "s" : ""}
-          </p>
-        )}
-      </div>
-
       {loading ? (
-        <div className="grid grid-cols-1 gap-page-gap @2xl/main:grid-cols-2">
-          {[1, 2].map((i) => (
-            <Skeleton key={i} className="h-64 rounded-4xl" />
-          ))}
-        </div>
+        <PageSidebarLayout role="status" aria-label="Loading investments">
+          <Skeleton className="h-96 rounded-4xl" />
+          <Skeleton className="h-64 rounded-4xl" />
+        </PageSidebarLayout>
       ) : error ? (
         <ErrorState
-          title="Couldn’t load your investment accounts"
+          title="Couldn’t load investments"
           message={error}
           onRetry={retry}
         />
+      ) : !portfolio.length ? (
+        <EmptyState
+          title="No investment accounts"
+          description={
+            <>
+              Connect an investment account in Lunch Money or edit a manual
+              account in{" "}
+              <Link className="underline" href="/accounts">
+                Accounts
+              </Link>
+              .
+            </>
+          }
+        />
       ) : (
-        <>
-          <StatsStrip
-            investmentTotal={totalPortfolio}
-            cashTotal={cashTotal}
-            liabilityTotal={liabilityTotal}
-            primaryCurrency={primaryCurrency}
-            avgMonthlyIncome={avgMonthlyIncome}
-            avgMonthlySpend={avgMonthlySpend}
-          />
-
-          <div className="grid grid-cols-1 items-start gap-page-gap @2xl/main:grid-cols-2">
-            {/* Left column: allocation + cash */}
-            <div>
-              {investmentAccounts.length > 0 ? (
-                <AllocationBreakdown
-                  accounts={investmentAccounts}
-                  primaryCurrency={primaryCurrency}
-                />
-              ) : (
-                <Card className="mb-page-gap">
-                  <CardContent className="py-8 text-center">
-                    <p className="text-sm text-muted-foreground">
-                      No investment accounts found.
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Set one of your accounts type to{" "}
-                      <span className="font-medium">investment</span> or{" "}
-                      <span className="font-medium">brokerage</span>, or set a
-                      subtype like <span className="font-medium">401k</span> or{" "}
-                      <span className="font-medium">IRA</span> below.
-                    </p>
-                  </CardContent>
-                </Card>
-              )}
-
-              <CashOverview
-                checkingAccounts={checkingAccounts}
-                savingsAccounts={savingsAccounts}
-                primaryCurrency={primaryCurrency}
-                avgMonthlySpend={avgMonthlySpend}
-              />
-            </div>
-
-            {/* Right column: investment accounts (scrollable) */}
-            <div>
-              {investmentAccounts.length > 0 && (
-                <Card className="pb-0">
-                  <CardHeader className="pb-2">
-                    <div className="flex items-baseline justify-between">
-                      <CardTitle className="text-lg">
-                        Investment Accounts
-                      </CardTitle>
-                      <span className="font-mono text-sm text-muted-foreground tabular-nums">
-                        {formatCurrency(totalPortfolio, primaryCurrency, true)}
-                      </span>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="max-h-120 overflow-y-auto p-0">
-                    <InstitutionGroups
-                      groups={groupByInstitution(investmentAccounts)}
-                      primaryCurrency={primaryCurrency}
-                      showTotals
-                      onSaved={patchAccount}
-                    />
-                  </CardContent>
-                </Card>
-              )}
-            </div>
-          </div>
-
-          {investmentAccounts.length > 0 && (
-            <GrowthProjection
-              currentPortfolio={totalPortfolio}
+        <PageSidebarLayout>
+          <div className="min-w-0">
+            <PortfolioHistory
+              groups={byType}
+              accounts={portfolio}
               primaryCurrency={primaryCurrency}
-              monthlyHistories={history ?? undefined}
-              catMap={history ? categoryMap : undefined}
+              history={history}
+              error={historyError}
             />
-          )}
-
-          {otherAccounts.length > 0 && (
-            <Card className="mt-page-gap pb-0">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base text-muted-foreground">
-                  Other Accounts
-                </CardTitle>
-                <CardDescription>
-                  Reclassify accounts by editing their type or subtype to move
-                  them into your portfolio.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-0">
-                <InstitutionGroups
-                  groups={groupByInstitution(otherAccounts)}
+          </div>
+          <PageSidebar>
+            <AllocationBreakdown
+              byType={byType}
+              byInstitution={byInstitution}
+              primaryCurrency={primaryCurrency}
+            />
+          </PageSidebar>
+          <section
+            className="min-w-0 @page-sidebar/main:col-start-1"
+            aria-label="Investment accounts"
+          >
+            <h2 className="mb-panel-row text-sm font-semibold">
+              Accounts{" "}
+              <span className="ml-1 text-muted-foreground">
+                {portfolio.length}
+              </span>
+            </h2>
+            <Card className="gap-0 py-0">
+              {byInstitution.map((group) => (
+                <AccountSection
+                  key={group.id}
+                  title={group.label}
+                  groupId={group.id}
+                  accounts={group.accounts}
+                  total={group.accounts.length > 1 ? group.total : undefined}
+                  byInstitution
                   primaryCurrency={primaryCurrency}
-                  onSaved={patchAccount}
+                  onSelect={(account, button) => {
+                    trigger.current = button;
+                    setSelectedId(account.id);
+                    setOpen(true);
+                  }}
                 />
-              </CardContent>
+              ))}
             </Card>
-          )}
-        </>
+          </section>
+        </PageSidebarLayout>
+      )}
+      {selected && (
+        <AccountDetailSheet
+          key={selected.id}
+          account={selected}
+          open={open}
+          onOpenChange={setOpen}
+          finalFocus={() => trigger.current}
+          history={history}
+          historyError={historyError}
+          primaryCurrency={primaryCurrency}
+        />
       )}
     </div>
   );

@@ -28,6 +28,7 @@ import {
 import {
   type NormalizedAccount,
   normalizeAccounts,
+  isLiabilityType,
 } from "@/lib/accounts/normalize";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import { useAuth } from "@/hooks/use-auth";
@@ -181,20 +182,27 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const patchAccount = useCallback(
     (id: string, type: AccountType, subtype: string) => {
       setLoaded((prev) =>
-        prev === null
+        prev?.session !== session
           ? prev
           : {
               ...prev,
               data: {
                 ...prev.data,
                 accounts: prev.data.accounts.map((a) =>
-                  a.id === id ? { ...a, type, subtype: subtype || null } : a
+                  a.id === id
+                    ? {
+                        ...a,
+                        type,
+                        subtype: subtype || null,
+                        isLiability: isLiabilityType(type),
+                      }
+                    : a
                 ),
               },
             }
       );
     },
-    []
+    [session]
   );
 
   const refreshAccounts = useCallback(

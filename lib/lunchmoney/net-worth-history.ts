@@ -299,8 +299,17 @@ export function computeAccountHistorySeries(
   accounts: NormalizedAccount[],
   group: Exclude<AccountGroup, "all">
 ): AccountHistorySeries[] {
+  return accountSeries(
+    historyForAccountGroup(history, accounts, group),
+    accounts
+  );
+}
+
+function accountSeries(
+  filtered: BalanceHistoryAccount[],
+  accounts: NormalizedAccount[]
+) {
   const accountById = new Map(accounts.map((account) => [account.id, account]));
-  const filtered = historyForAccountGroup(history, accounts, group);
   const months = Array.from(
     new Set(
       filtered.flatMap((account) => account.balances.map((item) => item.month))
@@ -331,16 +340,43 @@ export function computeNetWorthPerformance(
   group: AccountGroup,
   months: number
 ): NetWorthPerformance {
-  const combined = computeNetWorthHistory(
+  return performanceForSources(
     historyForAccountGroup(history, accounts, group),
-    accounts
+    accounts,
+    group,
+    months
   );
+}
+
+/** Track just the selected portfolio, excluding archived and unavailable sources. */
+export function computePortfolioHistory(
+  history: BalanceHistoryAccount[],
+  portfolio: NormalizedAccount[],
+  months: number
+): NetWorthPerformance {
+  const ids = new Set(
+    portfolio
+      .filter((a) => a.balanceValid && a.status !== "closed")
+      .map((a) => a.id)
+  );
+  return performanceForSources(
+    history.filter((h) => ids.has(sourceKey(h.source))),
+    portfolio,
+    "investments",
+    months
+  );
+}
+
+function performanceForSources(
+  history: BalanceHistoryAccount[],
+  accounts: NormalizedAccount[],
+  group: AccountGroup,
+  months: number
+): NetWorthPerformance {
+  const combined = computeNetWorthHistory(history, accounts);
   const visible = months ? combined.slice(-months) : combined;
   const firstVisible = combined.length - visible.length;
-  const series =
-    group === "all"
-      ? []
-      : computeAccountHistorySeries(history, accounts, group);
+  const series = group === "all" ? [] : accountSeries(history, accounts);
 
   const points = visible.map((point, index) => {
     const previous = combined[firstVisible + index - 1];

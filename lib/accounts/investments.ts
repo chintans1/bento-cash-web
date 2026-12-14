@@ -1,8 +1,9 @@
+import type { AccountType } from "@lunch-money/lunch-money-js-v2";
 import type { NormalizedAccount } from "@/lib/accounts/normalize";
 
 const INVESTMENT_TYPES = new Set(["investment", "brokerage", "cryptocurrency"]);
 
-const INVESTMENT_SUBTYPES = new Set([
+export const INVESTMENT_SUBTYPE_OPTIONS = [
   "401k",
   "403b",
   "457b",
@@ -21,7 +22,8 @@ const INVESTMENT_SUBTYPES = new Set([
   "etf",
   "pension",
   "stock plan",
-]);
+];
+const INVESTMENT_SUBTYPES = new Set(INVESTMENT_SUBTYPE_OPTIONS);
 
 export function isInvestmentKind(
   type: string,
@@ -34,7 +36,7 @@ export function isInvestmentKind(
 }
 
 export function isInvestment(a: NormalizedAccount): boolean {
-  return isInvestmentKind(a.type, a.subtype);
+  return !a.isLiability && isInvestmentKind(a.type, a.subtype);
 }
 
 export const BUCKETS = [
@@ -121,48 +123,30 @@ export function getInvestmentBucket(
     return BUCKETS.find((bucket) => bucket.id === "tax-deferred-retirement");
   }
 
+  if (account.type?.toLowerCase() === "brokerage") {
+    return BUCKETS.find((bucket) => bucket.id === "taxable-brokerage");
+  }
   return undefined;
 }
 
 export const ACCOUNT_TYPES = [
   "cash",
   "credit",
+  "cryptocurrency",
+  "employee compensation",
   "investment",
-  "brokerage",
   "loan",
   "other asset",
   "other liability",
-];
+  "real estate",
+  "vehicle",
+] as const satisfies readonly AccountType[];
 
-export const INVESTMENT_SUBTYPE_OPTIONS = [
-  "401k",
-  "403b",
-  "457b",
-  "ira",
-  "roth ira",
-  "roth 401k",
-  "sep ira",
-  "simple ira",
-  "brokerage",
-  "hsa",
-  "529",
-  "tfsa",
-  "crypto",
-  "annuity",
-  "mutual fund",
-  "etf",
-  "pension",
-  "stock plan",
-];
-
-export const OTHER_SUBTYPE_OPTIONS = [
-  "checking",
-  "savings",
-  "credit card",
-  "auto",
-  "mortgage",
-  "student",
-  "home equity",
-  "prepaid",
-  "other",
-];
+export const SUBTYPES_BY_TYPE: Partial<Record<AccountType, string[]>> = {
+  investment: INVESTMENT_SUBTYPE_OPTIONS,
+  cash: ["checking", "savings", "prepaid"],
+  credit: ["credit card"],
+  loan: ["auto", "mortgage", "student", "home equity"],
+  cryptocurrency: ["crypto"],
+  "employee compensation": ["stock plan"],
+};

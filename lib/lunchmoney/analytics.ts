@@ -375,25 +375,6 @@ export function computeAverageMonthlyIncome(
   return totals.reduce((a, b) => a + b, 0) / totals.length;
 }
 
-/**
- * Estimates monthly investable surplus from N months of transaction history.
- * Returns the average of (income − spend) per month across the window, floored at 0.
- * monthlyHistories must be ordered oldest-to-newest; windowMonths slices from the end.
- */
-export function estimateMonthlyContrib(
-  monthlyHistories: Transaction[][],
-  catMap: Map<number, CategoryInfo>,
-  windowMonths: number
-): number {
-  const slice = monthlyHistories.slice(-windowMonths);
-  if (slice.length === 0) return 0;
-  const surpluses = slice.map((txs) => {
-    const { income, spend } = computeMonthTotals(txs, catMap);
-    return Math.max(0, income - spend);
-  });
-  return surpluses.reduce((a, b) => a + b, 0) / surpluses.length;
-}
-
 /** Returns the largest spending transactions and refunds for one category. */
 export function getTransactionsForCategory(
   transactions: Transaction[],
