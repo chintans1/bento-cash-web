@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { ChevronDown } from "lucide-react";
+import { formatCurrency } from "@/lib/format";
+import { ChevronDown, Clock3 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CompositionBreakdown } from "@/components/ui/composition-breakdown";
 import {
@@ -8,7 +9,7 @@ import {
   SummaryTotals,
 } from "@/components/ui/summary-card";
 import {
-  computeTransactionSummary,
+  computeLedgerSummary,
   type CategoryAmount,
 } from "@/lib/lunchmoney/analytics";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
@@ -42,6 +43,7 @@ function CategoryBreakdown({
       ? {
           id: null,
           name: `${remaining.length} more`,
+          pending: remaining.reduce((sum, c) => sum + (c.pending ?? 0), 0),
           amount: remaining.reduce((sum, category) => sum + category.amount, 0),
           txCount: remaining.reduce(
             (sum, category) => sum + category.txCount,
@@ -65,15 +67,22 @@ function CategoryBreakdown({
       emptyMessage={
         label === "Income" ? "No income this month." : "No spending this month."
       }
-      entries={segments.map(({ id, name, amount, color, txCount }) => ({
-        id: id ?? "other",
-        label: name,
-        percent: amount > 0 ? (amount / positiveTotal) * 100 : null,
-        amount,
-        color,
-        detail: `${txCount} ${txCount === 1 ? "transaction" : "transactions"}`,
-        onSelect: id === null ? undefined : () => onCategorySelect(id),
-      }))}
+      entries={segments.map(
+        ({ id, name, amount, color, txCount, pending }) => ({
+          id: id ?? "other",
+          label: name,
+          percent: amount > 0 ? (amount / positiveTotal) * 100 : null,
+          amount,
+          color,
+          detail: pending
+            ? `${txCount} total · Pending`
+            : `${txCount} ${txCount === 1 ? "transaction" : "transactions"}`,
+          activeDetail: pending
+            ? `${formatCurrency(pending, primaryCurrency, true)} pending`
+            : undefined,
+          onSelect: id === null ? undefined : () => onCategorySelect(id),
+        })
+      )}
     />
   );
 }
@@ -87,9 +96,13 @@ export function MonthSummary({
   primaryCurrency,
   loading,
   error,
+  pendingSelected,
+  onPendingSelect,
   selectedCategoryId,
   onCategorySelect,
 }: {
+  pendingSelected: boolean;
+  onPendingSelect: () => void;
   year: number;
   month: number;
   comparisonKey: string;
@@ -101,8 +114,15 @@ export function MonthSummary({
   selectedCategoryId: number | null;
   onCategorySelect: (id: number) => void;
 }) {
-  const { incomeCategories, spendingCategories, income, spend } = useMemo(
-    () => computeTransactionSummary(transactions, categoryMap),
+  const {
+    incomeCategories,
+    spendingCategories,
+    income,
+    spend,
+    pendingSpend,
+    pendingCount,
+  } = useMemo(
+    () => computeLedgerSummary(transactions, categoryMap),
     [transactions, categoryMap]
   );
   const net = income - spend;
@@ -151,18 +171,42 @@ export function MonthSummary({
           />
           <SummaryTotals
             first={{ label: "Income", amount: income }}
-            second={{ label: "Spending", amount: spend }}
+            second={{
+              label: pendingCount ? "Posted spending" : "Spending",
+              amount: spend,
+            }}
             primaryCurrency={primaryCurrency}
             footer={
-              <SpendingComparison
-                key={comparisonKey}
-                year={year}
-                month={month}
-                transactions={transactions}
-                categoryMap={categoryMap}
-                primaryCurrency={primaryCurrency}
-                monthlySpend={spend}
-              />
+              <>
+                {pendingCount > 0 && (
+                  <div className="-mx-2">
+                    <button
+                      type="button"
+                      aria-pressed={pendingSelected}
+                      onClick={onPendingSelect}
+                      className="mt-2 flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
+                    >
+                      <Clock3
+                        className="size-3.5 text-muted-foreground"
+                        aria-hidden
+                      />
+                      Pending spending · {pendingCount}
+                      <span className="ml-auto font-medium tabular-nums">
+                        {formatCurrency(pendingSpend, primaryCurrency, true)}
+                      </span>
+                    </button>
+                  </div>
+                )}
+                <SpendingComparison
+                  key={comparisonKey}
+                  year={year}
+                  month={month}
+                  transactions={transactions}
+                  categoryMap={categoryMap}
+                  primaryCurrency={primaryCurrency}
+                  monthlySpend={spend}
+                />
+              </>
             }
           />
           <div className="hidden pb-3 @page-sidebar/main:block">

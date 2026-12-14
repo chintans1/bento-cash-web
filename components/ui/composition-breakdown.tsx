@@ -12,6 +12,7 @@ export type CompositionEntry<Id> = {
   id: Id;
   label: string;
   detail?: string;
+  activeDetail?: string;
   percent: number | null;
   amount: number;
   color: string;
@@ -83,7 +84,18 @@ export function CompositionBreakdown<Id extends string | number>({
                       {entry.label}
                       {entry.detail && (
                         <span className="block text-muted-foreground tabular-nums">
-                          {entry.detail}
+                          {entry.activeDetail && activeId !== entry.id ? (
+                            <>
+                              <span className="pointer-coarse:hidden">
+                                {entry.detail}
+                              </span>
+                              <span className="hidden pointer-coarse:inline">
+                                {entry.activeDetail}
+                              </span>
+                            </>
+                          ) : (
+                            (entry.activeDetail ?? entry.detail)
+                          )}
                         </span>
                       )}
                     </span>

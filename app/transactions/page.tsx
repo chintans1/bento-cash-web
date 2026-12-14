@@ -33,7 +33,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
 import { useMonthTransactions } from "@/hooks/use-month-transactions";
 import {
-  computeTransactionSummary,
+  isPendingPurchase,
   classifyCashFlowTransaction,
   categoryFilterIds,
 } from "@/lib/lunchmoney/analytics";
@@ -143,7 +143,11 @@ function TransactionsPage() {
   const payeeParam = searchParams.get("payee");
   const direction = searchParams.get("direction");
   const directionParam =
-    direction === "income" || direction === "spending" ? direction : null;
+    direction === "income" ||
+    direction === "spending" ||
+    direction === "pending-spending"
+      ? direction
+      : null;
   const through = searchParams.get("through");
   const throughDate =
     through?.startsWith(
@@ -268,9 +272,11 @@ function TransactionsPage() {
         return false;
       if (throughDate && tx.date > throughDate) return false;
       if (
-        directionParam &&
-        (!isReportableTransaction(tx) ||
-          classifyCashFlowTransaction(tx, categoryMap) !== directionParam)
+        directionParam === "pending-spending"
+          ? !isPendingPurchase(tx, categoryMap)
+          : directionParam &&
+            (!isReportableTransaction(tx) ||
+              classifyCashFlowTransaction(tx, categoryMap) !== directionParam)
       )
         return false;
       if (
@@ -391,7 +397,16 @@ function TransactionsPage() {
     throughDate !== null;
   const matchingSpend = useMemo(
     () =>
-      hasFilters ? computeTransactionSummary(filtered, categoryMap).spend : 0,
+      hasFilters
+        ? filtered.reduce(
+            (sum, tx) =>
+              isPendingPurchase(tx, categoryMap) ||
+              classifyCashFlowTransaction(tx, categoryMap) === "spending"
+                ? sum + tx.to_base
+                : sum,
+            0
+          )
+        : 0,
     [hasFilters, filtered, categoryMap]
   );
 
@@ -575,6 +590,18 @@ function TransactionsPage() {
             primaryCurrency={primaryCurrency}
             loading={loading}
             error={error}
+            pendingSelected={directionParam === "pending-spending"}
+            onPendingSelect={() => {
+              if (directionParam === "pending-spending")
+                return clearReportFilter();
+              setQuery("");
+              setReviewFilter("all");
+              const params = new URLSearchParams(searchParams.toString());
+              for (const key of ["payee", "account", "through", "category"])
+                params.delete(key);
+              params.set("direction", "pending-spending");
+              router.replace(`/transactions?${params}`, { scroll: false });
+            }}
             selectedCategoryId={filterCatId}
             onCategorySelect={(id) => {
               if (id === filterCatId) {
@@ -620,11 +647,13 @@ function TransactionsPage() {
             <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
               <span>
                 {[
-                  directionParam === "income"
-                    ? "Income"
-                    : directionParam === "spending"
-                      ? "Spending"
-                      : null,
+                  directionParam === "pending-spending"
+                    ? "Pending spending"
+                    : directionParam === "income"
+                      ? "Income"
+                      : directionParam === "spending"
+                        ? "Spending"
+                        : null,
                   payeeParam === "" ? "Unknown payee" : payeeParam,
                   throughDate
                     ? `Through ${formatShortDate(throughDate)}`
@@ -634,7 +663,9 @@ function TransactionsPage() {
                   .join(" · ")}
               </span>
               <Button size="xs" variant="ghost" onClick={clearReportFilter}>
-                Clear report filter
+                {directionParam === "pending-spending"
+                  ? "Clear filter"
+                  : "Clear report filter"}
               </Button>
             </div>
           )}

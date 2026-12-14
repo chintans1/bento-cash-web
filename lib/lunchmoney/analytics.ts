@@ -85,6 +85,7 @@ export function buildCategoryData(res: CategoriesResponse): {
 }
 
 export type CategoryAmount = {
+  pending?: number;
   id: number;
   name: string;
   amount: number;
@@ -125,6 +126,26 @@ export function buildCategoryMap(
   return buildCategoryData(res).categoryMap;
 }
 
+/** Only categorized purchases can reserve category budget before posting. */
+export function isPendingPurchase(
+  tx: Transaction,
+  categories: ReadonlyMap<number, CategoryInfo>
+) {
+  if (
+    !tx.is_pending ||
+    tx.category_id == null ||
+    tx.category_id === UNCATEGORIZED_ID ||
+    tx.status === "delete_pending" ||
+    tx.is_split_parent ||
+    tx.group_parent_id != null ||
+    !Number.isFinite(tx.to_base) ||
+    tx.to_base <= 0
+  )
+    return false;
+  const category = categories.get(tx.category_id);
+  return !!category && !category.exclude_from_totals && !category.is_income;
+}
+
 /** Classifies eligible cash flow using Lunch Money's credit/debit signs. */
 export function classifyCashFlowTransaction(
   tx: Transaction,
@@ -154,12 +175,17 @@ export function filterSpendTransactions(
 function groupCategoryActivity(
   transactions: Transaction[],
   catMap: Map<number, CategoryInfo>,
-  through?: string
+  through?: string,
+  includePending = false
 ) {
+  let pendingSpend = 0;
+  let pendingCount = 0;
+  let postedSpend = 0;
   const byCategory = new Map<
     number,
     {
       name: string;
+      pending: number;
       debits: number;
       refunds: number;
       spendingCount: number;
@@ -170,7 +196,8 @@ function groupCategoryActivity(
 
   for (const tx of transactions) {
     if (through && tx.date > through) continue;
-    const kind = classifyCashFlowTransaction(tx, catMap);
+    const pending = includePending && isPendingPurchase(tx, catMap);
+    const kind = pending ? "spending" : classifyCashFlowTransaction(tx, catMap);
     if (kind === null) continue;
     const id = tx.category_id ?? UNCATEGORIZED_ID;
     let total = byCategory.get(id);
@@ -179,6 +206,7 @@ function groupCategoryActivity(
         name:
           catMap.get(id)?.name ??
           (id === UNCATEGORIZED_ID ? UNCATEGORIZED.name : "Unknown category"),
+        pending: 0,
         debits: 0,
         refunds: 0,
         spendingCount: 0,
@@ -190,6 +218,11 @@ function groupCategoryActivity(
     if (kind === "income") {
       total.income -= tx.to_base;
       total.incomeCount++;
+    } else if (pending) {
+      pendingCount++;
+      pendingSpend += tx.to_base;
+      total.pending += tx.to_base;
+      total.spendingCount++;
     } else {
       if (tx.to_base > 0) total.debits += tx.to_base;
       else total.refunds -= tx.to_base;
@@ -201,23 +234,36 @@ function groupCategoryActivity(
   const incomeCategories: CategoryAmount[] = [];
   for (const [
     id,
-    { name, debits, refunds, spendingCount, income, incomeCount },
+    { name, debits, refunds, spendingCount, income, incomeCount, pending },
   ] of byCategory) {
-    const net = debits - refunds;
+    const posted = debits - refunds;
+    if (Math.abs(posted) > Number.EPSILON * Math.max(debits, refunds))
+      postedSpend += posted;
+    const net = posted + pending;
     // Ignore floating point residue when purchases and refunds cancel out.
-    if (Math.abs(net) > Number.EPSILON * Math.max(debits, refunds)) {
+    if (
+      pending > 0 ||
+      Math.abs(net) > Number.EPSILON * Math.max(debits, refunds)
+    ) {
       spendingCategories.push({
         id,
         name,
         amount: net,
         txCount: spendingCount,
+        ...(pending ? { pending } : {}),
       });
     }
     if (income > 0) {
       incomeCategories.push({ id, name, amount: income, txCount: incomeCount });
     }
   }
-  return { spendingCategories, incomeCategories };
+  return {
+    spendingCategories,
+    incomeCategories,
+    postedSpend,
+    pendingSpend,
+    pendingCount,
+  };
 }
 
 function rankCategoryAmounts(a: CategoryAmount, b: CategoryAmount) {
@@ -242,22 +288,45 @@ export function computeTransactionSummary(
   catMap: Map<number, CategoryInfo>,
   through?: string
 ) {
-  const { spendingCategories, incomeCategories } = groupCategoryActivity(
-    transactions,
-    catMap,
-    through
-  );
-  const spend = spendingCategories.reduce(
-    (sum, category) => sum + category.amount,
-    0
-  );
+  const { income, spend, incomeCategories, spendingCategories } =
+    summarizeActivity(transactions, catMap, through, false);
+  return { income, spend, incomeCategories, spendingCategories };
+}
+
+export function computeLedgerSummary(
+  transactions: Transaction[],
+  catMap: Map<number, CategoryInfo>
+) {
+  return summarizeActivity(transactions, catMap, undefined, true);
+}
+
+function summarizeActivity(
+  transactions: Transaction[],
+  catMap: Map<number, CategoryInfo>,
+  through: string | undefined,
+  includePending: boolean
+) {
+  const {
+    spendingCategories,
+    incomeCategories,
+    postedSpend: spend,
+    pendingSpend,
+    pendingCount,
+  } = groupCategoryActivity(transactions, catMap, through, includePending);
   const income = incomeCategories.reduce(
     (sum, category) => sum + category.amount,
     0
   );
   spendingCategories.sort(rankCategoryAmounts);
   incomeCategories.sort(rankCategoryAmounts);
-  return { income, spend, incomeCategories, spendingCategories };
+  return {
+    income,
+    spend,
+    incomeCategories,
+    spendingCategories,
+    pendingSpend,
+    pendingCount,
+  };
 }
 
 /** Returns top non-recurring merchants (by payee) sorted by spend descending. */

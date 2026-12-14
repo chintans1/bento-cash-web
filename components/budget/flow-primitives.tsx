@@ -12,6 +12,7 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import type { salaryCashFlow } from "@/lib/budget";
+import { round } from "@/lib/budget/schema";
 import { cn } from "@/lib/utils";
 
 export type BudgetFlowData = ReturnType<typeof salaryCashFlow>;
@@ -65,19 +66,21 @@ export function SpendingCategoryRow({
   editBudget?: MouseEventHandler<HTMLButtonElement>;
 }) {
   const remaining =
-    category.planned === null ? null : category.planned - category.amount;
+    category.planned === null
+      ? null
+      : round(category.planned - category.amount - (category.pending ?? 0));
   const forecastOverPlan =
     forecast != null &&
     category.planned !== null &&
     forecast > category.planned;
   const upcoming = category.upcoming > 0 ? money(category.upcoming) : null;
+  // The recurring total can still include a pending bill until it posts.
   const available =
-    upcoming && category.planned !== null && forecast === undefined
-      ? money(
-          Math.round(
-            (category.planned - category.amount - category.upcoming) * 100
-          ) / 100
-        )
+    upcoming &&
+    !category.pendingBill &&
+    remaining !== null &&
+    forecast === undefined
+      ? money(round(remaining - category.upcoming))
       : null;
   const isGroup = category.children !== undefined;
   return (
@@ -111,7 +114,14 @@ export function SpendingCategoryRow({
                 Uncategorized ({review.count})
               </button>
             ) : (
-              category.label
+              <span>
+                {category.label}
+                {category.pending && (
+                  <span className="block text-xs font-normal text-muted-foreground tabular-nums">
+                    {money(category.pending)} pending
+                  </span>
+                )}
+              </span>
             )}
           </span>
         </div>

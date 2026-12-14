@@ -494,6 +494,38 @@ describe("salary cash flow", () => {
       "2026-11-14",
       groups
     );
+    const withPending = salaryCashFlow(
+      plan,
+      2026,
+      11,
+      [
+        ...transactions,
+        tx({
+          category_id: 10,
+          to_base: 82,
+          is_pending: true,
+          recurring_id: 42,
+        }),
+        tx({
+          category_id: 10,
+          to_base: 50,
+          date: "2026-11-15",
+          is_pending: true,
+        }),
+      ],
+      groupedCategories,
+      summary,
+      "2026-11-14",
+      groups
+    );
+    expect(withPending.spending).toBe(2980);
+    expect(withPending.spendingCategories[0]).toMatchObject({
+      pending: 82,
+      pendingBill: true,
+    });
+    expect(
+      withPending.spendingCategories[0].children?.find((row) => row.id === 10)
+    ).toMatchObject({ amount: 0, pending: 82 });
     expect(flow).toMatchObject({
       spending: 2980,
       plannedSpending: 3300,
