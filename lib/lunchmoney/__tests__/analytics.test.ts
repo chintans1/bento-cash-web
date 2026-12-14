@@ -15,6 +15,7 @@ import {
   computeCategoryTotals,
   computeTransactionSummary,
   computeLedgerSummary,
+  largestSpendingChanges,
   computeMerchantTotals,
   computeMonthTotals,
   computeDailySpend,
@@ -911,4 +912,37 @@ it("expands a group filter but keeps individual and uncategorized filters separa
   expect(categoryFilterIds(groups, 11)).toEqual(new Set([11, 6, 9]));
   expect(categoryFilterIds(groups, 9)).toEqual(new Set([9]));
   expect(categoryFilterIds(groups, -1)).toEqual(new Set([-1]));
+});
+
+describe("largestSpendingChanges", () => {
+  const category = (id: number, amount: number, pending = 0) => ({
+    id,
+    name: String(id),
+    amount,
+    pending,
+    txCount: 1,
+  });
+  it("ranks only increases in posted spending, excluding credits and pending purchases", () => {
+    const changes = largestSpendingChanges(
+      [
+        category(1, 1132),
+        category(2, -325),
+        category(3, 200),
+        category(4, 900, 900),
+        category(5, 90),
+        category(6, 100),
+      ],
+      [category(1, 100)],
+      1097
+    );
+    expect(changes.map((row) => row.delta)).toEqual([1032, 200, 100]);
+  });
+  it("includes categories that disappeared and hides unchanged comparisons", () => {
+    const current = [category(1, 15)];
+    const previous = [category(2, 40)];
+    expect(largestSpendingChanges(current, previous, -25)).toMatchObject([
+      { id: 2, delta: -40 },
+    ]);
+    expect(largestSpendingChanges(current, [category(2, 15)], 0)).toEqual([]);
+  });
 });

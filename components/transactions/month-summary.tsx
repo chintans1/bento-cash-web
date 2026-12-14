@@ -205,6 +205,9 @@ export function MonthSummary({
                   categoryMap={categoryMap}
                   primaryCurrency={primaryCurrency}
                   monthlySpend={spend}
+                  spendingCategories={spendingCategories}
+                  selectedCategoryId={selectedCategoryId}
+                  onCategorySelect={onCategorySelect}
                 />
               </>
             }

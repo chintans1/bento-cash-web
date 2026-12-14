@@ -293,6 +293,30 @@ export function computeTransactionSummary(
   return { income, spend, incomeCategories, spendingCategories };
 }
 
+export function largestSpendingChanges(
+  current: CategoryAmount[],
+  previous: CategoryAmount[],
+  difference: number
+) {
+  if (Math.abs(difference) < 0.005) return [];
+  const changes = new Map<
+    number,
+    { id: number; name: string; delta: number }
+  >();
+  for (const { id, name, amount } of previous) {
+    changes.set(id, { id, name, delta: -amount });
+  }
+  for (const { id, name, amount, pending = 0 } of current) {
+    const delta = (changes.get(id)?.delta ?? 0) + (amount - pending);
+    changes.set(id, { id, name, delta });
+  }
+  const direction = Math.sign(difference);
+  return [...changes.values()]
+    .filter(({ delta }) => delta * direction >= 0.005)
+    .sort((a, b) => direction * (b.delta - a.delta))
+    .slice(0, 3);
+}
+
 export function computeLedgerSummary(
   transactions: Transaction[],
   catMap: Map<number, CategoryInfo>
