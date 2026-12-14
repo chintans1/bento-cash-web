@@ -434,3 +434,35 @@ it("explains net changes with the largest matching payee and caps the previous c
     previous: 10,
   });
 });
+
+it.each([
+  [1132.36, -325, 1],
+  [200, -325, 4],
+])(
+  "keeps offsets in net spending but only explains its direction (%s, %s)",
+  (purchase, credit, expectedCategory) => {
+    const pace = spendingPace(
+      [
+        transaction(purchase),
+        transaction(credit, { category_id: 4, payee: "Venmo" }),
+      ],
+      [
+        {
+          period: periods[0],
+          transactions: [transaction(-100, { category_id: 2 })],
+        },
+      ],
+      new Date(2026, 1, 15),
+      new Map(categories).set(4, {
+        name: "Electronics",
+        is_income: false,
+        exclude_from_totals: false,
+      })
+    );
+    expect(pace.current).toBeCloseTo(purchase + credit);
+    expect(pace.drivers.map((row) => row.categoryId)).toEqual([
+      expectedCategory,
+    ]);
+    expect([...pace.contributors.keys()]).toEqual([expectedCategory]);
+  }
+);

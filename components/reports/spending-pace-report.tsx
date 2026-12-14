@@ -48,14 +48,13 @@ export function SpendingPaceReport({
       label: baseline,
     },
   };
-  function spendingHref(through: string, category: number, payee?: string) {
+  function spendingHref(through: string, category: number) {
     const params = new URLSearchParams({
       month: through.slice(0, 7),
       direction: "spending",
       through,
       category: String(category),
     });
-    if (payee !== undefined) params.set("payee", payee);
     return `/transactions?${params}`;
   }
   const linkClass =
@@ -239,42 +238,16 @@ export function SpendingPaceReport({
                     {prior && (
                       <div className="flex flex-wrap items-center justify-between gap-x-3 text-muted-foreground">
                         {merchant && (
-                          <Link
-                            className={cn(
-                              linkClass,
-                              "py-1 wrap-anywhere hover:text-foreground"
-                            )}
-                            href={spendingHref(
-                              Math.abs(merchant.previous) >
-                                Math.abs(merchant.amount)
-                                ? prior
-                                : pace.throughDate,
-                              row.categoryId,
-                              merchant.payee
-                            )}
-                          >
+                          <span className="wrap-anywhere">
                             {merchant.payee || "Unknown payee"} ·{" "}
                             {amountChange(
                               merchant.amount - merchant.previous,
                               currency
                             )}
-                          </Link>
+                          </span>
                         )}
                         <span className="ml-auto tabular-nums">
-                          {row.previous !== 0 ? (
-                            <Link
-                              className={cn(
-                                linkClass,
-                                "py-1 hover:text-foreground"
-                              )}
-                              aria-label={`View ${row.name} through ${prior}, ${money(row.previous)}`}
-                              href={spendingHref(prior, row.categoryId)}
-                            >
-                              {money(row.previous)}
-                            </Link>
-                          ) : (
-                            money(0)
-                          )}
+                          {money(row.previous)}
                           {" → "}
                           {money(row.amount)}
                         </span>
