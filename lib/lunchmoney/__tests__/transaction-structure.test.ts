@@ -12,6 +12,7 @@ import {
   replaceSplitWithRestore,
   remainingSplitAmount,
   reviewSplitChildren,
+  splitBalance,
   splitCategoryError,
   splitCategoryId,
   splitError,
@@ -67,6 +68,29 @@ describe("transaction structure validation", () => {
         { amount: "0.19", payee: "B" },
       ])
     ).toMatch(/add up/);
+  });
+
+  it.each(["", "-"])("tracks exact remaining amounts for sign '%s'", (sign) => {
+    const balance = (second: string) =>
+      splitBalance(sign + "10", [
+        { amount: sign + "6" },
+        { amount: sign + second },
+      ]);
+    expect(balance("3.9999").remaining).toBe(1);
+    expect(balance("4").canFill(1)).toBe(false);
+    expect(balance("5").remaining).toBe(-10000);
+    expect(balance("5").canFill(1)).toBe(true);
+    expect(balance("10").canFill(0)).toBe(false);
+  });
+
+  it("only fills a missing amount when every other split is valid", () => {
+    const result = splitBalance("10", [{ amount: "6" }, { amount: "" }]);
+    expect(result.remaining).toBe(40000);
+    expect(result.canFill(0)).toBe(false);
+    expect(result.canFill(1)).toBe(true);
+    expect(
+      splitBalance("10", [{ amount: "bad" }, { amount: "" }]).canFill(1)
+    ).toBe(false);
   });
 
   it("starts ordinary splits in cents, even for an odd cent total", () => {

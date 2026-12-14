@@ -55,6 +55,33 @@ export function defaultSplitAmounts(value: string): [string, string] | null {
   return amounts ? [amounts[0], amounts[1]] : null;
 }
 
+/** Work in the parent's direction so an unallocated credit is also positive. */
+export function splitBalance(total: string, parts: { amount: string }[]) {
+  const units = amountUnits(total) ?? 0;
+  const sign = units < 0 ? -1 : 1;
+  let remaining = Math.abs(units);
+  let invalidCount = 0;
+  const amounts = parts.map(({ amount }) => {
+    const value = (amountUnits(amount) ?? 0) * sign;
+    if (value <= 0) invalidCount++;
+    else remaining -= value;
+    return value;
+  });
+  return {
+    remaining,
+    invalidCount,
+    amounts,
+    canFill(index: number) {
+      const current = amounts[index];
+      return (
+        invalidCount === (current <= 0 ? 1 : 0) &&
+        remaining !== 0 &&
+        remaining + Math.max(current, 0) > 0
+      );
+    },
+  };
+}
+
 export function remainingSplitAmount(
   total: string,
   otherAmounts: string[]
@@ -285,6 +312,9 @@ export async function reviewSplitChildren(
   return { statuses, failures };
 }
 
+export const SPLIT_TOTAL_ERROR =
+  "Split amounts must add up to the original amount.";
+
 export function splitError(
   parent: Pick<Transaction, "amount">,
   children: SplitParts
@@ -303,8 +333,7 @@ export function splitError(
     allocated += amount;
     if (!Number.isSafeInteger(allocated)) return "Split amounts are too large.";
   }
-  if (allocated !== total)
-    return "Split amounts must add up to the original amount.";
+  if (allocated !== total) return SPLIT_TOTAL_ERROR;
   return null;
 }
 

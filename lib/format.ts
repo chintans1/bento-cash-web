@@ -2,18 +2,19 @@
 export function formatCurrency(
   n: number,
   currency: string,
-  exact = false
+  exact: boolean | "precise" = false
 ): string {
+  const digits = exact === "precise" ? 4 : exact ? 2 : 0;
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: currency.toUpperCase(),
       minimumFractionDigits: exact ? 2 : 0,
-      maximumFractionDigits: exact ? 2 : 0,
+      maximumFractionDigits: digits,
     }).format(n);
   } catch {
     // Fallback for unsupported currency codes
-    return `${n.toFixed(exact ? 2 : 0)} ${currency.toUpperCase()}`;
+    return `${n.toFixed(digits)} ${currency.toUpperCase()}`;
   }
 }
 

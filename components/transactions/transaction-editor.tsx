@@ -50,17 +50,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Field, FieldDescription, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { TransactionAmountInput } from "./transaction-amount-input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -699,62 +689,15 @@ export function TransactionEditor({
               </Field>
               <Field aria-label="Amount">
                 <FieldTitle>Amount</FieldTitle>
-                <InputGroup
-                  className="rounded-3xl"
-                  data-disabled={amountLocked}
-                >
-                  <InputGroupAddon className="py-0 pl-1 has-[>button]:ml-0">
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={<InputGroupButton size="icon-xs" />}
-                        aria-label="Set amount as credit"
-                        aria-pressed={draft.direction === "income"}
-                        disabled={amountLocked}
-                        className="bg-muted text-base leading-none hover:bg-foreground/10"
-                        onClick={() =>
-                          updateDraft(
-                            "direction",
-                            draft.direction === "income" ? "spending" : "income"
-                          )
-                        }
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "transition-colors motion-reduce:transition-none",
-                            draft.direction === "income"
-                              ? "text-positive"
-                              : "text-negative"
-                          )}
-                        >
-                          {draft.direction === "income" ? "+" : "−"}
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent>− Debit · + Credit</TooltipContent>
-                    </Tooltip>
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    inputMode="decimal"
-                    aria-invalid={!amountValid}
-                    aria-label="Amount"
-                    value={draft.amount}
-                    disabled={amountLocked}
-                    className="tabular-nums"
-                    onChange={(event) => {
-                      const input = event.target.value.trim();
-                      const direction = input.startsWith("+")
-                        ? "income"
-                        : /^[-−]/.test(input)
-                          ? "spending"
-                          : null;
-                      setDraft((current) => ({
-                        ...current,
-                        amount: direction ? input.slice(1) : input,
-                        direction: direction ?? current.direction,
-                      }));
-                    }}
-                  />
-                </InputGroup>
+                <TransactionAmountInput
+                  amount={draft.amount}
+                  direction={draft.direction}
+                  disabled={amountLocked}
+                  invalid={!amountValid}
+                  onChange={(value) =>
+                    setDraft((current) => ({ ...current, ...value }))
+                  }
+                />
                 {!amountValid && (
                   <p className="px-1 text-xs text-negative">
                     Enter a valid amount.
