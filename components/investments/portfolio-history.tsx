@@ -20,24 +20,34 @@ import { INVESTMENT_GROUPS } from "@/lib/accounts/investments";
 import type { groupAccounts } from "@/lib/accounts/groups";
 import { sumBalances, type NormalizedAccount } from "@/lib/accounts/normalize";
 import type { BalanceHistoryAccount } from "@/lib/lunchmoney/client";
-import { computePortfolioHistory } from "@/lib/lunchmoney/net-worth-history";
+import { StackedBalanceChart } from "./stacked-balance-chart";
+import {
+  computePortfolioHistory,
+  type PortfolioChart,
+} from "@/lib/lunchmoney/net-worth-history";
 import { formatCurrency } from "@/lib/format";
 import { formatMonthKey } from "@/lib/date-utils";
 
 export function PortfolioHistory({
   groups,
+  chart: portfolioChart,
+  range,
+  onRangeChange,
   accounts,
   history,
   error,
   primaryCurrency,
 }: {
+  chart: PortfolioChart | null;
+  range: number;
+  onRangeChange: (range: number) => void;
   groups: ReturnType<typeof groupAccounts>;
   accounts: NormalizedAccount[];
   history: BalanceHistoryAccount[] | null;
   error: string | null;
   primaryCurrency: string;
 }) {
-  const [range, setRange] = useState(12);
+  const [view, setView] = useState<"total" | "types">("types");
   const [selection, setSelection] = useState("investments");
   const selected = groups.find((g) => g.id === selection);
   const bucket = INVESTMENT_GROUPS.find((g) => g.id === selected?.id);
@@ -48,9 +58,9 @@ export function PortfolioHistory({
     ...groups.map((g) => ({ value: g.id, label: g.label })),
   ];
   const chart = useMemo(() => {
-    if (!history) return null;
+    if (!selected || !history) return portfolioChart;
     return computePortfolioHistory(history, visible, range);
-  }, [visible, history, range]);
+  }, [visible, history, range, selected, portfolioChart]);
   const first = chart?.points[0];
   const last = chart?.points.at(-1);
   const change =
@@ -64,50 +74,67 @@ export function PortfolioHistory({
             label="History period"
             options={HISTORY_RANGES}
             value={range}
-            onChange={setRange}
+            onChange={onRangeChange}
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-heading text-3xl font-semibold tabular-nums">
-            {visible.some((a) => a.balanceValid)
-              ? formatCurrency(sumBalances(visible), primaryCurrency, true)
-              : "Unavailable"}
-          </p>
-          {groups.length > 1 && (
-            <Select
-              items={options}
-              value={group}
-              onValueChange={(v) => v && setSelection(v)}
-            >
-              <SelectTrigger
-                size="sm"
-                aria-label="Investment type"
-                className="max-w-full text-xs"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                {options.map((o) => (
-                  <SelectItem key={o.value} value={o.value} className="text-xs">
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="space-y-1">
+            <p className="font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
+              {visible.some((a) => a.balanceValid)
+                ? formatCurrency(sumBalances(visible), primaryCurrency, true)
+                : "Unavailable"}
+            </p>
+            {change !== null && first && last && (
+              <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground tabular-nums [&_span_span]:ml-1 [&_span_span]:inline">
+                <ChangeValue
+                  currency={primaryCurrency}
+                  value={change}
+                  percent={
+                    first.total ? (change / Math.abs(first.total)) * 100 : null
+                  }
+                  debt={false}
+                />
+                {formatMonthKey(first.month)} – {formatMonthKey(last.month)}
+              </p>
+            )}
+          </div>
+          {chart?.canStack && !selected && (
+            <SegmentedControl
+              label="Balance view"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "total", label: "Total" },
+                { value: "types", label: "By type" },
+              ]}
+            />
           )}
         </div>
-        {change !== null && first && last && (
-          <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground tabular-nums">
-            <ChangeValue
-              currency={primaryCurrency}
-              value={change}
-              percent={
-                first.total ? (change / Math.abs(first.total)) * 100 : null
-              }
-              debt={false}
-            />
-            {formatMonthKey(first.month)} – {formatMonthKey(last.month)}
-          </p>
+        {groups.length > 1 && (
+          <Select
+            items={options}
+            value={group}
+            onValueChange={(v) => v && setSelection(v)}
+          >
+            <SelectTrigger
+              size="sm"
+              aria-label="Investment type"
+              className="w-full text-xs"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false}>
+              {options.map((o) => (
+                <SelectItem
+                  key={o.value}
+                  value={o.value}
+                  className="text-xs *:data-[slot=select-item-text]:whitespace-normal"
+                >
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
       </CardHeader>
       <CardContent className="px-2 sm:px-4">
@@ -121,6 +148,11 @@ export function PortfolioHistory({
           <p className="py-12 text-center text-sm text-muted-foreground">
             No balance history yet.
           </p>
+        ) : chart.canStack && view === "types" && !selected ? (
+          <StackedBalanceChart
+            chart={chart}
+            primaryCurrency={primaryCurrency}
+          />
         ) : (
           <BalanceChart
             chart={chart}

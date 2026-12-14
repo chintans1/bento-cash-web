@@ -8,6 +8,7 @@ import type { BalanceHistoryAccount } from "./client";
 import { getAccountGroup } from "@/lib/accounts/groups";
 import {
   isInvestmentKind,
+  INVESTMENT_GROUPS,
   type InvestmentGroupId,
 } from "@/lib/accounts/investments";
 
@@ -348,23 +349,87 @@ export function computeNetWorthPerformance(
   );
 }
 
-/** Track just the selected portfolio, excluding archived and unavailable sources. */
+export type PortfolioPoint = NetWorthPerformancePoint & {
+  balances: Partial<Record<InvestmentGroupId, number>>;
+};
+
+export type PortfolioChart = {
+  points: PortfolioPoint[];
+  domain: [number, number];
+  types: (typeof INVESTMENT_GROUPS)[number][];
+  canStack: boolean;
+};
+
+/** Sum each account before the account tooltip limits its list to seven rows. */
 export function computePortfolioHistory(
   history: BalanceHistoryAccount[],
   portfolio: NormalizedAccount[],
   months: number
-): NetWorthPerformance {
-  const ids = new Set(
-    portfolio
-      .filter((a) => a.balanceValid && a.status !== "closed")
-      .map((a) => a.id)
+): PortfolioChart {
+  const typesByAccount = new Map<string, InvestmentGroupId>();
+  for (const account of portfolio) {
+    if (
+      !account.balanceValid ||
+      account.status === "closed" ||
+      account.status === "not found"
+    )
+      continue;
+    const group = getAccountGroup(account);
+    const type = INVESTMENT_GROUPS.find((t) => t.id === group);
+    if (type) typesByAccount.set(account.id, type.id);
+  }
+  const sources = history.filter((h) =>
+    typesByAccount.has(sourceKey(h.source))
   );
-  return performanceForSources(
-    history.filter((h) => ids.has(sourceKey(h.source))),
-    portfolio,
-    "investments",
-    months
-  );
+  const series = accountSeries(sources, portfolio);
+  const monthly = new Map<string, Pick<PortfolioPoint, "balances" | "total">>();
+  for (const account of series) {
+    const type = typesByAccount.get(account.key)!;
+    for (const { month, balance } of account.points) {
+      let point = monthly.get(month);
+      if (!point) {
+        point = { total: 0, balances: {} };
+        monthly.set(month, point);
+      }
+      point.total += balance;
+      point.balances[type] = (point.balances[type] ?? 0) + balance;
+    }
+  }
+  const dates = [...monthly.keys()].sort();
+  const offset = months ? Math.max(0, dates.length - months) : 0;
+  const included = new Set<InvestmentGroupId>();
+  let canStack = true;
+  const points = dates.slice(offset).map((month, index) => {
+    const { balances, total } = monthly.get(month)!;
+    for (const { id } of INVESTMENT_GROUPS) {
+      const value = balances[id];
+      if (value === undefined) continue;
+      included.add(id);
+      if (value < 0) canStack = false;
+    }
+    const previousMonth = dates[offset + index - 1] ?? null;
+    const prior = previousMonth ? monthly.get(previousMonth)!.total : null;
+    const change = prior === null ? null : total - prior;
+    const changePercent =
+      change !== null && prior ? (change / Math.abs(prior)) * 100 : null;
+    return {
+      month,
+      total,
+      balances,
+      previousMonth,
+      change,
+      changePercent,
+      breakdown: accountBreakdownForMonth(series, month, previousMonth),
+    };
+  });
+  return {
+    points,
+    types: INVESTMENT_GROUPS.filter((t) => included.has(t.id)),
+    canStack: canStack && included.size > 1,
+    domain: points.length
+      ? paddedChartDomain(points.map((p) => p.total))
+      : [0, 1],
+  };
 }
 
 function performanceForSources(

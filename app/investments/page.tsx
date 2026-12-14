@@ -5,7 +5,12 @@ import { useMemo, useRef, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
 import { useBalanceHistory } from "@/hooks/use-balance-history";
-import { isInvestment } from "@/lib/accounts/investments";
+import { ChevronRight } from "lucide-react";
+import { AccountRow } from "@/components/accounts/account-row";
+import type { NormalizedAccount } from "@/lib/accounts/normalize";
+import { computePortfolioHistory } from "@/lib/lunchmoney/net-worth-history";
+import { PortfolioChanges } from "@/components/investments/portfolio-changes";
+import { partitionInvestments } from "@/lib/accounts/investments";
 import { groupAccounts } from "@/lib/accounts/groups";
 import { AccountDetailSheet } from "@/components/accounts/account-detail-sheet";
 import { AccountSection } from "@/components/accounts/account-section";
@@ -24,12 +29,14 @@ import { Card } from "@/components/ui/card";
 export default function InvestmentsPage() {
   const { hasDataSource, dataScopeKey } = useAuth();
   const { accounts, primaryCurrency, loading, error, retry } = useAppData();
-  const portfolio = useMemo(
-    () => accounts.filter((a) => a.status !== "closed" && isInvestment(a)),
+  const { portfolio, missing } = useMemo(
+    () => partitionInvestments(accounts),
     [accounts]
   );
+  const [range, setRange] = useState(12);
+  const [open, setOpen] = useState(false);
   const { history, error: historyError } = useBalanceHistory(
-    portfolio.length ? dataScopeKey : null
+    portfolio.length || open ? dataScopeKey : null
   );
   const byType = useMemo(() => groupAccounts(portfolio, "type"), [portfolio]);
   const byInstitution = useMemo(
@@ -37,10 +44,47 @@ export default function InvestmentsPage() {
     [portfolio]
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
+  const chart = useMemo(
+    () => (history ? computePortfolioHistory(history, portfolio, range) : null),
+    [history, portfolio, range]
+  );
   const trigger = useRef<HTMLButtonElement | null>(null);
   const selected = accounts.find((a) => a.id === selectedId);
 
+  function selectAccount(
+    account: NormalizedAccount,
+    button: HTMLButtonElement
+  ) {
+    trigger.current = button;
+    setSelectedId(account.id);
+    setOpen(true);
+  }
+  const missingAccounts = missing.length > 0 && (
+    <details className="group/missing mt-2">
+      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          aria-hidden
+          className="size-4 group-open/missing:rotate-90"
+        />
+        Not found{" "}
+        <span className="rounded-md bg-muted px-1.5 py-0.5 tabular-nums">
+          {missing.length}
+        </span>
+      </summary>
+      <Card className="py-0">
+        <ul>
+          {missing.map((account) => (
+            <AccountRow
+              key={account.id}
+              account={account}
+              primaryCurrency={primaryCurrency}
+              onSelect={selectAccount}
+            />
+          ))}
+        </ul>
+      </Card>
+    </details>
+  );
   if (!hasDataSource) return <ConnectionPrompt />;
   return (
     <div>
@@ -57,36 +101,52 @@ export default function InvestmentsPage() {
           onRetry={retry}
         />
       ) : !portfolio.length ? (
-        <EmptyState
-          title="No investment accounts"
-          description={
-            <>
-              Connect an investment account in Lunch Money or edit a manual
-              account in{" "}
-              <Link className="underline" href="/accounts">
-                Accounts
-              </Link>
-              .
-            </>
-          }
-        />
+        <>
+          <EmptyState
+            title={
+              missing.length
+                ? "No available investments"
+                : "No investment accounts"
+            }
+            description={
+              <>
+                Connect an investment account in Lunch Money or edit a manual
+                account in{" "}
+                <Link className="underline" href="/accounts">
+                  Accounts
+                </Link>
+                .
+              </>
+            }
+          />
+          {missingAccounts}
+        </>
       ) : (
         <PageSidebarLayout>
           <div className="min-w-0">
             <PortfolioHistory
               groups={byType}
+              chart={chart}
+              range={range}
+              onRangeChange={setRange}
               accounts={portfolio}
               primaryCurrency={primaryCurrency}
               history={history}
               error={historyError}
             />
           </div>
-          <PageSidebar>
+          <PageSidebar className="space-y-page-gap @page-sidebar/main:row-span-2">
             <AllocationBreakdown
               byType={byType}
               byInstitution={byInstitution}
               primaryCurrency={primaryCurrency}
             />
+            {chart && (
+              <PortfolioChanges
+                chart={chart}
+                primaryCurrency={primaryCurrency}
+              />
+            )}
           </PageSidebar>
           <section
             className="min-w-0 @page-sidebar/main:col-start-1"
@@ -108,14 +168,11 @@ export default function InvestmentsPage() {
                   total={group.accounts.length > 1 ? group.total : undefined}
                   byInstitution
                   primaryCurrency={primaryCurrency}
-                  onSelect={(account, button) => {
-                    trigger.current = button;
-                    setSelectedId(account.id);
-                    setOpen(true);
-                  }}
+                  onSelect={selectAccount}
                 />
               ))}
             </Card>
+            {missingAccounts}
           </section>
         </PageSidebarLayout>
       )}
