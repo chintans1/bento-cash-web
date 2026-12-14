@@ -29,6 +29,11 @@ export default defineConfig(({ mode }) => {
       compatibilityDate: "2026-10-01",
       compatibilityFlags: ["nodejs_compat"],
       assets: { notFoundHandling: "none" },
+      ...(mode === "production" && {
+        domains: ["bento-cash.chintan-cf.work"],
+        workersDev: true,
+        previewUrls: true,
+      }),
       env: {
         ASSETS: bindings.assets(),
         IMAGES: bindings.images(),
