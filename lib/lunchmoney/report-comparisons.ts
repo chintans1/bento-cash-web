@@ -205,6 +205,8 @@ export function spendingPace(
     };
   });
   const typical = days.at(-1)?.typical ?? null;
+  const change = typical === null ? 0 : actual[through] - typical;
+  const direction = Math.abs(change) < 0.005 ? 0 : Math.sign(change);
   const drivers = baselineCount
     ? Array.from(categoryAmounts, ([categoryId, { amount, previous }]) => ({
         categoryId,
@@ -216,7 +218,13 @@ export function spendingPace(
         amount,
         previous: previous / baselineCount,
       }))
-        .filter((row) => Math.abs(row.amount - row.previous) >= 0.01)
+        .filter(({ amount, previous }) => {
+          const delta = amount - previous;
+          return (
+            Math.abs(delta) >= 0.01 &&
+            (!direction || Math.sign(delta) === direction)
+          );
+        })
         .sort(
           (a, b) =>
             Math.abs(b.amount - b.previous) - Math.abs(a.amount - a.previous)
