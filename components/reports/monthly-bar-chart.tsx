@@ -3,11 +3,14 @@
 import {
   Bar,
   ComposedChart,
+  Curve,
+  ReferenceLine,
   Line,
   CartesianGrid,
   XAxis,
   YAxis,
 } from "recharts";
+import { cashFlowAxes } from "./cash-flow-axes";
 import type { MonthlyReport } from "@/lib/lunchmoney/reports";
 import { formatCompactCurrency, formatCurrency } from "@/lib/format";
 import {
@@ -17,7 +20,7 @@ import {
 } from "@/components/ui/chart";
 
 const config = {
-  savingsRate: { label: "Savings rate", color: "var(--cat-6)" },
+  savingsRate: { label: "Savings rate", color: "var(--foreground)" },
   income: { label: "Income", color: "var(--sidebar-primary)" },
   spend: { label: "Spending", color: "var(--series-1)" },
   previous: { label: "Previous period", color: "var(--muted-foreground)" },
@@ -45,6 +48,7 @@ export function MonthlyBarChart({
         previousLabel: previous[i].label,
       }));
   const showRate = both && points.some((m) => m.savingsRate !== null);
+  const axes = showRate ? cashFlowAxes(points) : null;
   const keys = both
     ? (["income", "spend"] as const)
     : ([dataKey, "previous"] as const);
@@ -94,6 +98,7 @@ export function MonthlyBarChart({
             interval="preserveStartEnd"
           />
           <YAxis
+            {...axes?.money}
             axisLine={false}
             tickLine={false}
             tickMargin={8}
@@ -104,6 +109,7 @@ export function MonthlyBarChart({
             <YAxis
               yAxisId="rate"
               orientation="right"
+              {...axes?.rate}
               axisLine={false}
               tickLine={false}
               tickMargin={8}
@@ -111,6 +117,7 @@ export function MonthlyBarChart({
               tickFormatter={(value: number) => value + "%"}
             />
           )}
+          {showRate && <ReferenceLine y={0} stroke="var(--muted-foreground)" />}
           <ChartTooltip
             filterNull={!showRate}
             cursor={{ fill: "var(--muted)", opacity: 0.5 }}
@@ -154,7 +161,13 @@ export function MonthlyBarChart({
               dataKey="savingsRate"
               isAnimationActive={false}
               stroke={config.savingsRate.color}
-              strokeWidth={2.5}
+              strokeWidth={3}
+              shape={(props) => (
+                <>
+                  <Curve {...props} stroke="var(--card)" strokeWidth={6} />
+                  <Curve {...props} />
+                </>
+              )}
               dot={{
                 r: 4,
                 fill: config.savingsRate.color,

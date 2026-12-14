@@ -546,7 +546,7 @@ function PeriodReport({
                 {cash && income > 0 && (
                   <span className="@2xl/main:hidden">
                     {" · "}
-                    <span className="inline-block size-2 rounded-full bg-cat-6" />{" "}
+                    <span className="inline-block size-2 rounded-full bg-foreground" />{" "}
                     {rate} savings rate
                   </span>
                 )}
@@ -570,7 +570,7 @@ function PeriodReport({
                   <div className="hidden @2xl/main:block">
                     <ReportMetric
                       label="Savings rate"
-                      color="var(--cat-6)"
+                      color="var(--foreground)"
                       value={rate}
                     />
                   </div>
