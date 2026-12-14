@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import type {
   Transaction,
   RecurringItem,
@@ -18,7 +18,8 @@ import {
 } from "@/lib/lunchmoney/client";
 import {
   amountForEditing,
-  amountUnits,
+  splitBalance,
+  SPLIT_TOTAL_ERROR,
   applySplitRecurringLinks,
   defaultSplitAmounts,
   equalSplitAmounts,
@@ -54,6 +55,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CategoryPicker, type CategoryOption } from "./category-picker";
+import { TransactionAmountInput } from "./transaction-amount-input";
+import { cn } from "@/lib/utils";
 import { TagPicker } from "./tag-picker";
 
 type SplitDraft = {
@@ -151,6 +154,7 @@ export function SplitEditor({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [open, setOpen] = useState(true);
   const nextDraftKey = useRef(3);
+  const addedKey = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -195,12 +199,12 @@ export function SplitEditor({
   const validation = parent
     ? (splitError(parent, parts) ?? splitCategoryError(parts, recurringIds))
     : null;
-  const allocated = drafts.reduce(
-    (sum, draft) => sum + (amountUnits(draft.amount) ?? 0),
-    0
+  const { remaining, invalidCount, amounts, canFill } = splitBalance(
+    parent?.amount ?? "0",
+    drafts
   );
-  const remaining =
-    (parent ? (amountUnits(parent.amount) ?? 0) : 0) - allocated;
+  const credit = parent?.amount.startsWith("-") ?? false;
+  const balanced = remaining === 0 && !invalidCount;
   const approvedRecurring = useMemo(
     () =>
       recurringItems
@@ -221,6 +225,16 @@ export function SplitEditor({
     parent.children?.some((child) => child.status !== "reviewed")
   );
   const changed = structureChanged || linksChanged || reviewPending;
+
+  const feedback =
+    error ??
+    (validation === SPLIT_TOTAL_ERROR
+      ? null
+      : invalidCount && changed
+        ? "Enter a nonzero amount for each split."
+        : changed || !parent?.is_split_parent
+          ? validation
+          : null);
 
   function change(index: number, patch: Partial<SplitDraft>) {
     setDrafts((current) =>
@@ -260,7 +274,7 @@ export function SplitEditor({
   }
 
   function fillRemainder(index: number) {
-    if (!parent) return;
+    if (!parent || !canFill(index)) return;
     const amount = remainingSplitAmount(
       parent.amount,
       drafts.filter((_, i) => i !== index).map((draft) => draft.amount)
@@ -376,6 +390,14 @@ export function SplitEditor({
     }
   }
 
+  function addSplit() {
+    if (!parent) return;
+    const key = `new-${nextDraftKey.current++}`;
+    addedKey.current = key;
+    const next = [...drafts, childDraft(parent, "", key)];
+    setDrafts(splitMode === "equal" ? distributeEqually(next) : next);
+  }
+
   return (
     <Sheet
       open={open}
@@ -397,7 +419,7 @@ export function SplitEditor({
               </SheetTitle>
               <SheetDescription className="mt-1 text-sm text-muted-foreground">
                 {parent
-                  ? `${formatShortDate(parent.date)} · ${formatCurrency(Number(parent.amount), parent.currency, true)}`
+                  ? `${formatShortDate(parent.date)} · ${formatCurrency(Math.abs(Number(parent.amount)), parent.currency, "precise")} · ${credit ? "Credit" : "Debit"}`
                   : "Loading transaction"}
               </SheetDescription>
             </div>
@@ -417,294 +439,313 @@ export function SplitEditor({
           >
             {parent?.is_split_parent && structureChanged && (
               <p className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
-                Saving changes replaces the split. Lunch Money will assign new
-                IDs to all split transactions.
+                Saving assigns new IDs to all parts of this split.
               </p>
             )}
             {parent && (
-              <section className="rounded-2xl border border-border p-4">
-                <h3 className="text-sm font-semibold">
-                  How should this be split?
-                </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <SegmentedControl
                   label="Split method"
-                  className="mt-3"
                   value={splitMode}
                   onChange={chooseMode}
                   options={[
-                    { value: "equal", label: "Split equally" },
-                    { value: "custom", label: "Custom amounts" },
+                    { value: "equal", label: "Equal" },
+                    { value: "custom", label: "Custom" },
                   ]}
                 />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {splitMode === "equal"
-                    ? "Amounts stay equal as you add or remove parts."
-                    : "Enter each amount, or fill a part with what remains."}
-                </p>
-              </section>
+                <Button variant="outline" size="sm" onClick={addSplit}>
+                  <Plus />
+                  Add split
+                </Button>
+              </div>
             )}
             {parent &&
-              drafts.map((draft, index) => (
-                <section
-                  key={draft.key}
-                  className="space-y-3 rounded-2xl border border-border p-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold">Split {index + 1}</h3>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Remove split ${index + 1}`}
-                      disabled={drafts.length <= 2 || busy}
-                      onClick={() =>
-                        setDrafts((current) => {
-                          const next = current.filter((_, i) => i !== index);
-                          return splitMode === "equal"
-                            ? distributeEqually(next)
-                            : next;
-                        })
-                      }
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field className="sm:col-span-2">
-                      <FieldTitle>Payee</FieldTitle>
-                      <Input
-                        aria-label={`Split ${index + 1} payee`}
-                        value={draft.payee}
-                        onChange={(e) =>
-                          change(index, { payee: e.target.value })
-                        }
-                      />
-                    </Field>
-                    <Field>
-                      <div className="flex items-center justify-between gap-2 px-1 text-xs font-medium">
-                        <span>Amount</span>
+              drafts.map((draft, index) => {
+                const suggestions = recurringSuggestions(draft);
+                const linked = confirmedRecurringId(
+                  draft.recurringId,
+                  recurringItems
+                );
+                return (
+                  <section
+                    key={draft.key}
+                    ref={(section) => {
+                      if (!section || addedKey.current !== draft.key) return;
+                      addedKey.current = null;
+                      section.scrollIntoView({ block: "nearest" });
+                      section
+                        .querySelector<HTMLElement>(
+                          'input:not(:disabled), [role="combobox"]'
+                        )
+                        ?.focus({ preventScroll: true });
+                    }}
+                    className="space-y-3 rounded-2xl border border-border p-4"
+                  >
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-semibold">
+                        Split {index + 1}
+                      </h3>
+                      <div className="flex items-center gap-2">
                         {splitMode === "custom" && (
-                          <button
-                            type="button"
-                            className="text-primary hover:underline"
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            disabled={!canFill(index)}
+                            aria-label={`Use remaining for split ${index + 1}`}
                             onClick={() => fillRemainder(index)}
                           >
                             Use remaining
-                          </button>
+                          </Button>
+                        )}
+                        {drafts.length > 2 && (
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Remove split ${index + 1}`}
+                            disabled={busy}
+                            onClick={() =>
+                              setDrafts((current) => {
+                                const next = current.filter(
+                                  (_, i) => i !== index
+                                );
+                                return splitMode === "equal"
+                                  ? distributeEqually(next)
+                                  : next;
+                              })
+                            }
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
                         )}
                       </div>
-                      <Input
-                        aria-label={`Split ${index + 1} amount`}
-                        inputMode="decimal"
-                        value={draft.amount}
-                        disabled={splitMode === "equal"}
-                        onChange={(e) =>
-                          change(index, { amount: e.target.value })
-                        }
-                      />
-                    </Field>
-                    <Field>
-                      <FieldTitle>Date</FieldTitle>
-                      <Input
-                        aria-label={`Split ${index + 1} date`}
-                        type="date"
-                        value={draft.date}
-                        onChange={(e) =>
-                          change(index, { date: e.target.value })
-                        }
-                      />
-                    </Field>
-                    <Field className="sm:col-span-2">
-                      <FieldTitle>Category</FieldTitle>
-                      <CategoryPicker
-                        categoryId={parts[index].category_id ?? null}
-                        categoryName={
-                          categories.find(
-                            (item) => item.id === parts[index].category_id
-                          )?.name ?? "Uncategorized"
-                        }
-                        options={categories}
-                        appearance="field"
-                        disabled={
-                          confirmedRecurringId(
-                            draft.recurringId,
-                            recurringItems
-                          ) != null
-                        }
-                        onChange={(category_id) =>
-                          change(index, { category_id })
-                        }
-                      />
-                      {confirmedRecurringId(
-                        draft.recurringId,
-                        recurringItems
-                      ) != null && (
-                        <FieldDescription>
-                          Category is set by the recurring item. Choose Not
-                          recurring to edit it.
-                        </FieldDescription>
-                      )}
-                    </Field>
-                    <Field className="sm:col-span-2">
-                      <FieldTitle>Recurring item</FieldTitle>
-                      {recurringSuggestions(draft).length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="mr-1 px-1 text-xs text-muted-foreground">
-                            Suggested
-                          </span>
-                          {recurringSuggestions(draft).map((item) => (
-                            <Button
-                              key={item.id}
-                              variant={
-                                draft.recurringId === item.id
-                                  ? "default"
-                                  : "outline"
-                              }
-                              size="sm"
-                              className="max-w-full"
-                              aria-pressed={draft.recurringId === item.id}
-                              onClick={() => chooseRecurring(index, item.id)}
-                            >
-                              <span className="truncate">
-                                {recurringItemName(item)}
-                              </span>
-                              <span className="font-mono tabular-nums">
-                                {formatCurrency(
-                                  Number(item.transaction_criteria.amount),
-                                  item.transaction_criteria.currency,
-                                  true
-                                )}
-                              </span>
-                            </Button>
-                          ))}
-                        </div>
-                      )}
-                      <Select
-                        value={
-                          confirmedRecurringId(
-                            draft.recurringId,
-                            recurringItems
-                          )?.toString() ?? "none"
-                        }
-                        onValueChange={(value) =>
-                          value &&
-                          chooseRecurring(
-                            index,
-                            value === "none" ? null : Number(value)
-                          )
-                        }
-                      >
-                        <SelectTrigger
-                          aria-label={`Split ${index + 1} recurring item`}
-                          className="h-10 w-full rounded-xl"
-                        >
-                          <SelectValue>
-                            {(value: string) => {
-                              if (value === "none") return "Not recurring";
-                              const item = recurringItems.find(
-                                (candidate) => candidate.id === Number(value)
-                              );
-                              return item
-                                ? recurringItemName(item)
-                                : `Recurring item #${value}`;
-                            }}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Not recurring</SelectItem>
-                          {approvedRecurring.map((item) => (
-                            <SelectItem
-                              key={item.id}
-                              value={item.id.toString()}
-                            >
-                              {recurringItemName(item)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {recurringMatch(draft.recurringId, recurringItems) ===
-                      "possible" ? (
-                        <FieldDescription className="text-warning-foreground">
-                          This recurring suggestion is awaiting review.
-                          {!isDemo && (
-                            <>
-                              {" "}
-                              You can{" "}
-                              <a
-                                href="https://my.lunchmoney.app/recurring/suggested"
-                                target="_blank"
-                                rel="noopener noreferrer"
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field>
+                        <FieldTitle>Amount</FieldTitle>
+                        <TransactionAmountInput
+                          label={`Split ${index + 1} amount`}
+                          direction={credit ? "income" : "spending"}
+                          directionLocked
+                          amount={draft.amount.replace(/^-/, "")}
+                          disabled={splitMode === "equal"}
+                          invalid={amounts[index] <= 0 && draft.amount !== ""}
+                          onChange={({ amount }) =>
+                            change(index, {
+                              amount: credit && amount ? "-" + amount : amount,
+                            })
+                          }
+                        />
+                      </Field>
+                      <Field>
+                        <FieldTitle>Category</FieldTitle>
+                        <CategoryPicker
+                          categoryId={parts[index].category_id ?? null}
+                          categoryName={
+                            categories.find(
+                              (item) => item.id === parts[index].category_id
+                            )?.name ?? "Uncategorized"
+                          }
+                          options={categories}
+                          appearance="field"
+                          disabled={linked != null}
+                          onChange={(category_id) =>
+                            change(index, { category_id })
+                          }
+                        />
+                        {linked != null && (
+                          <FieldDescription>
+                            Set by the recurring item.
+                          </FieldDescription>
+                        )}
+                      </Field>
+                      <Field className="sm:col-span-2">
+                        <FieldTitle>Recurring item</FieldTitle>
+                        {suggestions.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="mr-1 px-1 text-xs text-muted-foreground">
+                              Suggested
+                            </span>
+                            {suggestions.map((item) => (
+                              <Button
+                                key={item.id}
+                                variant={
+                                  draft.recurringId === item.id
+                                    ? "default"
+                                    : "outline"
+                                }
+                                size="sm"
+                                className="max-w-full"
+                                aria-pressed={draft.recurringId === item.id}
+                                onClick={() => chooseRecurring(index, item.id)}
                               >
-                                accept or dismiss it in Lunch Money
-                              </a>
-                              .
-                            </>
-                          )}
-                        </FieldDescription>
-                      ) : (
-                        <FieldDescription>
-                          Choose an existing recurring item to link when you
-                          save.
-                        </FieldDescription>
-                      )}
-                    </Field>
-                    <Field className="sm:col-span-2">
-                      <FieldTitle>Tags</FieldTitle>
-                      <TagPicker
-                        tags={tags}
-                        value={draft.tag_ids}
-                        onChange={(tag_ids) => change(index, { tag_ids })}
-                      />
-                    </Field>
-                    <Field className="sm:col-span-2">
-                      <FieldTitle>Notes</FieldTitle>
-                      <Textarea
-                        aria-label={`Split ${index + 1} notes`}
-                        rows={2}
-                        value={draft.notes}
-                        onChange={(e) =>
-                          change(index, { notes: e.target.value })
-                        }
-                      />
-                    </Field>
-                  </div>
-                </section>
-              ))}
-            {parent && (
-              <Button
-                variant="outline"
-                className="h-10 w-full"
-                onClick={() =>
-                  setDrafts((current) => {
-                    const next = [
-                      ...current,
-                      childDraft(parent, "", `new-${nextDraftKey.current++}`),
-                    ];
-                    return splitMode === "equal"
-                      ? distributeEqually(next)
-                      : next;
-                  })
-                }
-              >
-                <Plus className="size-4" /> Add split
-              </Button>
-            )}
-            {parent && (
-              <p className="text-right font-mono text-xs text-muted-foreground tabular-nums">
-                Remaining:{" "}
-                {formatCurrency(remaining / 10000, parent.currency, true)}
-              </p>
-            )}
-            {parent && (
-              <p className="text-xs text-muted-foreground">
-                Each part needs a category or recurring item. Saved parts are
-                marked reviewed.
-              </p>
-            )}
+                                <span className="truncate">
+                                  {recurringItemName(item)}
+                                </span>
+                                <span className="font-mono tabular-nums">
+                                  {formatCurrency(
+                                    Number(item.transaction_criteria.amount),
+                                    item.transaction_criteria.currency,
+                                    true
+                                  )}
+                                </span>
+                              </Button>
+                            ))}
+                          </div>
+                        )}
+                        <Select
+                          value={linked?.toString() ?? "none"}
+                          onValueChange={(value) =>
+                            value &&
+                            chooseRecurring(
+                              index,
+                              value === "none" ? null : Number(value)
+                            )
+                          }
+                        >
+                          <SelectTrigger
+                            aria-label={`Split ${index + 1} recurring item`}
+                            className="w-full"
+                          >
+                            <SelectValue>
+                              {(value: string) => {
+                                if (value === "none") return "Not recurring";
+                                const item = recurringItems.find(
+                                  (candidate) => candidate.id === Number(value)
+                                );
+                                return item
+                                  ? recurringItemName(item)
+                                  : `Recurring item #${value}`;
+                              }}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">Not recurring</SelectItem>
+                            {approvedRecurring.map((item) => (
+                              <SelectItem
+                                key={item.id}
+                                value={item.id.toString()}
+                              >
+                                {recurringItemName(item)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {recurringMatch(draft.recurringId, recurringItems) ===
+                        "possible" ? (
+                          <FieldDescription className="text-warning-foreground">
+                            This recurring suggestion is awaiting review.
+                            {!isDemo && (
+                              <>
+                                {" "}
+                                You can{" "}
+                                <a
+                                  href="https://my.lunchmoney.app/recurring/suggested"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  accept or dismiss it in Lunch Money
+                                </a>
+                                .
+                              </>
+                            )}
+                          </FieldDescription>
+                        ) : null}
+                      </Field>
+                      <details className="group/details sm:col-span-2">
+                        <summary className="flex min-h-7 cursor-pointer list-none items-center gap-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                          <ChevronRight
+                            className="size-4 group-open/details:rotate-90"
+                            aria-hidden
+                          />
+                          Details
+                          <span className="ml-1 truncate font-normal group-open/details:hidden">
+                            {draft.payee !== parent.payee
+                              ? draft.payee
+                              : "Payee, date, tags, notes"}
+                          </span>
+                        </summary>
+                        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                          <Field>
+                            <FieldTitle>Payee</FieldTitle>
+                            <Input
+                              aria-label={`Split ${index + 1} payee`}
+                              value={draft.payee}
+                              onChange={(e) =>
+                                change(index, { payee: e.target.value })
+                              }
+                            />
+                          </Field>
+                          <Field>
+                            <FieldTitle>Date</FieldTitle>
+                            <Input
+                              aria-label={`Split ${index + 1} date`}
+                              type="date"
+                              value={draft.date}
+                              onChange={(e) =>
+                                change(index, { date: e.target.value })
+                              }
+                            />
+                          </Field>
+                          <Field className="sm:col-span-2">
+                            <FieldTitle>Tags</FieldTitle>
+                            <TagPicker
+                              tags={tags}
+                              value={draft.tag_ids}
+                              onChange={(tag_ids) => change(index, { tag_ids })}
+                            />
+                          </Field>
+                          <Field className="sm:col-span-2">
+                            <FieldTitle>Notes</FieldTitle>
+                            <Textarea
+                              aria-label={`Split ${index + 1} notes`}
+                              rows={2}
+                              value={draft.notes}
+                              onChange={(e) =>
+                                change(index, { notes: e.target.value })
+                              }
+                            />
+                          </Field>
+                        </div>
+                      </details>
+                    </div>
+                  </section>
+                );
+              })}
           </div>
           <footer className="border-t border-border bg-card px-5 py-4 sm:px-6">
-            {(error || (changed && validation)) && (
+            {parent && !confirmDiscard && !confirmUnsplit && (
+              <div
+                role="status"
+                aria-atomic="true"
+                className={cn(
+                  "mb-3 flex items-center justify-between gap-3",
+                  balanced
+                    ? "text-positive"
+                    : remaining < 0
+                      ? "text-negative"
+                      : "text-foreground"
+                )}
+              >
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  {balanced && <Check className="size-4" aria-hidden />}
+                  {balanced
+                    ? "Balanced"
+                    : remaining < 0
+                      ? "Over by"
+                      : "Remaining"}
+                </span>
+                <span className="font-heading text-xl font-semibold tabular-nums">
+                  {formatCurrency(
+                    Math.abs(remaining) / 10000,
+                    parent.currency,
+                    "precise"
+                  )}
+                </span>
+              </div>
+            )}
+            {feedback && (
               <p role="alert" className="mb-3 text-sm text-negative">
-                {error ?? validation}
+                {feedback}
               </p>
             )}
             {confirmDiscard ? (

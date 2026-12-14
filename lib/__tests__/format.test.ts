@@ -9,6 +9,11 @@ import {
 // ── formatCurrency ────────────────────────────────────────────────────────────
 
 describe("formatCurrency", () => {
+  it("keeps fractional cents visible in precise amounts", () => {
+    expect(formatCurrency(0.0001, "USD", "precise")).toBe("$0.0001");
+    expect(formatCurrency(12, "USD", "precise")).toBe("$12.00");
+  });
+
   it("formats a valid ISO currency code", () => {
     const result = formatCurrency(100, "USD");
     expect(result).toBe("$100");
