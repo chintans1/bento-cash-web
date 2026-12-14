@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountTypeEditor } from "./account-type-editor";
 import { Tabs } from "@base-ui/react/tabs";
 import { useState } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
@@ -235,7 +236,10 @@ function AccountInformation({ account }: { account: NormalizedAccount }) {
   return (
     <>
       <section aria-label="Account information" className="space-y-2">
-        <h3 className="font-semibold">Account information</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">Account information</h3>
+          <AccountTypeEditor account={account} />
+        </div>
         <DetailFields
           fields={[
             ["Account name", sourceName !== account.name ? sourceName : null],

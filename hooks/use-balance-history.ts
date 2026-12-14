@@ -8,22 +8,27 @@ import {
 
 /** All balance snapshots, or null while the request is pending. */
 export function useBalanceHistory(dataScopeKey: string | null) {
-  const [history, setHistory] = useState<BalanceHistoryAccount[] | null>(null);
-
-  const [error, setError] = useState<string | null>(null);
-
+  const [result, setResult] = useState<{
+    scope: string;
+    history: BalanceHistoryAccount[];
+    error: string | null;
+  } | null>(null);
   useEffect(() => {
     if (!dataScopeKey) return;
     let cancelled = false;
 
     getBalanceHistory()
       .then((result) => {
-        if (!cancelled) setHistory(result);
+        if (!cancelled)
+          setResult({ scope: dataScopeKey, history: result, error: null });
       })
       .catch(() => {
         if (!cancelled) {
-          setHistory([]);
-          setError("Could not load balance history. Reload to try again.");
+          setResult({
+            scope: dataScopeKey,
+            history: [],
+            error: "Could not load balance history. Reload to try again.",
+          });
         }
       });
 
@@ -32,5 +37,7 @@ export function useBalanceHistory(dataScopeKey: string | null) {
     };
   }, [dataScopeKey]);
 
-  return { history, error };
+  return result?.scope === dataScopeKey
+    ? result
+    : { history: null, error: null };
 }

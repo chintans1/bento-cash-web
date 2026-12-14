@@ -58,6 +58,9 @@ describe("formatSubtype", () => {
   it("uppercases known acronyms and capitalizes standard labels", () => {
     expect(formatSubtype("401k")).toBe("401K");
     expect(formatSubtype("hsa")).toBe("HSA");
+    expect(formatSubtype("investment")).toBe("Investment");
+    expect(formatSubtype("roth ira")).toBe("Roth IRA");
+    expect(formatSubtype("sep ira")).toBe("SEP IRA");
     expect(formatSubtype("checking")).toBe("Checking");
   });
 });

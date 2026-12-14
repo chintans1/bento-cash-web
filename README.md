@@ -30,10 +30,6 @@ Select **Explore with demo data** from the home screen to try Bento Cash without
 
 ![Switch the spending report from three months to a full year](docs/demos/spending-report.webp)
 
-#### Investments
-
-![Apply an estimated monthly contribution and see how long it takes to reach a portfolio goal](docs/demos/investment-growth.webp)
-
 ## What it does
 
 **Dashboard** — net worth, cash flow measured against last month, cumulative spending drawn against the previous month, budget progress, upcoming bills, and month-over-month deltas on every category. Expand any category to see the transactions behind it.
@@ -48,7 +44,7 @@ Keyboard: `/` focuses search, `[` and `]` step months, `Enter` takes the top mat
 
 **Accounts** — net worth overview with assets and liabilities grouped by institution, covering Plaid-synced and manual accounts.
 
-**Investments** — portfolio allocation and account breakdown across all investment accounts.
+**Investments** — portfolio balance history by investment type, allocation by type or institution, and individual account activity.
 
 **Uncategorized alerts** — amber banner whenever transactions are missing a category, with a direct link to fix them.
 

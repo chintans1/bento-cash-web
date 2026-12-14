@@ -6,6 +6,16 @@ function bucketLabel(name: string, subtype: string | null): string | undefined {
 }
 
 describe("getInvestmentBucket", () => {
+  it("uses the provider brokerage type when no subtype is available", () => {
+    expect(
+      getInvestmentBucket({
+        type: "brokerage",
+        name: "Individual",
+        subtype: null,
+      })?.id
+    ).toBe("taxable-brokerage");
+  });
+
   it("treats the IRA subtype as tax-deferred retirement", () => {
     expect(bucketLabel("Fidelity Traditional IRA", "ira")).toBe(
       "Retirement — Tax Deferred"

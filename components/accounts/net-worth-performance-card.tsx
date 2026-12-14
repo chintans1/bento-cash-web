@@ -1,7 +1,7 @@
 "use client";
 
 import { formatFullMonthKey } from "@/lib/date-utils";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, XAxis, YAxis } from "recharts";
 import type { NormalizedAccount } from "@/lib/accounts/normalize";
@@ -11,6 +11,7 @@ import {
   computeNetWorthPerformance,
   type AccountGroup,
   type NetWorthPerformancePoint,
+  type NetWorthPerformance,
 } from "@/lib/lunchmoney/net-worth-history";
 import { formatCompactCurrency, formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,7 @@ const GROUPS = [
 ];
 const OPTION_CLASS = "h-8 rounded-lg py-0 text-xs";
 
-const RANGES = [
+export const HISTORY_RANGES = [
   { value: 3, label: "3M" },
   { value: 6, label: "6M" },
   { value: 12, label: "1Y" },
@@ -77,7 +78,7 @@ function compactMonthLabel(month: string) {
   });
 }
 
-function ChangeValue({
+export function ChangeValue({
   percent,
   value,
   currency,
@@ -221,7 +222,7 @@ export function NetWorthPerformanceCard({
           </CardTitle>
           <SegmentedControl
             label="History period"
-            options={RANGES}
+            options={HISTORY_RANGES}
             value={range}
             onChange={setRange}
             className="grid auto-cols-fr grid-flow-col"
@@ -321,78 +322,12 @@ export function NetWorthPerformanceCard({
           </CardContent>
 
           <CardContent className="px-2 sm:px-4">
-            <ChartContainer
-              config={CHART_CONFIG}
-              className={cn("h-64 w-full", compact && "h-40")}
-            >
-              <ComposedChart
-                data={chart.points}
-                margin={{ top: 8, right: 14, bottom: 4, left: 4 }}
-              >
-                <defs>
-                  <linearGradient
-                    id="net-worth-performance-fill"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="0%"
-                      stopColor="var(--series-1)"
-                      stopOpacity={0.28}
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor="var(--series-1)"
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} stroke="var(--border)" />
-                <XAxis
-                  dataKey="month"
-                  tickFormatter={monthLabel}
-                  tickLine={false}
-                  axisLine={false}
-                  minTickGap={compact ? 28 : 12}
-                  interval={compact ? "preserveEnd" : "preserveStartEnd"}
-                />
-                <YAxis
-                  domain={chart.domain}
-                  tickFormatter={(value: number) =>
-                    formatCompactCurrency(value, primaryCurrency)
-                  }
-                  tickLine={false}
-                  axisLine={false}
-                  width="auto"
-                />
-                <ChartTooltip
-                  cursor={{ stroke: "var(--border)" }}
-                  content={({ active, payload }) => {
-                    if (!active || !payload?.length) return null;
-                    return (
-                      <PerformanceTooltip
-                        monthLabel={monthLabel}
-                        point={payload[0].payload as NetWorthPerformancePoint}
-                        group={group}
-                        currency={primaryCurrency}
-                      />
-                    );
-                  }}
-                />
-                <Area
-                  dataKey="total"
-                  type="monotone"
-                  stroke="var(--series-1)"
-                  strokeWidth={2.5}
-                  fill="url(#net-worth-performance-fill)"
-                  dot={false}
-                  activeDot={{ r: 4, strokeWidth: 0 }}
-                  isAnimationActive={false}
-                />
-              </ComposedChart>
-            </ChartContainer>
+            <BalanceChart
+              chart={chart}
+              group={group}
+              primaryCurrency={primaryCurrency}
+              compact={compact}
+            />
           </CardContent>
           {!compact && (
             <CardContent className="overflow-x-auto">
@@ -430,5 +365,82 @@ export function NetWorthPerformanceCard({
         </>
       )}
     </Card>
+  );
+}
+
+export function BalanceChart({
+  chart,
+  group,
+  primaryCurrency,
+  compact = false,
+  color = "var(--series-1)",
+}: {
+  chart: NetWorthPerformance;
+  group: AccountGroup;
+  primaryCurrency: string;
+  compact?: boolean;
+  color?: string;
+}) {
+  const fillId = useId();
+  const monthLabel = compact ? compactMonthLabel : formatFullMonthKey;
+  return (
+    <ChartContainer
+      config={CHART_CONFIG}
+      className={cn("h-64 w-full", compact && "h-40")}
+    >
+      <ComposedChart
+        data={chart.points}
+        margin={{ top: 8, right: 14, bottom: 4, left: 4 }}
+      >
+        <defs>
+          <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={color} stopOpacity={0.28} />
+            <stop offset="100%" stopColor={color} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid vertical={false} stroke="var(--border)" />
+        <XAxis
+          dataKey="month"
+          tickFormatter={monthLabel}
+          tickLine={false}
+          axisLine={false}
+          minTickGap={compact ? 28 : 12}
+          interval={compact ? "preserveEnd" : "preserveStartEnd"}
+        />
+        <YAxis
+          domain={chart.domain}
+          tickFormatter={(value: number) =>
+            formatCompactCurrency(value, primaryCurrency)
+          }
+          tickLine={false}
+          axisLine={false}
+          width="auto"
+        />
+        <ChartTooltip
+          cursor={{ stroke: "var(--border)" }}
+          content={({ active, payload }) => {
+            if (!active || !payload?.length) return null;
+            return (
+              <PerformanceTooltip
+                monthLabel={monthLabel}
+                point={payload[0].payload as NetWorthPerformancePoint}
+                group={group}
+                currency={primaryCurrency}
+              />
+            );
+          }}
+        />
+        <Area
+          dataKey="total"
+          type="monotone"
+          stroke={color}
+          strokeWidth={2.5}
+          fill={`url(#${fillId})`}
+          dot={false}
+          activeDot={{ r: 4, strokeWidth: 0 }}
+          isAnimationActive={false}
+        />
+      </ComposedChart>
+    </ChartContainer>
   );
 }

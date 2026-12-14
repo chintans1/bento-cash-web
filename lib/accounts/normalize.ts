@@ -126,6 +126,9 @@ export function creditUsage(account: NormalizedAccount): {
 
 export function formatSubtype(subtype: string): string {
   const lower = subtype.toLowerCase();
+  if (lower === "roth ira") return "Roth IRA";
+  if (lower === "roth 401k") return "Roth 401(k)";
+  if (lower === "sep ira" || lower === "simple ira") return lower.toUpperCase();
   if (ALL_CAPS_SUBTYPES.has(lower)) {
     return subtype.toUpperCase();
   }
