@@ -49,6 +49,13 @@
   /* Light mode uses the darker step of the amber ramp so lines read on white. */
   --series-1: var(--chart-4);
   --report-saved-line: #1d4ed8;
+  --investment-deferred: var(--color-blue-500);
+  --investment-tax-free: var(--color-teal-600);
+  --investment-brokerage: var(--color-violet-500);
+  --investment-hsa: var(--color-amber-500);
+  --investment-education: var(--color-orange-500);
+  --investment-crypto: var(--color-rose-500);
+  --investment-other: var(--color-slate-500);
   /* How strongly a category color tints its chip; dark needs more to read. */
   --chip-tint: 26%;
 
@@ -100,6 +107,13 @@
   --warning-foreground: var(--color-amber-300);
   --series-1: var(--chart-1);
   --report-saved-line: #60a5fa;
+  --investment-deferred: var(--color-blue-400);
+  --investment-tax-free: var(--color-teal-400);
+  --investment-brokerage: var(--color-violet-400);
+  --investment-hsa: var(--color-amber-400);
+  --investment-education: var(--color-orange-400);
+  --investment-crypto: var(--color-rose-400);
+  --investment-other: var(--color-slate-400);
   --chip-tint: 34%;
 
   --cat-1: #f2745f;

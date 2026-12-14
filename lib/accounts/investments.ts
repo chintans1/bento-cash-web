@@ -53,7 +53,7 @@ export const BUCKETS = [
   {
     id: "tax-deferred-retirement",
     label: "Retirement — Tax Deferred",
-    color: "oklch(62.3% 0.214 259.815)",
+    color: "var(--investment-deferred)",
     subtypes: new Set([
       "401k",
       "403b",
@@ -67,31 +67,31 @@ export const BUCKETS = [
   {
     id: "tax-free-retirement",
     label: "Retirement — Tax Free",
-    color: "oklch(60% 0.118 184.704)",
+    color: "var(--investment-tax-free)",
     subtypes: new Set(["roth ira", "roth 401k", "tfsa"]),
   },
   {
     id: "taxable-brokerage",
     label: "Taxable Brokerage",
-    color: "oklch(60.6% 0.25 292.717)",
+    color: "var(--investment-brokerage)",
     subtypes: new Set(["brokerage", "etf", "mutual fund", "stock plan"]),
   },
   {
     id: "hsa",
     label: "HSA",
-    color: "oklch(76.9% 0.188 70.08)",
+    color: "var(--investment-hsa)",
     subtypes: new Set(["hsa"]),
   },
   {
     id: "education",
     label: "Education (529)",
-    color: "oklch(70.5% 0.213 47.604)",
+    color: "var(--investment-education)",
     subtypes: new Set(["529"]),
   },
   {
     id: "crypto",
     label: "Crypto",
-    color: "oklch(64.5% 0.246 16.439)",
+    color: "var(--investment-crypto)",
     subtypes: new Set(["crypto"]),
   },
 ] as const;
@@ -99,7 +99,7 @@ export const BUCKETS = [
 export const OTHER_INVESTMENTS = {
   id: "other-investments",
   label: "Other investments",
-  color: "oklch(55.4% 0.046 257.417)",
+  color: "var(--investment-other)",
 } as const;
 
 export const INVESTMENT_GROUPS = [...BUCKETS, OTHER_INVESTMENTS] as const;

@@ -117,12 +117,14 @@ export function ChangeValue({
   );
 }
 
-function PerformanceTooltip({
+export function PerformanceTooltip({
+  className,
   monthLabel,
   point,
   group,
   currency,
 }: {
+  className?: string;
   monthLabel: (key: string) => string;
   point: NetWorthPerformancePoint;
   group: AccountGroup;
@@ -134,7 +136,9 @@ function PerformanceTooltip({
       : GROUPS.find((item) => item.value === group)?.label;
 
   return (
-    <ChartTooltipFrame className="w-80 max-w-viewport-inset px-3 py-2.5">
+    <ChartTooltipFrame
+      className={cn("w-80 max-w-viewport-inset px-3 py-2.5", className)}
+    >
       <p className="text-muted-foreground">{monthLabel(point.month)}</p>
       <div className="mt-0.5 flex items-baseline justify-between gap-4 font-medium">
         <span>{label}</span>
