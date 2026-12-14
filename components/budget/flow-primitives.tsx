@@ -64,7 +64,12 @@ export function SpendingCategoryRow({
   review?: { count: number; open: () => void };
   editBudget?: MouseEventHandler<HTMLButtonElement>;
 }) {
-  const comparison = forecast === undefined ? category.amount : forecast;
+  const remaining =
+    category.planned === null ? null : category.planned - category.amount;
+  const forecastOverPlan =
+    forecast != null &&
+    category.planned !== null &&
+    forecast > category.planned;
   const upcoming = category.upcoming > 0 ? money(category.upcoming) : null;
   const available =
     upcoming && category.planned !== null && forecast === undefined
@@ -184,19 +189,18 @@ export function SpendingCategoryRow({
       <TableCell
         className={cn(
           "py-0 pr-(--card-spacing) text-right text-xs tabular-nums sm:text-sm",
-          category.planned !== null &&
-            comparison !== null &&
-            comparison > category.planned &&
-            "text-negative"
+          forecastOverPlan && "text-negative",
+          forecast === undefined && [
+            !isGroup && "font-medium",
+            remaining === null || remaining === 0
+              ? "text-muted-foreground"
+              : remaining > 0
+                ? "text-positive"
+                : "text-negative",
+          ]
         )}
       >
-        {money(
-          forecast !== undefined
-            ? forecast
-            : category.planned === null
-              ? null
-              : category.planned - category.amount
-        )}
+        {money(forecast === undefined ? remaining : forecast)}
       </TableCell>
     </TableRow>
   );
