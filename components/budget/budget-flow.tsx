@@ -560,13 +560,18 @@ export function BudgetFlow({
                     />
                   )}
                   {rentSelected && (
-                    <SummaryLine label="Rent paid" value={money(flow.rent)} />
-                  )}
-                  {rentSelected && flow.rentToTakeHome !== null && (
-                    <SummaryLine
-                      label="Rent share of posted pay"
-                      value={ratio(flow.rentToTakeHome)}
-                    />
+                    <>
+                      <SummaryLine
+                        label={
+                          flow.isFutureMonth ? "Planned rent" : "Rent paid"
+                        }
+                        value={money(flow.rent)}
+                      />
+                      <SummaryLine
+                        label="Rent share of monthly take-home"
+                        value={ratio(flow.rentToTakeHome)}
+                      />
+                    </>
                   )}
                   {flow.employerMatch > 0 && (
                     <SummaryLine

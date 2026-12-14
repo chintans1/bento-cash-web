@@ -101,12 +101,11 @@ function BudgetWorkspace({
   const monthKey = monthKeyOf(month.year, month.month);
   const now = new Date();
   const todayKey = monthKeyOf(now.getFullYear(), now.getMonth() + 1);
-  const through =
-    monthKey === todayKey
-      ? `${todayKey}-${String(now.getDate()).padStart(2, "0")}`
-      : undefined;
-  const referenceDate =
-    through ?? `${monthKey}-${new Date(month.year, month.month, 0).getDate()}`;
+  const today = `${todayKey}-${String(now.getDate()).padStart(2, "0")}`;
+  const isCurrentMonth = monthKey === todayKey;
+  const referenceDate = isCurrentMonth
+    ? today
+    : `${monthKey}-${new Date(month.year, month.month, 0).getDate()}`;
   const flow = useMemo(
     () =>
       plan && configured && !waiting && !ledger.error && !error
@@ -117,7 +116,7 @@ function BudgetWorkspace({
             ledger.transactions,
             categoryMap,
             budget.summary,
-            through,
+            today,
             catGroups
           )
         : null,
@@ -132,7 +131,7 @@ function BudgetWorkspace({
       month.month,
       categoryMap,
       budget.summary,
-      through,
+      today,
       catGroups,
     ]
   );
@@ -331,7 +330,7 @@ function BudgetWorkspace({
           budgetError={budget.error}
           budgetAligned={budget.summary?.aligned}
           retryBudget={budget.retry}
-          isCurrentMonth={!!through}
+          isCurrentMonth={isCurrentMonth}
           payrollBudgetSync={payrollBudgetSync}
           recurringSync={
             recurringCandidates.length > 0
@@ -363,7 +362,7 @@ function BudgetWorkspace({
                       ledger.transactions,
                       categoryMap,
                       previewBudgetAmount(budgetSummary, categoryId, amount),
-                      through,
+                      today,
                       catGroups
                     );
                     return preview.projectedCash ?? preview.plannedCash;
