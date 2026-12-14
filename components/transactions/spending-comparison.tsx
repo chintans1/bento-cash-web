@@ -7,7 +7,11 @@ import {
   spendingComparisonPeriod,
 } from "@/lib/date-utils";
 import { formatCurrency } from "@/lib/format";
-import { computeTransactionSummary } from "@/lib/lunchmoney/analytics";
+import {
+  computeTransactionSummary,
+  largestSpendingChanges,
+  type CategoryAmount,
+} from "@/lib/lunchmoney/analytics";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import {
   getTransactionsForMonth,
@@ -21,6 +25,9 @@ export function SpendingComparison({
   categoryMap,
   primaryCurrency,
   monthlySpend,
+  spendingCategories,
+  selectedCategoryId,
+  onCategorySelect,
 }: {
   year: number;
   month: number;
@@ -28,6 +35,9 @@ export function SpendingComparison({
   categoryMap: Map<number, CategoryInfo>;
   primaryCurrency: string;
   monthlySpend: number;
+  spendingCategories: CategoryAmount[];
+  selectedCategoryId: number | null;
+  onCategorySelect: (id: number) => void;
 }) {
   const { previous, days, currentThrough, previousThrough } =
     spendingComparisonPeriod(year, month, new Date());
@@ -51,27 +61,44 @@ export function SpendingComparison({
     };
   }, [previousYear, previousMonth]);
 
-  const currentSpend = useMemo(
+  const current = useMemo(
     () =>
       currentThrough
         ? computeTransactionSummary(transactions, categoryMap, currentThrough)
-            .spend
-        : monthlySpend,
-    [transactions, categoryMap, currentThrough, monthlySpend]
+        : { spend: monthlySpend, spendingCategories },
+    [
+      transactions,
+      categoryMap,
+      currentThrough,
+      monthlySpend,
+      spendingCategories,
+    ]
   );
-  const previousSpend = useMemo(
+  const prior = useMemo(
     () =>
-      previousTransactions
-        ? computeTransactionSummary(
-            previousTransactions,
-            categoryMap,
-            previousThrough
-          ).spend
-        : undefined,
+      previousTransactions &&
+      computeTransactionSummary(
+        previousTransactions,
+        categoryMap,
+        previousThrough
+      ),
     [previousTransactions, categoryMap, previousThrough]
   );
-  if (previousSpend === undefined) return null;
+  const changes = useMemo(
+    () =>
+      prior
+        ? largestSpendingChanges(
+            current.spendingCategories,
+            prior.spendingCategories,
+            current.spend - prior.spend
+          )
+        : [],
+    [current, prior]
+  );
+  if (!prior) return null;
 
+  const currentSpend = current.spend;
+  const previousSpend = prior.spend;
   const difference = currentSpend - previousSpend;
   const equal = Math.abs(difference) < 0.005;
   const Icon = equal ? Minus : difference < 0 ? ArrowDownRight : ArrowUpRight;
@@ -111,6 +138,31 @@ export function SpendingComparison({
         vs. {periodLabel(previousYear, previousMonth)} ·{" "}
         {formatCurrency(previousSpend, primaryCurrency, true)} previously
       </p>
+      {changes.length > 0 && (
+        <div className="mt-3 text-xs">
+          <h3 className="mb-1 font-medium text-muted-foreground">
+            {difference > 0 ? "Largest increases" : "Largest decreases"}
+          </h3>
+          <ul className="-mx-2">
+            {changes.map(({ id, name, delta }) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  aria-pressed={selectedCategoryId === id}
+                  onClick={() => onCategorySelect(id)}
+                  className="flex min-h-8 w-full items-center justify-between gap-2 rounded-lg px-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
+                >
+                  <span className="wrap-anywhere">{name}</span>
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {delta > 0 ? "+" : "−"}
+                    {formatCurrency(Math.abs(delta), primaryCurrency, true)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
