@@ -7,12 +7,15 @@ import { scheduledBills } from "@/lib/budget/scheduled-bills";
 import { getRecurringItems, type RecurringItem } from "@/lib/lunchmoney/client";
 import { useEffect, useMemo, useState } from "react";
 import type { MonthTransactions } from "@/hooks/use-month-transactions";
-import { inlineCategoryPatch } from "@/lib/lunchmoney/transaction-state";
+import {
+  comparePendingFirst,
+  inlineCategoryPatch,
+} from "@/lib/lunchmoney/transaction-state";
 import {
   CategoryPicker,
   type CategoryOption,
 } from "@/components/transactions/category-picker";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Sheet,
   SheetContent,
@@ -75,7 +78,9 @@ export function SpendingReview({
         : [],
     [items, ledger.transactions, ids, through]
   );
-  const { transactions, total } = useMemo(() => {
+  const [limit, setLimit] = useState(50);
+  const { transactions, total, pending } = useMemo(() => {
+    let pending = 0;
     let total = 0;
     const rows: MonthTransactions["transactions"] = [];
     postedSpending(
@@ -88,10 +93,19 @@ export function SpendingReview({
           rows.push(tx);
           total += tx.to_base;
         }
+      },
+      (tx, id) => {
+        if (ids.has(id)) {
+          rows.push(tx);
+          pending += tx.to_base;
+        }
       }
     );
     return {
-      transactions: rows.sort((a, b) => b.date.localeCompare(a.date)),
+      transactions: rows.sort(
+        (a, b) => comparePendingFirst(a, b) || b.date.localeCompare(a.date)
+      ),
+      pending,
       total,
     };
   }, [ids, ledger.transactions, categoryMap, paycheck, through]);
@@ -111,9 +125,16 @@ export function SpendingReview({
         <SheetHeader className="gap-1 border-b px-panel py-4 pr-14">
           <SheetTitle>{category.label}</SheetTitle>
           <SheetDescription aria-live="polite">
-            {transactions.length} {showSchedule && "posted "}
-            {transactions.length === 1 ? "transaction" : "transactions"} ·{" "}
-            {money(total)}
+            {pending > 0 ? (
+              `${money(total)} posted · ${money(pending)} pending`
+            ) : (
+              <>
+                {transactions.length} {showSchedule && "posted "}
+                {transactions.length === 1
+                  ? "transaction"
+                  : "transactions"} · {money(total)}
+              </>
+            )}
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-panel text-sm">
@@ -157,7 +178,7 @@ export function SpendingReview({
               )}
             </section>
           )}
-          {showSchedule && transactions.length > 0 && (
+          {showSchedule && !pending && transactions.length > 0 && (
             <h3 className="pt-4 font-medium">Posted transactions</h3>
           )}
           {transactions.length === 0 && (
@@ -165,9 +186,16 @@ export function SpendingReview({
               {ledger.savingIds.size ? "Saving…" : "No posted transactions."}
             </p>
           )}
-          {transactions.map((tx, i) => (
+          {transactions.slice(0, limit).map((tx, i) => (
             <div key={tx.id}>
-              {transactions[i - 1]?.date !== tx.date && (
+              {pending > 0 &&
+                transactions[i - 1]?.is_pending !== tx.is_pending && (
+                  <h3 className="pt-4 font-medium">
+                    {tx.is_pending ? "Pending" : "Posted"}
+                  </h3>
+                )}
+              {(transactions[i - 1]?.date !== tx.date ||
+                transactions[i - 1]?.is_pending !== tx.is_pending) && (
                 <h3 className="border-b pt-4 pb-1.5 text-xs font-medium text-muted-foreground">
                   <time dateTime={tx.date}>{formatShortDate(tx.date)}</time>
                 </h3>
@@ -207,6 +235,15 @@ export function SpendingReview({
               )}
             </div>
           ))}
+          {transactions.length > limit && (
+            <Button
+              className="my-3 w-full"
+              variant="outline"
+              onClick={() => setLimit((current) => current + 50)}
+            >
+              Show more
+            </Button>
+          )}
         </div>
         <div className="shrink-0 border-t px-panel py-3">
           <Link

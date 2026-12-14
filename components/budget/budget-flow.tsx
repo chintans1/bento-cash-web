@@ -220,7 +220,8 @@ export function BudgetFlow({
   function rowProps(category: SpendingCategory) {
     return {
       openPosted:
-        review && (category.amount !== 0 || category.upcoming > 0)
+        review &&
+        (category.amount !== 0 || category.upcoming > 0 || category.pending)
           ? () => setReviewCategory(category)
           : undefined,
       forecast: forecast ? (estimates?.get(category.id) ?? null) : undefined,

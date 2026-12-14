@@ -7,6 +7,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { CalendarClock, Pencil } from "lucide-react";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
@@ -82,6 +87,20 @@ export function SpendingCategoryRow({
     forecast === undefined
       ? money(round(remaining - category.upcoming))
       : null;
+  const posted = openPosted ? (
+    <button
+      type="button"
+      className="min-h-10 underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-current"
+      aria-label={`View ${category.label} transactions, ${money(category.amount)} posted${category.pending ? ", " + money(category.pending) + " pending" : ""}`}
+      onClick={openPosted}
+    >
+      {money(category.amount)}
+    </button>
+  ) : (
+    <span tabIndex={category.pending ? 0 : undefined}>
+      {money(category.amount)}
+    </span>
+  );
   const isGroup = category.children !== undefined;
   return (
     <TableRow
@@ -114,14 +133,7 @@ export function SpendingCategoryRow({
                 Uncategorized ({review.count})
               </button>
             ) : (
-              <span>
-                {category.label}
-                {category.pending && (
-                  <span className="block text-xs font-normal text-muted-foreground tabular-nums">
-                    {money(category.pending)} pending
-                  </span>
-                )}
-              </span>
+              category.label
             )}
           </span>
         </div>
@@ -184,16 +196,13 @@ export function SpendingCategoryRow({
             </PopoverContent>
           </Popover>
         )}
-        {openPosted ? (
-          <button
-            className="min-h-10 underline decoration-muted-foreground/40 underline-offset-4 hover:decoration-current"
-            aria-label={`View ${category.label} transactions, ${money(category.amount)} posted`}
-            onClick={openPosted}
-          >
-            {money(category.amount)}
-          </button>
+        {category.pending ? (
+          <Tooltip>
+            <TooltipTrigger render={posted} />
+            <TooltipContent>{money(category.pending)} pending</TooltipContent>
+          </Tooltip>
         ) : (
-          money(category.amount)
+          posted
         )}
       </TableCell>
       <TableCell

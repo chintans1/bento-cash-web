@@ -171,7 +171,7 @@ describe("BudgetPreview", () => {
 });
 
 describe("Spending category amounts", () => {
-  it("shows pending separately and reduces the remaining budget", () => {
+  it("keeps pending off the category label and includes it on the posted control", () => {
     const html = renderToStaticMarkup(
       <SpendingCategoryRow
         category={{
@@ -183,10 +183,12 @@ describe("Spending category amounts", () => {
           upcoming: 0,
         }}
         money={String}
+        openPosted={() => {}}
       />
     );
-    expect(html).toContain("45 pending");
-    expect(html).toContain(">60</td>");
+    expect(html).not.toContain(">45 pending<");
+    expect(html).toContain("60 posted, 45 pending");
+    expect(html).toContain(">60</button>");
     expect(html).toContain(">-5</td>");
   });
 
