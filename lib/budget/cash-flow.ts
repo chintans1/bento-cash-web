@@ -1,3 +1,4 @@
+import { monthKeyOf } from "@/lib/date-utils";
 import type {
   AlignedSummaryResponse,
   Transaction,
@@ -162,9 +163,13 @@ export function salaryCashFlow(
   transactions: Transaction[],
   categories: Map<number, CategoryInfo>,
   budget?: AlignedSummaryResponse,
-  through?: string,
+  asOf?: string,
   categoryGroups: CategoryGroupEntry[] = []
 ) {
+  const monthKey = monthKeyOf(year, month);
+  const currentMonth = asOf?.slice(0, 7);
+  const through = monthKey === currentMonth ? asOf : undefined;
+  const isFutureMonth = currentMonth !== undefined && monthKey > currentMonth;
   const deposits = postedSpending(
     transactions,
     categories,
@@ -329,10 +334,17 @@ export function salaryCashFlow(
     (a, b) =>
       Math.max(b.amount, b.planned ?? 0) - Math.max(a.amount, a.planned ?? 0)
   );
-  const rent =
+  // Rent is often paid before the second paycheck. Only closed months
+  // have a full month of posted income to compare against.
+  const monthlyTakeHome =
+    through || isFutureMonth ? payroll.takeHome : postedPay;
+  const rentRow =
     plan.rentCategoryId === null
-      ? 0
-      : round(Math.max(0, spendingByCategory.get(plan.rentCategoryId) ?? 0));
+      ? undefined
+      : rowsById.get(plan.rentCategoryId);
+  const rent = isFutureMonth
+    ? (rentRow?.planned ?? null)
+    : Math.max(0, rentRow?.amount ?? 0);
   const postedCash = postedPay === null ? null : round(postedPay - spending);
   const recordedInvestment = usesPaycheckRecords
     ? round(stubTotals.investments)
@@ -356,6 +368,7 @@ export function salaryCashFlow(
     employerMatch: round(plan.employerMatchPerPaycheck * checks),
     spending: round(spending),
     rent,
+    isFutureMonth,
     plannedSpending: hasBudget ? round(plannedSpending) : null,
     recurring: round(recurring),
     recurringRemaining: round(recurringRemaining),
@@ -383,8 +396,11 @@ export function salaryCashFlow(
         ? plannedSavings / payroll.gross
         : null,
     rentToTakeHome:
-      plan.rentCategoryId !== null && postedPay !== null && postedPay > 0
-        ? rent / postedPay
+      plan.rentCategoryId !== null &&
+      rent !== null &&
+      monthlyTakeHome !== null &&
+      monthlyTakeHome > 0
+        ? rent / monthlyTakeHome
         : null,
     recordedPay: postedPay,
     paycheckRecords,

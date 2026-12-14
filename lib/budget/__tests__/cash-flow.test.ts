@@ -269,7 +269,30 @@ describe("salary cash flow", () => {
       plannedSavings: null,
     });
     expect(result.actualSavingsRate).toBeCloseTo(2195 / 4500);
-    expect(result.rentToTakeHome).toBeCloseTo(0.5);
+    expect(result.rentToTakeHome).toBeCloseTo(2000 / 5680);
+  });
+
+  it("uses planned monthly pay until the month closes, even before payday", () => {
+    const plan = { ...DEMO_SALARY_PLAN, paycheckCategoryId: 5 };
+    const rent = tx({ category_id: 9, to_base: 2100 });
+    const pay = tx({ category_id: 5, to_base: -3000, date: "2026-11-15" });
+    const flow = (asOf: string, salary = plan) =>
+      salaryCashFlow(
+        salary,
+        2026,
+        11,
+        [rent, pay],
+        categories,
+        undefined,
+        asOf
+      );
+    expect(flow("2026-11-05").rentToTakeHome).toBeCloseTo(2100 / 5680);
+    expect(flow("2026-11-30").rentToTakeHome).toBeCloseTo(2100 / 5680);
+    expect(flow("2026-12-01").rentToTakeHome).toBeCloseTo(2100 / 3000);
+    expect(
+      flow("2026-11-30", { ...plan, annualSalary: 0 }).rentToTakeHome
+    ).toBeNull();
+    expect(flow("2026-10-01").rentToTakeHome).toBeNull();
   });
 
   it("uses recurring costs as a floor within each budget and reserves only unpaid bills against cash", () => {
@@ -314,6 +337,17 @@ describe("salary cash flow", () => {
       tx({ category_id: 9, to_base: 2100 }),
       tx({ category_id: 10, to_base: 150 }),
     ];
+    const future = salaryCashFlow(
+      plan,
+      2026,
+      11,
+      [],
+      categories,
+      summary,
+      "2026-10-15"
+    );
+    expect(future).toMatchObject({ rent: 2100, isFutureMonth: true });
+    expect(future.rentToTakeHome).toBeCloseTo(2100 / 5680);
     const flow = salaryCashFlow(
       plan,
       2026,
