@@ -27,7 +27,8 @@ export function postedSpending(
   categories: Map<number, CategoryInfo>,
   paycheckCategoryId: number | null,
   through?: string,
-  onPosted?: (tx: Transaction, id: number) => void
+  onPosted?: (tx: Transaction, id: number) => void,
+  onPending?: (tx: Transaction, id: number) => void
 ) {
   let recordedPay = 0;
   const payDates = new Set<string>();
@@ -45,6 +46,7 @@ export function postedSpending(
       continue;
     const categoryId = tx.category_id ?? UNCATEGORIZED_ID;
     if (through && isPendingPurchase(tx, categories)) {
+      onPending?.(tx, categoryId);
       if (tx.recurring_id != null) pendingBills.add(categoryId);
       pendingByCategory.set(
         categoryId,
