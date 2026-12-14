@@ -5,6 +5,7 @@ import type {
 } from "@/lib/lunchmoney/client";
 import {
   classifyCashFlowTransaction,
+  isPendingPurchase,
   type CategoryGroupEntry,
 } from "@/lib/lunchmoney/analytics";
 import {
@@ -30,6 +31,8 @@ export function postedSpending(
 ) {
   let recordedPay = 0;
   const payDates = new Set<string>();
+  const pendingBills = new Set<number>();
+  const pendingByCategory = new Map<number, number>();
   const spendingByCategory = new Map<number, number>();
   const uncategorized: Transaction[] = [];
   for (const tx of transactions) {
@@ -41,6 +44,14 @@ export function postedSpending(
     )
       continue;
     const categoryId = tx.category_id ?? UNCATEGORIZED_ID;
+    if (through && isPendingPurchase(tx, categories)) {
+      if (tx.recurring_id != null) pendingBills.add(categoryId);
+      pendingByCategory.set(
+        categoryId,
+        (pendingByCategory.get(categoryId) ?? 0) + tx.to_base
+      );
+      continue;
+    }
     const kind = classifyCashFlowTransaction(tx, categories);
     if (kind === "income" && categoryId === paycheckCategoryId) {
       recordedPay -= tx.to_base;
@@ -56,7 +67,14 @@ export function postedSpending(
     );
   }
 
-  return { recordedPay, payDates, spendingByCategory, uncategorized };
+  return {
+    recordedPay,
+    payDates,
+    spendingByCategory,
+    pendingByCategory,
+    pendingBills,
+    uncategorized,
+  };
 }
 
 function monthlyPayrollIncome(
@@ -176,7 +194,10 @@ export function salaryCashFlow(
     plan.paycheckCategoryId,
     through
   );
-  const { spendingByCategory, uncategorized } = deposits;
+  const { spendingByCategory, pendingByCategory, uncategorized } = deposits;
+  for (const id of pendingByCategory.keys()) {
+    if (!spendingByCategory.has(id)) spendingByCategory.set(id, 0);
+  }
   const {
     payroll,
     checks,
@@ -216,6 +237,8 @@ export function salaryCashFlow(
     }
   }
   type SpendingRow = {
+    pending?: number;
+    pendingBill?: boolean;
     id: number;
     label: string;
     amount: number;
@@ -226,8 +249,11 @@ export function salaryCashFlow(
   for (const [id, net] of spendingByCategory) {
     const amount = round(net);
     const allocation = budgetByCategory.get(id);
-    if (amount === 0 && !allocation) continue;
+    const pending = round(pendingByCategory.get(id) ?? 0);
+    if (amount === 0 && !allocation && !pending) continue;
     rowsById.set(id, {
+      ...(pending ? { pending } : {}),
+      ...(deposits.pendingBills.has(id) ? { pendingBill: true } : {}),
       id,
       amount,
       upcoming: round(allocation?.remaining ?? 0),
@@ -276,6 +302,8 @@ export function salaryCashFlow(
     const children = childrenByGroup.get(id);
     const allocation = budgetByCategory.get(id);
     let amount = row?.amount ?? 0;
+    let pending = row?.pending ?? 0;
+    let pendingBill = row?.pendingBill;
     let planned = row?.planned ?? null;
     let expected = allocation?.recurring ?? 0;
     let remaining = allocation?.remaining ?? 0;
@@ -290,6 +318,8 @@ export function salaryCashFlow(
         const childBudget = budgetByCategory.get(child.id);
         const childRemaining = childBudget?.remaining ?? 0;
         amount += child.amount;
+        pending += child.pending ?? 0;
+        pendingBill ||= child.pendingBill;
         if (child.planned !== null)
           childrenPlanned = (childrenPlanned ?? 0) + child.planned;
         else if (allocation?.budgeted == null) addUnplanned(child);
@@ -322,6 +352,8 @@ export function salaryCashFlow(
     recurring += expected;
     recurringRemaining += remaining;
     spendingCategories.push({
+      ...(pending ? { pending: round(pending) } : {}),
+      ...(pendingBill ? { pendingBill: true } : {}),
       id,
       upcoming: round(remaining),
       amount: round(amount),

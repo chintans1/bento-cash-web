@@ -14,6 +14,7 @@ import {
   computeQuickStats,
   computeCategoryTotals,
   computeTransactionSummary,
+  computeLedgerSummary,
   computeMerchantTotals,
   computeMonthTotals,
   computeDailySpend,
@@ -329,6 +330,46 @@ describe("computeCategoryTotals", () => {
 });
 
 describe("computeTransactionSummary", () => {
+  it("reserves categorized pending purchases once while comparisons stay posted", () => {
+    const categories = new Map([
+      [1, { name: "Dining", is_income: false, exclude_from_totals: false }],
+      [2, { name: "Transfers", is_income: false, exclude_from_totals: true }],
+      [3, { name: "Salary", is_income: true, exclude_from_totals: false }],
+    ]);
+    const pending = makeTx({
+      amount: "100",
+      to_base: 12,
+      category_id: 1,
+      is_pending: true,
+    });
+    const transactions = [
+      makeTx({ amount: "20", category_id: 1 }),
+      pending,
+      ...[
+        { category_id: 2 },
+        { category_id: 3 },
+        { category_id: null },
+        { to_base: -10 },
+        { status: "delete_pending" as const },
+        { group_parent_id: 9 },
+        { is_split_parent: true },
+      ].map((patch) => ({ ...pending, ...patch })),
+    ];
+    expect(computeLedgerSummary(transactions, categories)).toMatchObject({
+      spend: 20,
+      income: 0,
+      pendingSpend: 12,
+      pendingCount: 1,
+      spendingCategories: [{ id: 1, amount: 32, pending: 12, txCount: 2 }],
+    });
+    expect(
+      computeTransactionSummary(transactions, categories).spendingCategories
+    ).toEqual([{ id: 1, name: "Dining", amount: 20, txCount: 1 }]);
+    expect(
+      computeLedgerSummary([{ ...pending, is_pending: false }], categories)
+    ).toMatchObject({ spend: 12, pendingCount: 0, pendingSpend: 0 });
+  });
+
   it("compares the same days when the previous month is shorter", () => {
     const today = new Date(2026, 2, 30);
     const period = spendingComparisonPeriod(2026, 3, today);

@@ -171,6 +171,25 @@ describe("BudgetPreview", () => {
 });
 
 describe("Spending category amounts", () => {
+  it("shows pending separately and reduces the remaining budget", () => {
+    const html = renderToStaticMarkup(
+      <SpendingCategoryRow
+        category={{
+          id: 1,
+          label: "Dining",
+          planned: 100,
+          amount: 60,
+          pending: 45,
+          upcoming: 0,
+        }}
+        money={String}
+      />
+    );
+    expect(html).toContain("45 pending");
+    expect(html).toContain(">60</td>");
+    expect(html).toContain(">-5</td>");
+  });
+
   it.each([
     [100, 60, undefined, "40", "text-positive"],
     [100, 120, undefined, "-20", "text-negative"],
