@@ -128,9 +128,14 @@ export function spendingPace(
   const month = asOf.getMonth() + 1;
   const monthDays = new Date(year, month, 0).getDate();
   const throughDate = `${monthKeyOf(year, month)}-${String(through).padStart(2, "0")}`;
+  type Merchant = { payee: string; amount: number; previous: number };
+  const single = prior.length === 1 ? prior[0].period : null;
+  const previousThroughDate = single
+    ? `${monthKeyOf(single.year, single.month)}-${String(Math.min(through, new Date(single.year, single.month, 0).getDate())).padStart(2, "0")}`
+    : null;
   const categoryAmounts = new Map<
     number,
-    { amount: number; previous: number }
+    { amount: number; previous: number; merchants: Map<string, Merchant> }
   >();
 
   function daily(
@@ -150,7 +155,22 @@ export function spendingPace(
       if (day > through) continue;
 
       const id = tx.category_id ?? UNCATEGORIZED_ID;
-      const row = categoryAmounts.get(id) ?? { amount: 0, previous: 0 };
+      const row = categoryAmounts.get(id) ?? {
+        amount: 0,
+        previous: 0,
+        merchants: new Map<string, Merchant>(),
+      };
+      if (single) {
+        const payee = tx.payee?.trim() ?? "";
+        const key = payee.toLowerCase();
+        const merchant = row.merchants.get(key) ?? {
+          payee,
+          amount: 0,
+          previous: 0,
+        };
+        merchant[field] += tx.to_base;
+        row.merchants.set(key, merchant);
+      }
       row[field] += tx.to_base;
       categoryAmounts.set(id, row);
     }
@@ -202,7 +222,26 @@ export function spendingPace(
             Math.abs(b.amount - b.previous) - Math.abs(a.amount - a.previous)
         )
     : [];
+  // Pick the largest contributor in the direction of each displayed change.
+  const contributors = new Map<number, Merchant>();
+  if (single) {
+    for (const row of drivers.slice(0, 3)) {
+      const direction = Math.sign(row.amount - row.previous);
+      let largest = 0;
+      for (const merchant of categoryAmounts
+        .get(row.categoryId)!
+        .merchants.values()) {
+        const contribution = (merchant.amount - merchant.previous) * direction;
+        if (contribution > largest && contribution >= 0.005) {
+          contributors.set(row.categoryId, merchant);
+          largest = contribution;
+        }
+      }
+    }
+  }
   return {
+    previousThroughDate,
+    contributors,
     days,
     throughDate,
     current: actual[through],

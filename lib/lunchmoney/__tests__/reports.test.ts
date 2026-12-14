@@ -409,3 +409,28 @@ it("distinguishes missing income, break-even and negative savings rates", () => 
   );
   expect(report.months.map((m) => m.savingsRate)).toEqual([null, 0, -25]);
 });
+
+it("explains net changes with the largest matching payee and caps the previous cutoff", () => {
+  const pace = spendingPace(
+    [
+      transaction(80, { payee: " Cafe " }),
+      transaction(50, { payee: "CAFE" }),
+      transaction(-10, { payee: "Cafe" }),
+      transaction(500, { is_pending: true }),
+    ],
+    [
+      {
+        period: { year: 2026, month: 2 },
+        transactions: [transaction(100), transaction(10, { payee: "cafe" })],
+      },
+    ],
+    new Date(2026, 2, 31),
+    categories
+  );
+  expect(pace.previousThroughDate).toBe("2026-02-28");
+  expect(pace.contributors.get(1)).toEqual({
+    payee: "Cafe",
+    amount: 120,
+    previous: 10,
+  });
+});
