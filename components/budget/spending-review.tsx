@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Clock3 } from "lucide-react";
 import { useAppData } from "@/hooks/use-app-data";
 import { formatShortDate } from "@/lib/format";
 import { categoryFilterIds } from "@/lib/lunchmoney/analytics";
@@ -7,10 +8,7 @@ import { scheduledBills } from "@/lib/budget/scheduled-bills";
 import { getRecurringItems, type RecurringItem } from "@/lib/lunchmoney/client";
 import { useEffect, useMemo, useState } from "react";
 import type { MonthTransactions } from "@/hooks/use-month-transactions";
-import {
-  comparePendingFirst,
-  inlineCategoryPatch,
-} from "@/lib/lunchmoney/transaction-state";
+import { inlineCategoryPatch } from "@/lib/lunchmoney/transaction-state";
 import {
   CategoryPicker,
   type CategoryOption,
@@ -102,9 +100,7 @@ export function SpendingReview({
       }
     );
     return {
-      transactions: rows.sort(
-        (a, b) => comparePendingFirst(a, b) || b.date.localeCompare(a.date)
-      ),
+      transactions: rows.sort((a, b) => b.date.localeCompare(a.date)),
       pending,
       total,
     };
@@ -178,33 +174,38 @@ export function SpendingReview({
               )}
             </section>
           )}
-          {showSchedule && !pending && transactions.length > 0 && (
-            <h3 className="pt-4 font-medium">Posted transactions</h3>
+          {showSchedule && transactions.length > 0 && (
+            <h3 className="pt-4 font-medium">Transactions</h3>
           )}
           {transactions.length === 0 && (
             <p role="status" className="py-5 text-muted-foreground">
-              {ledger.savingIds.size ? "Saving…" : "No posted transactions."}
+              {ledger.savingIds.size ? "Saving…" : "No transactions."}
             </p>
           )}
           {transactions.slice(0, limit).map((tx, i) => (
             <div key={tx.id}>
-              {pending > 0 &&
-                transactions[i - 1]?.is_pending !== tx.is_pending && (
-                  <h3 className="pt-4 font-medium">
-                    {tx.is_pending ? "Pending" : "Posted"}
-                  </h3>
-                )}
-              {(transactions[i - 1]?.date !== tx.date ||
-                transactions[i - 1]?.is_pending !== tx.is_pending) && (
+              {transactions[i - 1]?.date !== tx.date && (
                 <h3 className="border-b pt-4 pb-1.5 text-xs font-medium text-muted-foreground">
                   <time dateTime={tx.date}>{formatShortDate(tx.date)}</time>
                 </h3>
               )}
-              <div className="grid grid-cols-transaction-filter items-center gap-x-3 py-1.5 sm:flex">
+              <div
+                data-pending={tx.is_pending}
+                className="grid grid-cols-transaction-filter items-center gap-x-3 py-1.5 data-[pending=true]:text-muted-foreground sm:flex"
+              >
                 <span className="min-w-0 font-medium wrap-anywhere sm:flex-1">
                   {tx.payee || "Transaction"}
                 </span>
                 <span className="col-start-2 row-start-1 text-right tabular-nums sm:order-last sm:min-w-24">
+                  {tx.is_pending && (
+                    <span title="Pending">
+                      <Clock3
+                        aria-hidden
+                        className="mr-1.5 inline-block size-3.5 align-text-bottom"
+                      />
+                      <span className="sr-only">Pending </span>
+                    </span>
+                  )}
                   {money(tx.to_base)}
                 </span>
                 <div className="-ml-2 max-w-full min-w-0 justify-self-start sm:ml-0 sm:w-40">
