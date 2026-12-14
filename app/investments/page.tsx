@@ -14,7 +14,6 @@ import { partitionInvestments } from "@/lib/accounts/investments";
 import { groupAccounts } from "@/lib/accounts/groups";
 import { AccountDetailSheet } from "@/components/accounts/account-detail-sheet";
 import { AccountSection } from "@/components/accounts/account-section";
-import { AllocationBreakdown } from "@/components/investments/allocation-breakdown";
 import { PortfolioHistory } from "@/components/investments/portfolio-history";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { PageHeader } from "@/components/ui/page-header";
@@ -122,7 +121,7 @@ export default function InvestmentsPage() {
           {missingAccounts}
         </>
       ) : (
-        <PageSidebarLayout>
+        <PageSidebarLayout className="@page-sidebar/main:has-[aside:empty]:grid-cols-1">
           <div className="min-w-0">
             <PortfolioHistory
               groups={byType}
@@ -135,13 +134,7 @@ export default function InvestmentsPage() {
               error={historyError}
             />
           </div>
-          <PageSidebar className="space-y-page-gap @page-sidebar/main:row-span-2">
-            <AllocationBreakdown
-              key={dataScopeKey}
-              byType={byType}
-              byInstitution={byInstitution}
-              primaryCurrency={primaryCurrency}
-            />
+          <PageSidebar className="empty:hidden @page-sidebar/main:row-span-2">
             {chart && (
               <PortfolioChanges
                 chart={chart}
