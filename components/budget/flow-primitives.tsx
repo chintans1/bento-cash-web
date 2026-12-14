@@ -6,7 +6,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { CalendarClock, Pencil } from "lucide-react";
+import { CalendarClock, Clock3, Pencil } from "lucide-react";
 import {
   Tooltip,
   TooltipTrigger,
@@ -87,6 +87,17 @@ export function SpendingCategoryRow({
     forecast === undefined
       ? money(round(remaining - category.upcoming))
       : null;
+  const postedAmount = (
+    <>
+      {category.pending ? (
+        <Clock3
+          aria-hidden
+          className="mr-1.5 inline-block size-3.5 align-text-bottom text-muted-foreground"
+        />
+      ) : null}
+      {money(category.amount)}
+    </>
+  );
   const posted = openPosted ? (
     <button
       type="button"
@@ -94,12 +105,10 @@ export function SpendingCategoryRow({
       aria-label={`View ${category.label} transactions, ${money(category.amount)} posted${category.pending ? ", " + money(category.pending) + " pending" : ""}`}
       onClick={openPosted}
     >
-      {money(category.amount)}
+      {postedAmount}
     </button>
   ) : (
-    <span tabIndex={category.pending ? 0 : undefined}>
-      {money(category.amount)}
-    </span>
+    <span tabIndex={category.pending ? 0 : undefined}>{postedAmount}</span>
   );
   const isGroup = category.children !== undefined;
   return (

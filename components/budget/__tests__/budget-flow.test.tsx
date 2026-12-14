@@ -188,6 +188,7 @@ describe("Spending category amounts", () => {
     );
     expect(html).not.toContain(">45 pending<");
     expect(html).toContain("60 posted, 45 pending");
+    expect(html).toContain("lucide-clock");
     expect(html).toContain(">60</button>");
     expect(html).toContain(">-5</td>");
   });
@@ -210,6 +211,7 @@ describe("Spending category amounts", () => {
           forecast={forecast}
         />
       );
+      expect(html).not.toContain("lucide-clock");
       const cell = html.slice(html.lastIndexOf("<td"));
       expect(cell).toContain(`>${value}</td>`);
       if (tone) expect(cell).toContain(tone);
