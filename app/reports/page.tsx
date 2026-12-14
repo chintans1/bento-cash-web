@@ -208,7 +208,6 @@ export default function ReportsPage() {
 function ReportsWorkspace({ scope }: { scope: string | null }) {
   const { categoryMap, catGroups, primaryCurrency, loading, error } =
     useAppData();
-  const [cashChart, setCashChart] = useState<"both" | "savingsRate">("both");
   const router = useRouter();
   const searchParams = useSearchParams();
   const active: Report =
@@ -453,8 +452,6 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
         ) : (
           data && (
             <PeriodReport
-              cashChart={cashChart}
-              onCashChartChange={setCashChart}
               data={data}
               report={active}
               currency={primaryCurrency}
@@ -488,8 +485,6 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
 }
 
 function PeriodReport({
-  cashChart,
-  onCashChartChange,
   data,
   report,
   currency,
@@ -502,8 +497,6 @@ function PeriodReport({
     spending: ReturnType<typeof compareSpending>;
     income: ReturnType<typeof compareIncome>;
   };
-  cashChart: "both" | "savingsRate";
-  onCashChartChange: (value: "both" | "savingsRate") => void;
   report: Report;
   currency: string;
   group: "category" | "merchant";
@@ -525,9 +518,6 @@ function PeriodReport({
   const amount = isIncome ? income : spend;
   const rows = isIncome ? data.income : data.spending;
   const hasActivity = current.some((m) => m.income !== 0 || m.spend !== 0);
-  const showChart = cash
-    ? hasActivity || cashChart === "savingsRate"
-    : current.some((m) => (isIncome ? m.income : m.spend));
   const rate = income > 0 ? ((saved / income) * 100).toFixed(1) + "%" : "—";
   const comparison = isIncome ? incomeChange : spendChange;
   return (
@@ -555,8 +545,9 @@ function PeriodReport({
                 {amountChange(cash ? savedChange : comparison, currency)}
                 {cash && income > 0 && (
                   <span className="@2xl/main:hidden">
-                    {" "}
-                    · {rate} savings rate
+                    {" · "}
+                    <span className="inline-block size-2 rounded-full bg-cat-6" />{" "}
+                    {rate} savings rate
                   </span>
                 )}
               </p>
@@ -577,7 +568,11 @@ function PeriodReport({
                     note={amountChange(spendChange, currency)}
                   />
                   <div className="hidden @2xl/main:block">
-                    <ReportMetric label="Savings rate" value={rate} />
+                    <ReportMetric
+                      label="Savings rate"
+                      color="var(--cat-6)"
+                      value={rate}
+                    />
                   </div>
                 </>
               ) : (
@@ -603,22 +598,12 @@ function PeriodReport({
               )}
             </div>
           </div>
-          {cash && (
-            <SegmentedControl
-              label="Cash flow chart"
-              options={[
-                { value: "both", label: "Income & spending" },
-                { value: "savingsRate", label: "Savings rate" },
-              ]}
-              value={cashChart}
-              onChange={onCashChartChange}
-            />
-          )}
-          {showChart ? (
+          {hasActivity &&
+          (cash || current.some((m) => (isIncome ? m.income : m.spend))) ? (
             <MonthlyBarChart
               data={current}
               previous={previous}
-              dataKey={cash ? cashChart : isIncome ? "income" : "spend"}
+              dataKey={cash ? "both" : isIncome ? "income" : "spend"}
               currency={currency}
             />
           ) : (
