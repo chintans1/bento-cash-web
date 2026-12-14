@@ -6,6 +6,7 @@ import {
   type SalaryPlan,
 } from "@/lib/budget";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
+import { SpendingCategoryRow } from "../flow-primitives";
 import { BudgetFlow } from "../budget-flow";
 import { BudgetPreview, type BudgetEditor } from "../budget-preview";
 
@@ -167,4 +168,32 @@ describe("BudgetPreview", () => {
     // Base UI Sheet uses a portal on the client; verify SSR does not throw.
     expect(typeof html).toBe("string");
   });
+});
+
+describe("Spending category amounts", () => {
+  it.each([
+    [100, 60, undefined, "40", "text-positive"],
+    [100, 120, undefined, "-20", "text-negative"],
+    [100, 100, undefined, "0", "text-muted-foreground"],
+    [null, 60, undefined, "—", "text-muted-foreground"],
+    [100, 60, 90, "90", null],
+    [100, 60, 110, "110", "text-negative"],
+    [100, 60, null, "—", null],
+  ] as const)(
+    "styles plan %s, posted %s, forecast %s",
+    (planned, amount, forecast, value, tone) => {
+      const html = renderToStaticMarkup(
+        <SpendingCategoryRow
+          category={{ id: 1, label: "Dining", planned, amount, upcoming: 0 }}
+          money={(v) => (v === null ? "—" : String(v))}
+          forecast={forecast}
+        />
+      );
+      const cell = html.slice(html.lastIndexOf("<td"));
+      expect(cell).toContain(`>${value}</td>`);
+      if (tone) expect(cell).toContain(tone);
+      else expect(cell).not.toMatch(/text-(positive|negative)/);
+      if (forecast === undefined) expect(cell).toContain("font-medium");
+    }
+  );
 });
