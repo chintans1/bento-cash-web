@@ -48,11 +48,18 @@ export function SpendingPaceReport({
       label: baseline,
     },
   };
-  const spendingParams = new URLSearchParams({
-    month: pace.throughDate.slice(0, 7),
-    direction: "spending",
-    through: pace.throughDate,
-  });
+  function spendingHref(through: string, category: number, payee?: string) {
+    const params = new URLSearchParams({
+      month: through.slice(0, 7),
+      direction: "spending",
+      through,
+      category: String(category),
+    });
+    if (payee !== undefined) params.set("payee", payee);
+    return `/transactions?${params}`;
+  }
+  const linkClass =
+    "rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
   const hasSpending = pace.days.some(
     ({ actual, typical }) => actual !== 0 || (typical ?? 0) !== 0
   );
@@ -197,35 +204,88 @@ export function SpendingPaceReport({
           </ChartContainer>
         </>
       )}
-      {pace.typical !== null && pace.drivers.length > 0 && (
-        <section className="space-y-2">
-          <h3 className="text-sm font-semibold">
-            What’s driving the difference
-          </h3>
-          <ul className="divide-y divide-border">
-            {pace.drivers.slice(0, 3).map((row) => (
-              <li
-                key={row.categoryId}
-                className="flex min-h-10 items-center justify-between gap-3 py-1 text-xs"
-              >
-                {row.amount !== 0 ? (
-                  <Link
-                    className="inline-flex min-h-8 items-center rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    href={`/transactions?${spendingParams}&category=${row.categoryId}`}
-                  >
-                    {row.name}
-                  </Link>
-                ) : (
-                  <span>{row.name}</span>
-                )}
-                <span className="shrink-0 tabular-nums">
-                  {amountChange(row.amount - row.previous, currency)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {!comparisonStatus &&
+        pace.typical !== null &&
+        pace.drivers.length > 0 && (
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold">
+              {change === null || Math.abs(change) < 0.005
+                ? "What changed by category"
+                : `Why you spent ${amountChange(change, currency)}`}
+            </h3>
+            <ul className="divide-y divide-border">
+              {pace.drivers.slice(0, 3).map((row) => {
+                const merchant = pace.contributors.get(row.categoryId);
+                const prior = pace.previousThroughDate;
+                const date =
+                  row.amount === 0 && prior ? prior : pace.throughDate;
+                return (
+                  <li key={row.categoryId} className="py-2 text-xs">
+                    <div className="flex min-h-8 items-center justify-between gap-3">
+                      {row.amount !== 0 || prior ? (
+                        <Link
+                          className={cn(linkClass, "font-medium wrap-anywhere")}
+                          href={spendingHref(date, row.categoryId)}
+                        >
+                          {row.name}
+                        </Link>
+                      ) : (
+                        <span>{row.name}</span>
+                      )}
+                      <span className="shrink-0 font-medium tabular-nums">
+                        {amountChange(row.amount - row.previous, currency)}
+                      </span>
+                    </div>
+                    {prior && (
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 text-muted-foreground">
+                        {merchant && (
+                          <Link
+                            className={cn(
+                              linkClass,
+                              "py-1 wrap-anywhere hover:text-foreground"
+                            )}
+                            href={spendingHref(
+                              Math.abs(merchant.previous) >
+                                Math.abs(merchant.amount)
+                                ? prior
+                                : pace.throughDate,
+                              row.categoryId,
+                              merchant.payee
+                            )}
+                          >
+                            {merchant.payee || "Unknown payee"} ·{" "}
+                            {amountChange(
+                              merchant.amount - merchant.previous,
+                              currency
+                            )}
+                          </Link>
+                        )}
+                        <span className="ml-auto tabular-nums">
+                          {row.previous !== 0 ? (
+                            <Link
+                              className={cn(
+                                linkClass,
+                                "py-1 hover:text-foreground"
+                              )}
+                              aria-label={`View ${row.name} through ${prior}, ${money(row.previous)}`}
+                              href={spendingHref(prior, row.categoryId)}
+                            >
+                              {money(row.previous)}
+                            </Link>
+                          ) : (
+                            money(0)
+                          )}
+                          {" → "}
+                          {money(row.amount)}
+                        </span>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
     </div>
   );
 }
