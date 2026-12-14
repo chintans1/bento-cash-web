@@ -10,6 +10,7 @@ import {
   trailingMonths,
 } from "../net-worth-history";
 import type { BalanceHistoryAccount } from "../client";
+import { partitionInvestments } from "@/lib/accounts/investments";
 import type { NormalizedAccount } from "@/lib/accounts/normalize";
 
 function account(
@@ -517,13 +518,74 @@ describe("account-group performance", () => {
 });
 
 describe("computePortfolioHistory", () => {
+  const ira: NormalizedAccount = {
+    id: "manual-1",
+    rawId: 1,
+    name: "IRA",
+    type: "investment",
+    subtype: "ira",
+    source: "manual",
+    status: "active",
+    balanceValid: true,
+    institution: null,
+    balance: 90,
+    toBase: 90,
+    currency: "usd",
+    creditLimit: null,
+    lastUpdated: null,
+    isLiability: false,
+    allowTransactionModifications: true,
+  };
+  const missing: NormalizedAccount = {
+    ...ira,
+    id: "plaid-4",
+    source: "plaid",
+    status: "not found",
+  };
+  it("separates missing investments without adding closed or unrelated accounts", () => {
+    expect(
+      partitionInvestments([
+        ira,
+        missing,
+        { ...ira, status: "closed" },
+        { ...missing, type: "cash", subtype: "checking" },
+      ])
+    ).toEqual({ portfolio: [ira], missing: [missing] });
+  });
+  it("includes all accounts in each layer even beyond the tooltip limit", () => {
+    const accounts = Array.from({ length: 10 }, (_, i) => ({
+      ...ira,
+      id: "manual-" + i,
+    }));
+    const history = accounts.map((_, i) => manual(i, [["2026-01", 10]]));
+    expect(
+      computePortfolioHistory(history, accounts, 0).points[0].balances
+    ).toEqual({ "tax-deferred-retirement": 100 });
+  });
+  it("falls back to the total chart for negative layers", () => {
+    const accounts = [ira, { ...ira, id: "manual-2", subtype: "hsa" }];
+    expect(
+      computePortfolioHistory(
+        [manual(1, [["2026-01", 50]]), manual(2, [["2026-01", -2]])],
+        accounts,
+        0
+      ).canStack
+    ).toBe(false);
+  });
   it("uses only selected, available accounts and retains the preceding month for changes", () => {
-    const portfolio = [
-      { id: "manual-1", name: "IRA", balanceValid: true },
-      { id: "plaid-1", name: "Plan", balanceValid: true },
-      { id: "manual-2", name: "Revoked", balanceValid: false },
-      { id: "manual-3", name: "Closed", balanceValid: true, status: "closed" },
-    ] as NormalizedAccount[];
+    const portfolio: NormalizedAccount[] = [
+      ira,
+      {
+        ...ira,
+        id: "plaid-1",
+        source: "plaid",
+        subtype: "brokerage",
+        name: "Plan",
+      },
+      { ...ira, id: "manual-2", balanceValid: false },
+      { ...ira, id: "manual-3", status: "closed" },
+      missing,
+    ];
     const history = [
       manual(1, [
         ["2026-01", 100],
@@ -539,7 +601,12 @@ describe("computePortfolioHistory", () => {
       manual(3, [["2026-02", 400]]),
       plaid(4, [["2026-02", 500]]),
     ];
-    const { points } = computePortfolioHistory(history, portfolio, 2);
+    const { points, canStack } = computePortfolioHistory(history, portfolio, 2);
+    expect(canStack).toBe(true);
+    expect(points[0].balances).toEqual({
+      "tax-deferred-retirement": 125,
+      "taxable-brokerage": 25,
+    });
     expect(points).toMatchObject([
       { month: "2026-02", total: 150, change: 30 },
       {

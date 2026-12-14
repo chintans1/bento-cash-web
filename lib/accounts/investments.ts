@@ -39,6 +39,16 @@ export function isInvestment(a: NormalizedAccount): boolean {
   return !a.isLiability && isInvestmentKind(a.type, a.subtype);
 }
 
+export function partitionInvestments(accounts: NormalizedAccount[]) {
+  const portfolio: NormalizedAccount[] = [];
+  const missing: NormalizedAccount[] = [];
+  for (const account of accounts) {
+    if (account.status === "closed" || !isInvestment(account)) continue;
+    (account.status === "not found" ? missing : portfolio).push(account);
+  }
+  return { portfolio, missing };
+}
+
 export const BUCKETS = [
   {
     id: "tax-deferred-retirement",
