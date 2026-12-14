@@ -137,6 +137,7 @@ export default function InvestmentsPage() {
           </div>
           <PageSidebar className="space-y-page-gap @page-sidebar/main:row-span-2">
             <AllocationBreakdown
+              key={dataScopeKey}
               byType={byType}
               byInstitution={byInstitution}
               primaryCurrency={primaryCurrency}

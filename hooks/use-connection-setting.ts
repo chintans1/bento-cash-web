@@ -10,6 +10,7 @@ export function useConnectionSetting(key: string, defaultValue: string) {
     scope: string;
     key: string;
     value: string;
+    loadFailed?: boolean;
   } | null>(null);
   const revision = useRef(0);
   const writeQueue = useRef(Promise.resolve());
@@ -41,7 +42,7 @@ export function useConnectionSetting(key: string, defaultValue: string) {
       })
       .catch(() => {
         if (!cancelled && revision.current === startingRevision) {
-          setStored({ scope, key, value: defaultValue });
+          setStored({ scope, key, value: defaultValue, loadFailed: true });
         }
       });
     return () => {
@@ -49,55 +50,50 @@ export function useConnectionSetting(key: string, defaultValue: string) {
     };
   }, [defaultValue, key, scope]);
 
-  function setValue(value: string) {
-    if (!scope) return;
-    revision.current += 1;
+  async function setValue(value: string) {
+    if (!scope) return false;
+    const request = ++revision.current;
     const previous =
       stored?.scope === scope && stored.key === key
         ? stored.value
         : defaultValue;
     setStored({ scope, key, value });
-    if (scope === "demo") {
-      localStorage.setItem(`${key}:demo`, value);
-      return;
-    }
-    writeQueue.current = writeQueue.current
-      .catch(() => undefined)
-      .then(async () => {
-        const response = await fetch(
-          `/api/settings/${encodeURIComponent(key)}?connectionId=${encodeURIComponent(scope)}`,
-          {
-            method: "PUT",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ value }),
-          }
-        );
-        if (!response.ok) {
-          setStored((current) =>
-            current?.scope === scope &&
-            current.key === key &&
-            current.value === value
-              ? { scope, key, value: previous }
-              : current
+    try {
+      if (scope === "demo") {
+        localStorage.setItem(`${key}:demo`, value);
+      } else {
+        const write = writeQueue.current.then(async () => {
+          const response = await fetch(
+            `/api/settings/${encodeURIComponent(key)}?connectionId=${encodeURIComponent(scope)}`,
+            {
+              method: "PUT",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ value }),
+            }
           );
-        }
-      })
-      .catch(() => {
+          if (!response.ok) throw new Error("Couldn't save setting");
+        });
+        writeQueue.current = write.catch(() => undefined);
+        await write;
+      }
+      return true;
+    } catch {
+      if (request === revision.current) {
         setStored((current) =>
-          current?.scope === scope &&
-          current.key === key &&
-          current.value === value
+          current?.scope === scope && current.key === key
             ? { scope, key, value: previous }
             : current
         );
-      });
+      }
+      return false;
+    }
   }
 
+  const loaded = stored?.scope === scope && stored.key === key;
   return {
-    value:
-      stored?.scope === scope && stored.key === key
-        ? stored.value
-        : defaultValue,
+    loaded,
+    loadFailed: loaded && stored.loadFailed,
+    value: loaded ? stored.value : defaultValue,
     setValue,
   };
 }

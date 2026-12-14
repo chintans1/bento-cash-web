@@ -399,3 +399,13 @@ describe("buildReportData", () => {
     );
   });
 });
+
+it("distinguishes missing income, break-even and negative savings rates", () => {
+  const pay = transaction(-100, { category_id: 2 });
+  const report = buildReportData(
+    [[transaction(30)], [pay, transaction(100)], [pay, transaction(125)]],
+    [...periods, { year: 2026, month: 3 }],
+    categories
+  );
+  expect(report.months.map((m) => m.savingsRate)).toEqual([null, 0, -25]);
+});

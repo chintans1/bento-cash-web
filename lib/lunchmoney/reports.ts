@@ -16,7 +16,7 @@ export type MonthlyReport = {
   income: number;
   spend: number;
   saved: number;
-  savingsRate: number;
+  savingsRate: number | null;
 };
 
 export type SpendingCategoryReport = {
@@ -77,7 +77,7 @@ export function buildMonthlyReports(
       income,
       spend,
       saved,
-      savingsRate: income ? (saved / income) * 100 : 0,
+      savingsRate: income > 0 ? (saved / income) * 100 : null,
     };
   });
 }
