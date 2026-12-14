@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { Info } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import {
@@ -10,10 +13,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { forecastPayrollIncome } from "@/lib/budget";
 import type { MonthlyBudget } from "@/lib/lunchmoney/monthly-budget";
 
@@ -57,6 +60,41 @@ function BudgetGauge({ pct, over }: { pct: number; over: boolean }) {
   );
 }
 
+function PayrollBreakdownTooltip({
+  planned,
+  recorded,
+}: {
+  planned: string;
+  recorded: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger
+        aria-label="Payroll breakdown"
+        closeOnClick={false}
+        onClick={() => setOpen(true)}
+        className="-my-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Info aria-hidden="true" className="size-3.5" />
+      </TooltipTrigger>
+      <TooltipContent align="end" className="max-w-64 py-2">
+        <dl className="space-y-1.5">
+          <div className="flex justify-between gap-4">
+            <dt>Monthly take-home plan</dt>
+            <dd className="font-mono font-medium tabular-nums">{planned}</dd>
+          </div>
+          <div className="flex justify-between gap-4">
+            <dt>Pay recorded</dt>
+            <dd className="font-mono font-medium tabular-nums">{recorded}</dd>
+          </div>
+        </dl>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function BudgetProgressCard({
   budget,
   receivedIncome,
@@ -91,6 +129,10 @@ export function BudgetProgressCard({
   const remainingIncome =
     payrollRemaining ??
     (useScheduledIncome ? recurringIncomeRemaining : incomePlanRemaining);
+  const payrollBreakdown =
+    payrollIncome && payrollRemaining !== null && payrollExpected !== null
+      ? { planned: payrollExpected, recorded: payrollIncome.received }
+      : null;
   const showMonthlyPayroll =
     remainingIncome === null && payrollExpected !== null;
   if (
@@ -177,52 +219,20 @@ export function BudgetProgressCard({
                     ? "Planned paycheck income"
                     : "Income still expected"}
                 </dt>
-                <dd className="mt-0.5 font-mono text-sm font-medium tabular-nums">
+                <dd className="mt-0.5 flex items-center gap-0.5 font-mono text-sm font-medium tabular-nums">
                   {remainingIncome !== null
                     ? money(remainingIncome)
                     : showMonthlyPayroll
                       ? money(payrollExpected)
                       : "—"}
+                  {payrollBreakdown && (
+                    <PayrollBreakdownTooltip
+                      planned={money(payrollBreakdown.planned)}
+                      recorded={money(payrollBreakdown.recorded)}
+                    />
+                  )}
                 </dd>
-                {payrollIncome &&
-                payrollRemaining !== null &&
-                payrollExpected !== null ? (
-                  <dd>
-                    <Popover>
-                      <PopoverTrigger className="pointer-press inline-flex min-h-8 items-center gap-1 rounded-sm text-left font-medium text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring">
-                        Payroll breakdown
-                        <ChevronDown
-                          aria-hidden="true"
-                          className="size-3 shrink-0"
-                        />
-                      </PopoverTrigger>
-                      <PopoverContent
-                        align="end"
-                        aria-label="Payroll breakdown"
-                        className="w-max max-w-64 rounded-xl p-3"
-                      >
-                        <dl className="space-y-2 text-xs">
-                          <div className="flex justify-between gap-4">
-                            <dt className="text-muted-foreground">
-                              Monthly take-home plan
-                            </dt>
-                            <dd className="font-mono font-medium tabular-nums">
-                              {money(payrollExpected)}
-                            </dd>
-                          </div>
-                          <div className="flex justify-between gap-4">
-                            <dt className="text-muted-foreground">
-                              Pay recorded
-                            </dt>
-                            <dd className="font-mono font-medium tabular-nums">
-                              {money(payrollIncome.received)}
-                            </dd>
-                          </div>
-                        </dl>
-                      </PopoverContent>
-                    </Popover>
-                  </dd>
-                ) : (
+                {!payrollBreakdown && (
                   <dd className="mt-0.5 text-muted-foreground">
                     {showMonthlyPayroll
                       ? "Link a paycheck category to track remaining pay"
