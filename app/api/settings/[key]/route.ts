@@ -4,7 +4,6 @@ import {
   setFeatureSetting,
 } from "@/lib/server/feature-settings";
 import { getRequestUser, hasSameOrigin } from "@/lib/server/session";
-import { ALLOCATION_KEY, readTargets } from "@/lib/accounts/allocation";
 import { readSalaryPlan, SALARY_PLAN_KEY } from "@/lib/budget";
 
 type RouteContext = { params: Promise<{ key: string }> };
@@ -53,12 +52,6 @@ export async function PUT(request: Request, { params }: RouteContext) {
   }
   if (!validKey(key)) {
     return Response.json({ error: "Invalid setting key" }, { status: 400 });
-  }
-  if (key === ALLOCATION_KEY && body.value !== "" && !readTargets(body.value)) {
-    return Response.json(
-      { error: "Invalid allocation targets" },
-      { status: 400 }
-    );
   }
   if (key === SALARY_PLAN_KEY && !readSalaryPlan(body.value)) {
     return Response.json({ error: "Invalid salary plan" }, { status: 400 });

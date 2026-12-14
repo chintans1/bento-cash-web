@@ -44,7 +44,7 @@ Keyboard: `/` focuses search, `[` and `]` step months, `Enter` takes the top mat
 
 **Accounts** — net worth overview with assets and liabilities grouped by institution, covering Plaid-synced and manual accounts.
 
-**Investments** — portfolio balance history by investment type, allocation by type or institution, and individual account activity.
+**Investments** — portfolio balance history and changes by investment type, accounts grouped by institution, and individual account activity.
 
 **Uncategorized alerts** — amber banner whenever transactions are missing a category, with a direct link to fix them.
 
