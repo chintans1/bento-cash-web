@@ -53,17 +53,6 @@ export async function PUT(request: Request, { params }: RouteContext) {
   if (!validKey(key)) {
     return Response.json({ error: "Invalid setting key" }, { status: 400 });
   }
-  if (
-    key === "transfer_category" &&
-    body.value !== "auto" &&
-    (!/^[1-9]\d*$/.test(body.value) ||
-      !Number.isSafeInteger(Number(body.value)))
-  ) {
-    return Response.json(
-      { error: "Invalid transfer category" },
-      { status: 400 }
-    );
-  }
   if (key === SALARY_PLAN_KEY && !readSalaryPlan(body.value)) {
     return Response.json({ error: "Invalid salary plan" }, { status: 400 });
   }

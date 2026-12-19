@@ -305,6 +305,10 @@
     2rem minmax(0, 1fr) minmax(8rem, 20%)
     4rem 6.5rem 2rem 2rem;
 }
+@utility max-h-month-summary {
+  /* Reserve the page header and gaps even before the sidebar sticks. */
+  max-height: calc(100dvh - 2rem - 3 * var(--spacing-page-gap));
+}
 @utility max-h-transaction-summary {
   max-height: calc(100dvh - 2 * var(--spacing-page-gap));
 }

@@ -94,7 +94,6 @@ export function useConnectionSetting(key: string, defaultValue: string) {
   }
 
   return {
-    ready: stored?.scope === scope && stored.key === key,
     value:
       stored?.scope === scope && stored.key === key
         ? stored.value
