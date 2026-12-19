@@ -26,7 +26,6 @@ const twMerge = extendTailwindMerge({
           ],
         },
       ],
-      "max-h": ["max-h-transaction-summary"],
       "max-w": ["max-w-viewport-inset"],
       "min-h": ["min-h-app-content"],
       rounded: ["rounded-inherit"],

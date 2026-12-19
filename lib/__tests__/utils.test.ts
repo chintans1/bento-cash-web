@@ -15,7 +15,6 @@ describe("cn design-system overrides", () => {
   it.each([
     ["rounded-inherit", "rounded-lg"],
     ["max-w-viewport-inset", "max-w-sm"],
-    ["max-h-transaction-summary", "max-h-screen"],
     ["min-h-app-content", "min-h-screen"],
     ["ease-expand", "ease-linear"],
     ["tracking-eyebrow", "tracking-wide"],
