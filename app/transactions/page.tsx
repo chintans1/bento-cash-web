@@ -8,11 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useConnectionSetting } from "@/hooks/use-connection-setting";
-import {
-  CategoryPicker,
-  buildCategoryOptions,
-} from "@/components/transactions/category-picker";
+import { buildCategoryOptions } from "@/components/transactions/category-picker";
 import type { AccountFilterOption } from "@/components/transactions/transaction-filters";
 import {
   TransactionRow,
@@ -52,11 +48,7 @@ import {
   PageSidebarHeading,
   PageSidebarLayout,
 } from "@/components/ui/page-sidebar-layout";
-import {
-  ledgerTotals,
-  transferCategoryIds,
-} from "@/lib/lunchmoney/ledger-totals";
-import { ArrowLeftRight, Check, Minus } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 import { MonthSelector } from "@/components/month-selector";
 import {
   comparePendingFirst,
@@ -95,11 +87,6 @@ function parseCategoryFilter(value: string | null): number | null {
   if (value === null) return null;
   const id = Number(value);
   return Number.isSafeInteger(id) ? id : null;
-}
-
-function transferBalance(net: number, currency: string) {
-  const label = net === 0 ? "Balanced" : net > 0 ? "Net in" : "Net out";
-  return `${label} · ${formatCurrency(Math.abs(net), currency, true)}`;
 }
 
 function TransactionsPage() {
@@ -408,36 +395,19 @@ function TransactionsPage() {
     payeeParam !== null ||
     directionParam !== null ||
     throughDate !== null;
-  const transferSetting = useConnectionSetting("transfer_category", "auto");
-  const transferOptions = useMemo(
-    () => [
-      { id: 0, name: "Automatic", group: null },
-      ...catGroups.flatMap(({ groupId, groupName }) =>
-        groupId !== null && groupName
-          ? [{ id: groupId, name: groupName, group: "Group" }]
-          : []
-      ),
-      ...categoryOptions.filter((option) => option.id > 0),
-    ],
-    [categoryOptions, catGroups]
-  );
-  const chosenId = Number(transferSetting.value);
-  const selectedTransfer = categoryMap.get(chosenId);
-  const transferIds = useMemo(
-    () =>
-      transferCategoryIds(catGroups, selectedTransfer ? chosenId : undefined),
-    [catGroups, selectedTransfer, chosenId]
-  );
-  const monthly = useMemo(
-    () => ledgerTotals(transactions, categoryMap, transferIds, false),
-    [transactions, categoryMap, transferIds]
-  );
-  const { matchingSpend, transferCount, transferNet } = useMemo(
+  const matchingSpend = useMemo(
     () =>
       hasFilters
-        ? ledgerTotals(filtered, categoryMap, transferIds, true)
-        : monthly,
-    [filtered, categoryMap, transferIds, hasFilters, monthly]
+        ? filtered.reduce(
+            (sum, tx) =>
+              isPendingPurchase(tx, categoryMap) ||
+              classifyCashFlowTransaction(tx, categoryMap) === "spending"
+                ? sum + tx.to_base
+                : sum,
+            0
+          )
+        : 0,
+    [hasFilters, filtered, categoryMap]
   );
 
   function toggleSort(key: SortKey) {
@@ -606,7 +576,8 @@ function TransactionsPage() {
       <PageSidebarLayout>
         <PageSidebar
           aria-labelledby="transactions-month-summary"
-          className="@page-sidebar/main:sticky @page-sidebar/main:top-page-gap"
+          tabIndex={0}
+          className="focus-visible:outline-ring @page-sidebar/main:sticky @page-sidebar/main:top-page-gap @page-sidebar/main:-m-1 @page-sidebar/main:max-h-month-summary @page-sidebar/main:overflow-y-auto @page-sidebar/main:overscroll-y-contain @page-sidebar/main:p-1"
         >
           <PageSidebarHeading id="transactions-month-summary">
             Month summary
@@ -642,41 +613,7 @@ function TransactionsPage() {
               setReviewFilter("all");
               setCategoryFilter(id);
             }}
-          >
-            {transferSetting.ready && (
-              <div className="mt-3 space-y-1 border-t pt-3 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-1">
-                  <span className="text-muted-foreground">
-                    Posted transfers
-                    {monthly.transferCount > 0 && ` · ${monthly.transferCount}`}
-                  </span>
-                  {monthly.transferCount > 0 ? (
-                    <span className="font-medium tabular-nums">
-                      {transferBalance(monthly.transferNet, primaryCurrency)}
-                    </span>
-                  ) : transferIds.size > 0 ? (
-                    <span>None this month</span>
-                  ) : null}
-                </div>
-                <div className="-mx-2">
-                  <CategoryPicker
-                    ariaLabel="Transfer category"
-                    options={transferOptions}
-                    categoryId={selectedTransfer ? chosenId : 0}
-                    categoryName={
-                      selectedTransfer?.name ??
-                      (transferIds.size
-                        ? "Automatic · Transfer / Transfers"
-                        : "Choose transfer category")
-                    }
-                    onChange={(id) =>
-                      transferSetting.setValue(id ? String(id) : "auto")
-                    }
-                  />
-                </div>
-              </div>
-            )}
-          </MonthSummary>
+          />
         </PageSidebar>
         <section
           aria-label="Transaction list"
@@ -733,22 +670,6 @@ function TransactionsPage() {
               </Button>
             </div>
           )}
-          {hasFilters &&
-            transferSetting.ready &&
-            !loading &&
-            !error &&
-            transferCount > 0 && (
-              <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs tabular-nums">
-                <ArrowLeftRight
-                  className="size-3.5 text-muted-foreground"
-                  aria-hidden
-                />
-                <span>Matching posted transfers · {transferCount}</span>
-                <span className="ml-auto font-medium">
-                  {transferBalance(transferNet, primaryCurrency)}
-                </span>
-              </div>
-            )}
           {/* Table header */}
           <div
             className={cn(
