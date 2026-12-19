@@ -1,4 +1,5 @@
 import {
+  categoryFilterIds,
   classifyCashFlowTransaction,
   isPendingPurchase,
   type CategoryGroupEntry,
@@ -7,7 +8,11 @@ import type { CategoryInfo } from "./categories";
 import type { Transaction } from "./client";
 import { isReportableTransaction } from "./report-comparisons";
 
-export function transferCategoryIds(groups: CategoryGroupEntry[]) {
+export function transferCategoryIds(
+  groups: CategoryGroupEntry[],
+  selectedId?: number
+) {
+  if (selectedId !== undefined) return categoryFilterIds(groups, selectedId);
   const ids = new Set<number>();
   const matches = (name: string) => /^transfers?$/i.test(name.trim());
   for (const { groupName, groupId, items } of groups) {

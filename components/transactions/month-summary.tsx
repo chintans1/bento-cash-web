@@ -88,6 +88,7 @@ function CategoryBreakdown({
 }
 
 export function MonthSummary({
+  children,
   year,
   month,
   comparisonKey,
@@ -101,6 +102,7 @@ export function MonthSummary({
   selectedCategoryId,
   onCategorySelect,
 }: {
+  children: React.ReactNode;
   pendingSelected: boolean;
   onPendingSelect: () => void;
   year: number;
@@ -197,6 +199,7 @@ export function MonthSummary({
                     </button>
                   </div>
                 )}
+                {children}
                 <SpendingComparison
                   key={comparisonKey}
                   year={year}
