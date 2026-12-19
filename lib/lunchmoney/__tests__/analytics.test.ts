@@ -1,3 +1,4 @@
+import { ledgerTotals, transferCategoryIds } from "../ledger-totals";
 import { describe, it, expect } from "vitest";
 import { spendingComparisonPeriod } from "../../date-utils";
 import type { Transaction, Category, CategoriesResponse } from "../client";
@@ -944,5 +945,44 @@ describe("largestSpendingChanges", () => {
       { id: 2, delta: -40 },
     ]);
     expect(largestSpendingChanges(current, [category(2, 15)], 0)).toEqual([]);
+  });
+});
+
+describe("ledger transfer totals", () => {
+  const ids = transferCategoryIds([
+    {
+      groupId: 1,
+      groupName: "Transfers",
+      items: [{ id: 2, name: "Card payment" }],
+    },
+    {
+      groupId: null,
+      groupName: null,
+      items: [
+        { id: 3, name: "transfer" },
+        { id: 4, name: "Transfer fee" },
+      ],
+    },
+  ]);
+  const totals = (...rows: Transaction[]) =>
+    ledgerTotals(rows, new Map(), ids, false);
+  it("nets posted group and standalone transfers in base currency", () => {
+    expect(
+      totals(
+        makeTx({ category_id: 2, amount: "10", to_base: 0.3 }),
+        makeTx({ category_id: 3, amount: "-0.1" }),
+        makeTx({ category_id: 1, amount: "-0.2" }),
+        makeTx({ category_id: 4, amount: "5" }),
+        makeTx({ category_id: 2, amount: "6", is_pending: true })
+      )
+    ).toMatchObject({ transferCount: 3, transferNet: 0 });
+  });
+  it("shows the direction of an unmatched cent", () => {
+    expect(totals(makeTx({ category_id: 2, amount: "0.01" })).transferNet).toBe(
+      -0.01
+    );
+    expect(
+      totals(makeTx({ category_id: 2, amount: "-0.01" })).transferNet
+    ).toBe(0.01);
   });
 });
