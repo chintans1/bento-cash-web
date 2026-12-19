@@ -48,7 +48,11 @@ import {
   PageSidebarHeading,
   PageSidebarLayout,
 } from "@/components/ui/page-sidebar-layout";
-import { Check, Minus } from "lucide-react";
+import {
+  ledgerTotals,
+  transferCategoryIds,
+} from "@/lib/lunchmoney/ledger-totals";
+import { ArrowLeftRight, Check, Minus } from "lucide-react";
 import { MonthSelector } from "@/components/month-selector";
 import {
   comparePendingFirst,
@@ -395,19 +399,13 @@ function TransactionsPage() {
     payeeParam !== null ||
     directionParam !== null ||
     throughDate !== null;
-  const matchingSpend = useMemo(
-    () =>
-      hasFilters
-        ? filtered.reduce(
-            (sum, tx) =>
-              isPendingPurchase(tx, categoryMap) ||
-              classifyCashFlowTransaction(tx, categoryMap) === "spending"
-                ? sum + tx.to_base
-                : sum,
-            0
-          )
-        : 0,
-    [hasFilters, filtered, categoryMap]
+  const transferIds = useMemo(
+    () => transferCategoryIds(catGroups),
+    [catGroups]
+  );
+  const { matchingSpend, transferCount, transferNet } = useMemo(
+    () => ledgerTotals(filtered, categoryMap, transferIds, hasFilters),
+    [filtered, categoryMap, transferIds, hasFilters]
   );
 
   function toggleSort(key: SortKey) {
@@ -667,6 +665,26 @@ function TransactionsPage() {
                   ? "Clear filter"
                   : "Clear report filter"}
               </Button>
+            </div>
+          )}
+          {!loading && !error && transferCount > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs tabular-nums">
+              <ArrowLeftRight
+                className="size-3.5 text-muted-foreground"
+                aria-hidden
+              />
+              <span>
+                {hasFilters ? "Matching posted transfers" : "Posted transfers"}{" "}
+                · {transferCount}
+              </span>
+              <span className="ml-auto font-medium">
+                {transferNet === 0
+                  ? "Balanced"
+                  : transferNet > 0
+                    ? "Net in"
+                    : "Net out"}{" "}
+                · {formatCurrency(Math.abs(transferNet), primaryCurrency, true)}
+              </span>
             </div>
           )}
           {/* Table header */}
