@@ -387,7 +387,7 @@ export function BudgetFlow({
     <PageSidebarLayout>
       <PageSidebar
         aria-labelledby="salary-month-summary"
-        className="contents @page-sidebar/main:sticky @page-sidebar/main:top-page-gap @page-sidebar/main:-m-1 @page-sidebar/main:block @page-sidebar/main:max-h-transaction-summary @page-sidebar/main:space-y-page-gap @page-sidebar/main:overflow-y-auto @page-sidebar/main:overscroll-contain @page-sidebar/main:p-1"
+        className="contents @page-sidebar/main:block @page-sidebar/main:space-y-page-gap"
       >
         <section className="order-first min-w-0">
           <PageSidebarHeading

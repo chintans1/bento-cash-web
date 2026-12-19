@@ -574,11 +574,7 @@ function TransactionsPage() {
       />
 
       <PageSidebarLayout>
-        <PageSidebar
-          aria-labelledby="transactions-month-summary"
-          tabIndex={0}
-          className="focus-visible:outline-ring @page-sidebar/main:sticky @page-sidebar/main:top-page-gap @page-sidebar/main:-m-1 @page-sidebar/main:max-h-month-summary @page-sidebar/main:overflow-y-auto @page-sidebar/main:overscroll-y-contain @page-sidebar/main:p-1"
-        >
+        <PageSidebar aria-labelledby="transactions-month-summary">
           <PageSidebarHeading id="transactions-month-summary">
             Month summary
           </PageSidebarHeading>
