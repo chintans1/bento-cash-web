@@ -949,7 +949,7 @@ describe("largestSpendingChanges", () => {
 });
 
 describe("ledger transfer totals", () => {
-  const ids = transferCategoryIds([
+  const groups = [
     {
       groupId: 1,
       groupName: "Transfers",
@@ -963,7 +963,13 @@ describe("ledger transfer totals", () => {
         { id: 4, name: "Transfer fee" },
       ],
     },
-  ]);
+  ];
+  const ids = transferCategoryIds(groups);
+  it("uses only the selected category or group instead of automatic matches", () => {
+    expect(transferCategoryIds(groups, 4)).toEqual(new Set([4]));
+    expect(transferCategoryIds(groups, 1)).toEqual(new Set([1, 2]));
+    expect(transferCategoryIds(groups, 2)).toEqual(new Set([2]));
+  });
   const totals = (...rows: Transaction[]) =>
     ledgerTotals(rows, new Map(), ids, false);
   it("nets posted group and standalone transfers in base currency", () => {
