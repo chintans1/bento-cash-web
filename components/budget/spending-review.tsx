@@ -122,13 +122,14 @@ export function SpendingReview({
           <SheetTitle>{category.label}</SheetTitle>
           <SheetDescription aria-live="polite">
             {pending > 0 ? (
-              `${money(total)} posted · ${money(pending)} pending`
+              `${money(total)} posted, ${money(pending)} pending`
             ) : (
               <>
                 {transactions.length} {showSchedule && "posted "}
                 {transactions.length === 1
                   ? "transaction"
-                  : "transactions"} · {money(total)}
+                  : "transactions"}{" "}
+                totaling {money(total)}
               </>
             )}
           </SheetDescription>

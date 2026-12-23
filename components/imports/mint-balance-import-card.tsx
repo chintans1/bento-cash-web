@@ -237,7 +237,7 @@ export function MintBalanceImportCard({
                     Choose Mint trends CSV
                   </span>
                   <span className="mt-1 text-xs text-pretty text-muted-foreground">
-                    DATES, Assets, Debts, NET · up to 2 MB
+                    DATES, Assets, Debts, NET (up to 2 MB)
                   </span>
                 </label>
               )}

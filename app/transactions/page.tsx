@@ -215,7 +215,7 @@ function TransactionsPage() {
       if (!byId.has(id)) {
         byId.set(id, {
           id,
-          name: `Unavailable account · ${id.replace("-", " ")}`,
+          name: `Unavailable account ${id.replace("-", " ")}`,
         });
       }
     }
@@ -657,7 +657,7 @@ function TransactionsPage() {
                     : null,
                 ]
                   .filter(Boolean)
-                  .join(" · ")}
+                  .join(", ")}
               </span>
               <Button size="xs" variant="ghost" onClick={clearReportFilter}>
                 {directionParam === "pending-spending"

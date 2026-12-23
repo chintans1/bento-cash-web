@@ -18,10 +18,12 @@ import {
 } from "@/components/ui/page-sidebar-layout";
 import { SummaryCard, SummaryAmount } from "@/components/ui/summary-card";
 import {
-  TransactionSort,
-  type SortKey,
-  type SortDir,
-} from "@/components/transactions/transaction-sort";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Calendar as DateGrid,
   CalendarDayButton,
@@ -199,10 +201,7 @@ function Calendar() {
     data: CalendarData | null;
   }>();
   const [filter, setFilter] = useState<string>();
-  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({
-    key: "date",
-    dir: "asc",
-  });
+  const [dueFirst, setDueFirst] = useState(true);
   const sheet = useRef<HTMLDivElement>(null);
   const previous = useRef(period);
   useEffect(() => {
@@ -264,18 +263,8 @@ function Calendar() {
       group.rows.push(row);
       group.total += row.amount;
     }
-    for (const group of [due, paid]) {
-      if (sort.key === "date" && sort.dir === "asc") continue;
-      group.rows.sort((a, b) => {
-        const order =
-          sort.key === "amount"
-            ? a.amount - b.amount
-            : a[sort.key].localeCompare(b[sort.key]);
-        return sort.dir === "asc" ? order : -order;
-      });
-    }
     return { due, paid };
-  }, [data, selected, sort]);
+  }, [data, selected]);
   const first = new Date(year, month - 1, 1);
   const busy = loading || data === undefined;
   const failed = error || data === null;
@@ -358,7 +347,7 @@ function Calendar() {
               </div>
             </SummaryCard>
           </PageSidebar>
-          <section className="@container/ledger min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1">
+          <section className="min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1">
             {failed ? (
               <ErrorState
                 title="Couldn’t load recurring expenses"
@@ -372,7 +361,7 @@ function Calendar() {
               <Skeleton className="h-48 rounded-2xl" />
             ) : (
               <>
-                <div className="mb-panel-row flex items-center gap-2">
+                <div className="mb-panel-row flex min-h-8 items-center gap-2">
                   <h2 className="mr-auto text-sm font-semibold">
                     {selected
                       ? format(new Date(selected + "T12:00:00"), "MMMM d")
@@ -387,14 +376,29 @@ function Calendar() {
                       All dates
                     </Button>
                   )}
-                  <div className="w-8 @lg/ledger:w-44">
-                    <TransactionSort
-                      label="Sort recurring expenses"
-                      sortKey={sort.key}
-                      sortDir={sort.dir}
-                      onSortChange={(key, dir) => setSort({ key, dir })}
-                    />
-                  </div>
+                  {groups.due.rows.length > 0 &&
+                    groups.paid.rows.length > 0 && (
+                      <Select
+                        value={dueFirst ? "first" : "last"}
+                        onValueChange={(value) => {
+                          if (value) setDueFirst(value === "first");
+                        }}
+                      >
+                        <SelectTrigger
+                          size="sm"
+                          aria-label="Payment order"
+                          className="w-28"
+                        >
+                          <SelectValue>
+                            {() => (dueFirst ? "Due first" : "Due last")}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent alignItemWithTrigger={false} align="end">
+                          <SelectItem value="first">Due first</SelectItem>
+                          <SelectItem value="last">Due last</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
                 </div>
                 <div key={selected ?? period} className="grid gap-page-gap">
                   {!data.rows.length && (
@@ -404,17 +408,20 @@ function Calendar() {
                       </CardContent>
                     </Card>
                   )}
-                  <PaymentGroup
-                    title={past ? "Unconfirmed" : "Due"}
-                    {...groups.due}
-                    currency={primaryCurrency}
-                    flagBefore={past ? undefined : today}
-                  />
-                  <PaymentGroup
-                    title="Paid"
-                    {...groups.paid}
-                    currency={primaryCurrency}
-                  />
+                  {(dueFirst
+                    ? (["due", "paid"] as const)
+                    : (["paid", "due"] as const)
+                  ).map((key) => (
+                    <PaymentGroup
+                      key={key}
+                      title={
+                        key === "paid" ? "Paid" : past ? "Unconfirmed" : "Due"
+                      }
+                      {...groups[key]}
+                      currency={primaryCurrency}
+                      flagBefore={key === "due" && !past ? today : undefined}
+                    />
+                  ))}
                 </div>
               </>
             )}

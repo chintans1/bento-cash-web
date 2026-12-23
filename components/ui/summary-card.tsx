@@ -66,16 +66,7 @@ export function SummaryTotals({
               index === 1 && "border-l border-border pl-4"
             )}
           >
-            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "size-1.5 shrink-0 rounded-full",
-                  index === 0 ? "bg-positive" : "bg-negative"
-                )}
-              />
-              {label}
-            </dt>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="mt-1.5 text-base font-medium wrap-anywhere tabular-nums">
               {formatCurrency(amount, primaryCurrency, true)}
             </dd>

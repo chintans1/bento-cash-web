@@ -154,7 +154,7 @@ function AccountBalanceHistory({
           )}
           <details open={points.length === 1} className="text-xs">
             <summary className="cursor-pointer rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-ring">
-              Monthly balances · {points.length}
+              Monthly balances ({points.length})
             </summary>
             <ul className="mt-1 divide-y divide-border">
               {points.toReversed().map((entry) => (
@@ -164,7 +164,7 @@ function AccountBalanceHistory({
                 >
                   <span className="text-muted-foreground">
                     {monthLabel(entry.month)}
-                    {entry.type === "current" && " · Current"}
+                    {entry.type === "current" && " (current)"}
                   </span>
                   <span className="text-right font-medium tabular-nums">
                     {formatCurrency(
@@ -316,7 +316,7 @@ export function AccountDetailSheet({
     mask && `Ending in ${mask}`,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
   const nativeBalance = Number.isFinite(account.balance)
     ? formatCurrency(account.balance, account.currency, true)
     : null;

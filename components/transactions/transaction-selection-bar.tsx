@@ -39,7 +39,7 @@ export function TransactionSelectionBar({
         {selectedCount} selected
         {hiddenCount > 0 && (
           <span className="ml-1.5 text-xs text-background/75">
-            · {hiddenCount} hidden
+            ({hiddenCount} hidden)
           </span>
         )}
       </span>

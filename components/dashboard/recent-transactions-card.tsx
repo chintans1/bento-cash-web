@@ -99,7 +99,7 @@ export function RecentTransactionsCard({
                       )}
                     </div>
                     <p className="truncate text-(length:--text-caption) text-muted-foreground">
-                      {formatShortDate(tx.date)} ·{" "}
+                      <span className="mr-2">{formatShortDate(tx.date)}</span>
                       <span className={cn(isUncategorized && "text-cat-3")}>
                         {categoryName}
                       </span>

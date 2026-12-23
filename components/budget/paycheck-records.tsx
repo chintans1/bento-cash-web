@@ -124,8 +124,8 @@ export function PaycheckRecords({
               className="flex flex-wrap items-center justify-between gap-2 py-1"
             >
               <span className="text-sm tabular-nums">
-                {formatShortDate(check.date)} · {check.date.slice(0, 4)} ·{" "}
-                {money(paycheckNet(check))} net
+                {formatShortDate(check.date)}, {check.date.slice(0, 4)} (
+                {money(paycheckNet(check))} net)
               </span>
               <span className="flex gap-1">
                 <Button

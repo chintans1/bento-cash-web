@@ -283,7 +283,7 @@ function BudgetWorkspace({
       ) : !configured ? (
         <Card>
           <CardHeader>
-            <CardTitle>Set up your paycheck</CardTitle>
+            <CardTitle>Paycheck</CardTitle>
             <CardDescription>
               Add your salary and pay schedule to compare take-home pay with
               budgeted and posted spending.

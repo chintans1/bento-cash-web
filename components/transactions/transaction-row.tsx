@@ -293,7 +293,7 @@ export const TransactionRow = memo(function TransactionRow({
           ) : structurallyLocked ? (
             <span
               className="flex size-8 items-center justify-center"
-              title={reviewed ? "Reviewed · read-only" : "Read-only"}
+              title={reviewed ? "Reviewed (read-only)" : "Read-only"}
             >
               {reviewed ? (
                 <Check aria-hidden="true" className="size-3.5 text-positive" />

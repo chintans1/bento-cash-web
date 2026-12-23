@@ -110,7 +110,7 @@ function MonthlyDetails({
                 >
                   {money(m.saved)}
                   {m.savingsRate !== null
-                    ? " · " + m.savingsRate.toFixed(1) + "%"
+                    ? " (" + m.savingsRate.toFixed(1) + "%)"
                     : ""}
                 </span>
               </span>
@@ -544,9 +544,7 @@ function PeriodReport({
               <p className="mt-1 text-xs text-muted-foreground">
                 {amountChange(cash ? savedChange : comparison, currency)}
                 {cash && income > 0 && (
-                  <span className="@2xl/main:hidden">
-                    {" · "}
-                    <span className="inline-block size-2 rounded-full bg-foreground" />{" "}
+                  <span className="block @2xl/main:hidden">
                     {rate} savings rate
                   </span>
                 )}

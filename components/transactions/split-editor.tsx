@@ -419,7 +419,7 @@ export function SplitEditor({
               </SheetTitle>
               <SheetDescription className="mt-1 text-sm text-muted-foreground">
                 {parent
-                  ? `${formatShortDate(parent.date)} · ${formatCurrency(Math.abs(Number(parent.amount)), parent.currency, "precise")} · ${credit ? "Credit" : "Debit"}`
+                  ? `${formatShortDate(parent.date)}, ${formatCurrency(Math.abs(Number(parent.amount)), parent.currency, "precise")} ${credit ? "credit" : "debit"}`
                   : "Loading transaction"}
               </SheetDescription>
             </div>

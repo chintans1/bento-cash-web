@@ -54,7 +54,7 @@ function ActivityRow({
           <div className="min-w-0 flex-1">
             <span className="block font-medium wrap-break-word">{payee}</span>
             <span className="mt-0.5 block text-xs text-muted-foreground">
-              {detailDate(tx.date)} · {category ?? "Uncategorized"}
+              {detailDate(tx.date)}, {category ?? "Uncategorized"}
             </span>
           </div>
           <div className="shrink-0 text-right">
@@ -137,8 +137,8 @@ function ActivityRow({
               {tx.files?.map((file, index) => (
                 <li key={file.id ?? index}>
                   {file.name ?? "Attachment"}
-                  {file.size != null ? ` · ${file.size} KB` : ""}
-                  {file.notes ? ` · ${file.notes}` : ""}
+                  {file.size != null ? ` (${file.size} KB)` : ""}
+                  {file.notes ? `, ${file.notes}` : ""}
                 </li>
               ))}
             </ul>

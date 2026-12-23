@@ -433,7 +433,9 @@ export function TransactionEditor({
                   {draft.payee || transaction.original_name || "Transaction"}
                 </p>
                 <SheetDescription className="mt-1 text-sm text-muted-foreground tabular-nums">
-                  {detailDate(draft.date) ?? "Date needed"} ·{" "}
+                  <span className="mr-2">
+                    {detailDate(draft.date) ?? "Date needed"}
+                  </span>
                   <span
                     className={
                       draft.categoryId == null
@@ -450,11 +452,10 @@ export function TransactionEditor({
               Source:{" "}
               {(transaction.source && sourceLabels[transaction.source]) ??
                 "Unknown"}
-              {merchantContext.length > 0 &&
-                ` · ${merchantContext.join(" · ")}`}
+              {merchantContext.length > 0 && `, ${merchantContext.join(", ")}`}
               {plaid.website && (
                 <>
-                  {" · "}
+                  {" "}
                   <a
                     href={plaid.website.href}
                     target="_blank"
@@ -642,7 +643,7 @@ export function TransactionEditor({
                     Authorized {detailDate(plaid.authorizedDate)}
                     {plaid.postedDate &&
                       plaid.postedDate !== plaid.authorizedDate &&
-                      ` · Posted ${detailDate(plaid.postedDate)}`}
+                      ` (posted ${detailDate(plaid.postedDate)})`}
                   </FieldDescription>
                 )}
               </Field>

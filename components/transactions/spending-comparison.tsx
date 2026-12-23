@@ -135,8 +135,8 @@ export function SpendingComparison({
         {days !== null &&
           currentSpend !== monthlySpend &&
           ` (${formatCurrency(currentSpend, primaryCurrency, true)})`}{" "}
-        vs. {periodLabel(previousYear, previousMonth)} ·{" "}
-        {formatCurrency(previousSpend, primaryCurrency, true)} previously
+        vs. {periodLabel(previousYear, previousMonth)} (
+        {formatCurrency(previousSpend, primaryCurrency, true)})
       </p>
       {changes.length > 0 && (
         <div className="mt-3 text-xs">
