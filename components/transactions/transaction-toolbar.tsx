@@ -1,17 +1,10 @@
 "use client";
 
 import type { RefObject } from "react";
-import { ArrowDownUp } from "lucide-react";
+
 import { Kbd } from "@/components/ui/kbd";
 import { SearchField } from "@/components/ui/search-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { ReviewFilter } from "@/lib/lunchmoney/transaction-state";
 import type { CategoryOption } from "./category-picker";
 import {
@@ -19,17 +12,12 @@ import {
   type AccountFilterOption,
 } from "./transaction-filters";
 
-export type SortKey = "date" | "amount" | "payee";
-export type SortDir = "asc" | "desc";
-
-const SORT_LABELS: Record<string, string> = {
-  "date-desc": "Newest first",
-  "date-asc": "Oldest first",
-  "amount-desc": "Amount: high to low",
-  "amount-asc": "Amount: low to high",
-  "payee-asc": "Name: A to Z",
-  "payee-desc": "Name: Z to A",
-};
+import {
+  TransactionSort,
+  type SortDir,
+  type SortKey,
+} from "./transaction-sort";
+export type { SortDir, SortKey } from "./transaction-sort";
 
 /** Filter, search, and mobile sort toolbar above the transactions table. */
 export function TransactionToolbar({
@@ -124,38 +112,12 @@ export function TransactionToolbar({
       />
 
       <div className="order-4 min-w-0 @xl/ledger:hidden">
-        <Select
-          value={`${sortKey}-${sortDir}`}
-          onValueChange={(value) => {
-            if (!value) return;
-            const [key, direction] = value.split("-");
-            onSortChange(key as SortKey, direction as SortDir);
-          }}
-        >
-          <SelectTrigger
-            aria-label="Sort transactions"
-            size="sm"
-            title="Sort transactions"
-            className="w-8 justify-center p-0 @lg/ledger:w-full @lg/ledger:justify-between @lg/ledger:px-2.5 @lg/ledger:text-xs [&>svg:last-child]:hidden @lg/ledger:[&>svg:last-child]:block"
-          >
-            <span className="text-muted-foreground @lg/ledger:hidden">
-              <ArrowDownUp aria-hidden="true" className="size-3.5" />
-            </span>
-            <span className="hidden @lg/ledger:block">
-              <SelectValue>
-                {(value: string) => SORT_LABELS[value] ?? "Newest first"}
-              </SelectValue>
-            </span>
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false} align="end">
-            <SelectItem value="date-desc">Newest first</SelectItem>
-            <SelectItem value="date-asc">Oldest first</SelectItem>
-            <SelectItem value="amount-desc">Amount: high to low</SelectItem>
-            <SelectItem value="amount-asc">Amount: low to high</SelectItem>
-            <SelectItem value="payee-asc">Name: A to Z</SelectItem>
-            <SelectItem value="payee-desc">Name: Z to A</SelectItem>
-          </SelectContent>
-        </Select>
+        <TransactionSort
+          label="Sort transactions"
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSortChange={onSortChange}
+        />
       </div>
     </div>
   );

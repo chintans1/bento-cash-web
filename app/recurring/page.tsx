@@ -10,20 +10,24 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { MonthSelector } from "@/components/month-selector";
+import {
+  PageSidebarLayout,
+  PageSidebar,
+  PageSidebarHeading,
+} from "@/components/ui/page-sidebar-layout";
+import { SummaryCard, SummaryAmount } from "@/components/ui/summary-card";
+import {
+  TransactionSort,
+  type SortKey,
+  type SortDir,
+} from "@/components/transactions/transaction-sort";
 import {
   Calendar as DateGrid,
   CalendarDayButton,
 } from "@/components/ui/calendar";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { format } from "date-fns";
 import { ConnectionPrompt } from "@/components/connection-prompt";
@@ -98,9 +102,7 @@ function BillDay(props: ComponentProps<typeof CalendarDayButton>) {
       aria-label={`${format(date, "MMMM d")}, ${group.map((r) => r.payee).join(", ")}`}
     >
       <span className="relative flex">
-        <span className={n % 2 ? "rotate-6" : "-rotate-6"}>
-          <Merchant row={row} />
-        </span>
+        <Merchant row={row} />
         {group.length > 1 && (
           <Badge className="absolute -top-1.5 -left-1.5 h-4 px-1 calendar-badge">
             +{group.length - 1}
@@ -114,6 +116,69 @@ function BillDay(props: ComponentProps<typeof CalendarDayButton>) {
         </Badge>
       </span>
     </CalendarDayButton>
+  );
+}
+
+function PaymentGroup({
+  title,
+  rows,
+  total,
+  currency,
+  flagBefore,
+}: {
+  title: string;
+  rows: Row[];
+  total: number;
+  currency: string;
+  flagBefore?: string;
+}) {
+  const [limit, setLimit] = useState(30);
+  if (!rows.length) return null;
+  return (
+    <Card className="gap-0">
+      <CardHeader className="flex items-center justify-between gap-3 pb-panel-row">
+        <CardTitle>
+          <h3>{title}</h3>
+        </CardTitle>
+        <span className="font-heading text-base font-semibold tabular-nums">
+          {formatCurrency(total, currency, true)}
+        </span>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y border-t">
+          {rows.slice(0, limit).map((row) => (
+            <li
+              key={row.key}
+              className="flex items-center gap-3 py-3 last:pb-0"
+            >
+              <Merchant row={row} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{row.payee}</p>
+                <p className="text-xs text-muted-foreground">
+                  {format(new Date(row.date + "T12:00:00"), "EEEE, MMM d")}
+                </p>
+              </div>
+              {flagBefore && row.date < flagBefore && (
+                <Badge variant="secondary">Unconfirmed</Badge>
+              )}
+              <span className="font-medium tabular-nums">
+                {formatCurrency(row.amount, currency, true)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {limit < rows.length && (
+          <Button
+            className="mt-panel-row"
+            variant="secondary"
+            size="sm"
+            onClick={() => setLimit((l) => l + 30)}
+          >
+            Show more
+          </Button>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -134,8 +199,10 @@ function Calendar() {
     data: CalendarData | null;
   }>();
   const [filter, setFilter] = useState<string>();
-  const [sort, setSort] = useState("due");
-  const [limit, setLimit] = useState(30);
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({
+    key: "date",
+    dir: "asc",
+  });
   const sheet = useRef<HTMLDivElement>(null);
   const previous = useRef(period);
   useEffect(() => {
@@ -188,134 +255,110 @@ function Calendar() {
   }, [period, year, month, attempt, current, today, future]);
   const data = result?.period === period ? result.data : undefined;
   const selected = filter?.startsWith(period) ? filter : undefined;
-  const rows = useMemo(() => {
-    const list = (selected ? data?.days.get(selected) : data?.rows) ?? [];
-    if (sort === "amount") return [...list].sort((a, b) => b.amount - a.amount);
-    if (sort === "due")
-      return [...list].sort((a, b) => Number(a.paid) - Number(b.paid));
-    return list;
+  const groups = useMemo(() => {
+    const due = { rows: [] as Row[], total: 0 };
+    const paid = { rows: [] as Row[], total: 0 };
+    const list = selected ? data?.days.get(selected) : data?.rows;
+    for (const row of list ?? []) {
+      const group = row.paid ? paid : due;
+      group.rows.push(row);
+      group.total += row.amount;
+    }
+    for (const group of [due, paid]) {
+      if (sort.key === "date" && sort.dir === "asc") continue;
+      group.rows.sort((a, b) => {
+        const order =
+          sort.key === "amount"
+            ? a.amount - b.amount
+            : a[sort.key].localeCompare(b[sort.key]);
+        return sort.dir === "asc" ? order : -order;
+      });
+    }
+    return { due, paid };
   }, [data, selected, sort]);
   const first = new Date(year, month - 1, 1);
-  const money = (amount: number) =>
-    formatCurrency(amount, primaryCurrency, true);
   const busy = loading || data === undefined;
   const failed = error || data === null;
   function navigate(action: () => void) {
     setFilter(undefined);
-    setLimit(30);
+
     action();
   }
   return (
     <div>
-      <PageHeader title="Recurring" />
+      <PageHeader
+        title="Recurring"
+        actions={
+          <MonthSelector
+            {...nav}
+            allowFuture
+            refreshing={nav.pending || (!failed && busy)}
+            onPrev={() => navigate(nav.onPrev)}
+            onNext={() => navigate(nav.onNext)}
+            onToday={() => navigate(nav.onToday)}
+          />
+        }
+      />
       <Schedule.Provider value={data ?? undefined}>
-        <div className="mx-auto max-w-md lg:grid lg:max-w-5xl lg:grid-cols-2 lg:items-start lg:gap-12">
-          <div>
-            <div
-              className="mb-9 grid min-h-24 place-content-center gap-2 text-center"
-              aria-live="polite"
+        <PageSidebarLayout>
+          <PageSidebar aria-labelledby="recurring-summary">
+            <PageSidebarHeading
+              id="recurring-summary"
+              className="@page-sidebar/main:min-h-8"
             >
+              Month summary
+            </PageSidebarHeading>
+            <SummaryCard>
               {failed ? null : busy ? (
                 <Skeleton className="h-16 w-48" />
               ) : (
-                <>
-                  <p className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
-                    {money(past ? data.paidTotal : data.remaining)}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {past
-                      ? `Paid in ${name} · ${money(data.remaining)} unconfirmed`
+                <SummaryAmount
+                  label={
+                    past
+                      ? `Paid in ${name}`
                       : future
                         ? `Due in ${name}`
-                        : "Remaining this month"}
-                  </p>
-                </>
-              )}
-            </div>
-            <Card className="relative gap-0 overflow-visible rounded-3xl px-2 pt-4 pb-5 calendar-stack sm:px-4">
-              <div
-                aria-hidden
-                className="absolute inset-x-6 -top-2.5 flex justify-between"
-              >
-                {Array.from({ length: 12 }, (_, i) => (
-                  <span
-                    key={i}
-                    className="h-5 w-1.5 rounded-full bg-linear-to-r from-ring via-white to-muted-foreground shadow-sm"
-                  />
-                ))}
-              </div>
-              <div className="mb-2 flex items-center px-1">
-                <h2
-                  aria-live="polite"
-                  className="mr-auto text-lg font-semibold"
-                >
-                  {name}{" "}
-                  <span className="font-normal text-muted-foreground">
-                    {year}
-                  </span>
-                </h2>
-                {period !== current && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate(nav.onToday)}
-                  >
-                    Today
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon-lg"
-                  aria-label="Previous month"
-                  disabled={nav.pending || period === "2000-01"}
-                  onClick={() => navigate(nav.onPrev)}
-                >
-                  <ChevronLeft />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-lg"
-                  aria-label="Next month"
-                  disabled={nav.pending || period === "2100-12"}
-                  onClick={() => navigate(nav.onNext)}
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
-              <div ref={sheet} className="origin-top">
-                <DateGrid
-                  mode="single"
-                  hideNavigation
-                  disableNavigation
-                  month={first}
-                  weekStartsOn={1}
-                  className="w-full bg-transparent p-0"
-                  classNames={{
-                    root: "w-full",
-                    month_caption: "hidden",
-                    week: "flex w-full",
-                    day: "group/day flex flex-1 items-center justify-center p-0",
-                    day_button:
-                      "h-12 aspect-auto rounded-xl text-sm disabled:opacity-100 [&>span]:opacity-100 sm:h-14",
-                    disabled: "",
-                    outside: "text-muted-foreground/50",
-                    today: "rounded-xl bg-muted font-bold",
-                  }}
-                  formatters={{ formatWeekdayName: (d) => format(d, "EEE") }}
-                  components={{ DayButton: BillDay }}
-                  disabled={(d) => !data?.days.has(format(d, "yyyy-MM-dd"))}
-                  selected={
-                    selected ? new Date(selected + "T12:00:00") : undefined
+                        : "Remaining this month"
                   }
-                  onSelect={(d) => {
-                    setFilter(d ? format(d, "yyyy-MM-dd") : undefined);
-                    setLimit(30);
-                  }}
+                  amount={past ? data.paidTotal : data.remaining}
+                  primaryCurrency={primaryCurrency}
                 />
+              )}
+              <div className="mt-panel border-t pt-panel">
+                <div ref={sheet} className="origin-top">
+                  <DateGrid
+                    mode="single"
+                    hideNavigation
+                    disableNavigation
+                    month={first}
+                    weekStartsOn={1}
+                    className="w-full bg-transparent p-0"
+                    classNames={{
+                      root: "w-full",
+                      month_caption: "hidden",
+                      week: "flex w-full",
+                      day: "group/day flex flex-1 items-center justify-center p-0",
+                      day_button:
+                        "h-12 aspect-auto rounded-xl text-sm disabled:opacity-100 [&>span]:opacity-100",
+                      disabled: "",
+                      outside: "text-muted-foreground/50",
+                      today: "rounded-xl bg-muted font-bold",
+                    }}
+                    formatters={{ formatWeekdayName: (d) => format(d, "EEE") }}
+                    components={{ DayButton: BillDay }}
+                    disabled={(d) => !data?.days.has(format(d, "yyyy-MM-dd"))}
+                    selected={
+                      selected ? new Date(selected + "T12:00:00") : undefined
+                    }
+                    onSelect={(d) => {
+                      setFilter(d ? format(d, "yyyy-MM-dd") : undefined);
+                    }}
+                  />
+                </div>
               </div>
-            </Card>
-          </div>
-          <section className="mt-10 lg:mt-4">
+            </SummaryCard>
+          </PageSidebar>
+          <section className="@container/ledger min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1">
             {failed ? (
               <ErrorState
                 title="Couldn’t load recurring expenses"
@@ -326,18 +369,14 @@ function Calendar() {
                 }}
               />
             ) : busy ? (
-              <Skeleton className="h-48 rounded-3xl" />
+              <Skeleton className="h-48 rounded-2xl" />
             ) : (
               <>
-                <div className="mb-3 flex items-center gap-2">
-                  <h2 className="mr-auto text-lg font-semibold">
+                <div className="mb-panel-row flex items-center gap-2">
+                  <h2 className="mr-auto text-sm font-semibold">
                     {selected
-                      ? format(new Date(selected + "T12:00:00"), "MMM d")
-                      : past
-                        ? "Payment history"
-                        : future
-                          ? "Upcoming"
-                          : "This month"}
+                      ? format(new Date(selected + "T12:00:00"), "MMMM d")
+                      : "Payments"}
                   </h2>
                   {selected && (
                     <Button
@@ -348,81 +387,39 @@ function Calendar() {
                       All dates
                     </Button>
                   )}
-                  <Select
-                    value={sort}
-                    onValueChange={(value) => {
-                      if (value) setSort(value);
-                    }}
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      aria-label="Sort recurring expenses"
-                      className="rounded-full bg-muted"
-                    >
-                      <SelectValue>
-                        {() =>
-                          sort === "amount"
-                            ? "By amount"
-                            : sort === "due"
-                              ? "Due first"
-                              : "By date"
-                        }
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="due">Due first</SelectItem>
-                      <SelectItem value="date">By date</SelectItem>
-                      <SelectItem value="amount">By amount</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="w-8 @lg/ledger:w-44">
+                    <TransactionSort
+                      label="Sort recurring expenses"
+                      sortKey={sort.key}
+                      sortDir={sort.dir}
+                      onSortChange={(key, dir) => setSort({ key, dir })}
+                    />
+                  </div>
                 </div>
-                {!rows.length && (
-                  <p className="text-sm text-muted-foreground">
-                    No recurring expenses for {name}.
-                  </p>
-                )}
-                <ul>
-                  {rows.slice(0, limit).map((row) => (
-                    <li
-                      key={row.key}
-                      className="flex items-center gap-3 py-2.5"
-                    >
-                      <Merchant row={row} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
-                          {row.payee}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {format(
-                            new Date(row.date + "T12:00:00"),
-                            "EEEE, MMM d"
-                          )}{" "}
-                          ·{" "}
-                          {row.paid
-                            ? "Paid"
-                            : past || row.date < today
-                              ? "Unconfirmed"
-                              : "Due"}
-                        </p>
-                      </div>
-                      <span className="text-sm font-medium tabular-nums">
-                        {money(row.amount)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {limit < rows.length && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => setLimit((l) => l + 30)}
-                  >
-                    Show more
-                  </Button>
-                )}
+                <div key={selected ?? period} className="grid gap-page-gap">
+                  {!data.rows.length && (
+                    <Card>
+                      <CardContent className="text-muted-foreground">
+                        No recurring expenses in {name}.
+                      </CardContent>
+                    </Card>
+                  )}
+                  <PaymentGroup
+                    title={past ? "Unconfirmed" : "Due"}
+                    {...groups.due}
+                    currency={primaryCurrency}
+                    flagBefore={past ? undefined : today}
+                  />
+                  <PaymentGroup
+                    title="Paid"
+                    {...groups.paid}
+                    currency={primaryCurrency}
+                  />
+                </div>
               </>
             )}
           </section>
-        </div>
+        </PageSidebarLayout>
       </Schedule.Provider>
     </div>
   );
@@ -434,7 +431,7 @@ function Workspace() {
 }
 export default function RecurringPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-48 rounded-3xl" />}>
+    <Suspense fallback={<Skeleton className="h-48 rounded-2xl" />}>
       <Workspace />
     </Suspense>
   );

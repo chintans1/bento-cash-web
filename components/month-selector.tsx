@@ -15,6 +15,7 @@ export function MonthSelector({
   onToday,
   refreshing,
   enableShortcuts = true,
+  allowFuture = false,
   className,
 }: {
   year: number;
@@ -26,10 +27,17 @@ export function MonthSelector({
   refreshing?: boolean;
   /** Enables `[` and `]` keyboard shortcuts when focus is outside inputs. */
   enableShortcuts?: boolean;
+  allowFuture?: boolean;
   className?: string;
 }) {
   const atCurrentMonth = isCurrentOrFutureMonth(year, month);
 
+  const now = new Date();
+  const current = year === now.getFullYear() && month === now.getMonth() + 1;
+  const disableNext = allowFuture
+    ? year === 2100 && month === 12
+    : atCurrentMonth;
+  const disablePrev = allowFuture && year === 2000 && month === 1;
   useEffect(() => {
     if (!enableShortcuts) return;
 
@@ -44,20 +52,20 @@ export function MonthSelector({
         return;
       }
 
-      if (event.key === "[") {
+      if (event.key === "[" && !disablePrev) {
         onPrev();
-      } else if (event.key === "]" && !atCurrentMonth) {
+      } else if (event.key === "]" && !disableNext) {
         onNext();
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [enableShortcuts, onPrev, onNext, atCurrentMonth]);
+  }, [enableShortcuts, onPrev, onNext, disableNext, disablePrev]);
 
   return (
     <div className={cn("flex items-center justify-end gap-1", className)}>
-      {!atCurrentMonth && (
+      {(allowFuture ? !current : !atCurrentMonth) && (
         <Button variant="ghost" className="h-10" onClick={onToday}>
           This month
         </Button>
@@ -67,6 +75,7 @@ export function MonthSelector({
         size="icon-lg"
         aria-label="Previous month"
         title="Previous month ([)"
+        disabled={disablePrev}
         onClick={onPrev}
       >
         <ChevronLeft className="size-4" />
@@ -82,7 +91,7 @@ export function MonthSelector({
         size="icon-lg"
         aria-label="Next month"
         title="Next month (])"
-        disabled={atCurrentMonth}
+        disabled={disableNext}
         onClick={onNext}
       >
         <ChevronRight className="size-4" />
