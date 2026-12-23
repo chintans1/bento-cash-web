@@ -9,6 +9,7 @@ import {
   SheetHeader,
   SheetDescription,
 } from "@/components/ui/sheet";
+import { CostSummary } from "./cost-summary";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/state-card";
@@ -143,21 +144,11 @@ export function PaymentDetails({
           </dl>
           <section className="border-t pt-5">
             <h3 className="mb-3 font-semibold">Estimated cost</h3>
-            <dl className="grid grid-cols-2 divide-x">
-              {(
-                [
-                  ["Monthly", monthly],
-                  ["Annualized", annual],
-                ] as const
-              ).map(([label, amount]) => (
-                <div key={label} className="min-w-0 first:pr-3 last:pl-4">
-                  <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className="mt-1 font-heading text-lg font-semibold wrap-anywhere tabular-nums">
-                    {money(amount)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <CostSummary
+              annual={annual}
+              monthly={monthly}
+              currency={primaryCurrency}
+            />
           </section>
           {!suggested && (
             <section className="border-t pt-5">

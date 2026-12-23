@@ -29,6 +29,24 @@ export function costEstimate({ granularity, quantity, to_base }: Criteria) {
   return { annual, monthly: annual / 12 };
 }
 
+export function activeCosts(items: RecurringItem[], today: string) {
+  let annual = 0;
+  for (const item of items) {
+    const c = item.transaction_criteria;
+    if (
+      item.status !== "reviewed" ||
+      !(c.to_base > 0) ||
+      !(c.quantity > 0) ||
+      (c.start_date && c.start_date > today) ||
+      (c.end_date && c.end_date < today)
+    )
+      continue;
+    const estimate = costEstimate(c);
+    if (Number.isFinite(estimate.annual)) annual += estimate.annual;
+  }
+  return { annual, monthly: annual / 12 };
+}
+
 // Always step from the anchor so a short February doesn't shift a 31st schedule.
 export function nextOccurrence(c: Criteria, from: string) {
   const anchor = parseISO(c.anchor_date);
