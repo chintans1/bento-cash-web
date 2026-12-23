@@ -1,3 +1,4 @@
+import { paymentHistory } from "./recurring-history";
 import type {
   User,
   Category,
@@ -949,6 +950,18 @@ export function createDemoClient(): LMClient {
     getTransactionsForMonth: (year, month) =>
       Promise.resolve<TransactionsResponse>(transactionsForMonth(year, month)),
 
+    async getRecurringHistory(id, end) {
+      const [year, month] = end.split("-").map(Number);
+      const transactions: Transaction[] = [];
+      for (let back = 0; back <= 12; back++) {
+        const date = new Date(year, month - 1 - back, 1);
+        transactions.push(
+          ...transactionsForMonth(date.getFullYear(), date.getMonth() + 1, true)
+            .transactions
+        );
+      }
+      return paymentHistory(transactions, id, end);
+    },
     async getAccountActivity({ source, accountId, offset }) {
       const now = new Date();
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
