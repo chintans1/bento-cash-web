@@ -32,6 +32,8 @@ export const KEY = {
   tx: (year: number, month: number) => `${TX}${year}-${month}`,
   budget: (year: number, month: number) => `${BUDGET}${year}-${month}`,
   /** Whole month-keyed families, for `invalidate`. */
+  recurringTx: (year: number, month: number) =>
+    `${TX}${year}-${month}:metadata`,
   allTx: TX,
   allBudgets: BUDGET,
 } as const;

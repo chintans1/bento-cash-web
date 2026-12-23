@@ -7,8 +7,13 @@ import {
 } from "@/lib/server/lunch-money-route";
 
 export const GET = (request: Request) =>
-  lunchMoneyRoute(request, monthQuery, (client, { year, month }) =>
-    client.getTransactionsForMonth(year, month)
+  lunchMoneyRoute(
+    request,
+    monthQuery.extend({ metadata: z.literal("true").optional() }),
+    (client, { year, month, metadata }) =>
+      metadata
+        ? client.getTransactionsForMonth(year, month, true)
+        : client.getTransactionsForMonth(year, month)
   );
 
 const createSchema = connectionQuery.extend({

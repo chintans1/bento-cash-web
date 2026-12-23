@@ -26,9 +26,9 @@ function outstandingDates(
   item: RecurringItem,
   linked: Charge[],
   chargesById: ReadonlyMap<number, Charge>,
-  through: string
+  through: string,
+  month = through.slice(0, 7)
 ) {
-  const month = through.slice(0, 7);
   const missing = item.matches?.missing_transaction_dates;
   const expected = item.matches?.expected_occurrence_dates;
   const inMonth = (date: string) => date.startsWith(`${month}-`);
@@ -84,9 +84,9 @@ export function scheduledBills(
   items: RecurringItem[],
   transactions: Charge[],
   ids: ReadonlySet<number> | null,
-  through: string
+  through: string,
+  month = through.slice(0, 7)
 ) {
-  const month = through.slice(0, 7);
   const chargesById = new Map<number, Charge>();
   const chargesByRecurringId = new Map<number, Charge[]>();
   for (const tx of transactions) {
@@ -116,7 +116,13 @@ export function scheduledBills(
       if (category == null || !ids.has(category)) continue;
     }
 
-    for (const date of outstandingDates(item, matches, chargesById, through)) {
+    for (const date of outstandingDates(
+      item,
+      matches,
+      chargesById,
+      through,
+      month
+    )) {
       bills.push({
         id: item.id,
         date,
