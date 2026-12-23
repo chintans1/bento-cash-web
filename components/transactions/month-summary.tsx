@@ -75,7 +75,7 @@ function CategoryBreakdown({
           amount,
           color,
           detail: pending
-            ? `${txCount} total · Pending`
+            ? `${txCount} total (includes pending)`
             : `${txCount} ${txCount === 1 ? "transaction" : "transactions"}`,
           activeDetail: pending
             ? `${formatCurrency(pending, primaryCurrency, true)} pending`
@@ -190,7 +190,7 @@ export function MonthSummary({
                         className="size-3.5 text-muted-foreground"
                         aria-hidden
                       />
-                      Pending spending · {pendingCount}
+                      Pending spending ({pendingCount})
                       <span className="ml-auto font-medium tabular-nums">
                         {formatCurrency(pendingSpend, primaryCurrency, true)}
                       </span>

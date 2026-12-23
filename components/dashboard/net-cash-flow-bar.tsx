@@ -112,17 +112,18 @@ export function NetCashFlowBar({
           {formatCurrency(Math.abs(surplus), primaryCurrency)}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {isPositive ? "left over" : "overspent"}
-          {savingsRate !== null &&
-            ` · ${savingsRate.toFixed(0)}% of income ${isPositive ? "saved" : "over"}`}
+          {savingsRate === null
+            ? isPositive
+              ? "Left over"
+              : "Overspent"
+            : isPositive
+              ? `Saved ${savingsRate.toFixed(0)}% of income`
+              : `Spending exceeded income by ${Math.abs(savingsRate).toFixed(0)}%`}
         </p>
 
         <dl className="mt-5 flex flex-col gap-2.5 text-sm">
           <div className="flex items-center justify-between gap-2">
-            <dt className="flex items-center gap-2 text-muted-foreground">
-              <span className="size-2 rounded-full bg-positive" />
-              Income
-            </dt>
+            <dt className="text-muted-foreground">Income</dt>
             <dd className="flex items-center gap-2">
               <Delta
                 current={income}
@@ -135,10 +136,7 @@ export function NetCashFlowBar({
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="flex items-center gap-2 text-muted-foreground">
-              <span className="size-2 rounded-full bg-negative" />
-              Spend
-            </dt>
+            <dt className="text-muted-foreground">Spend</dt>
             <dd className="flex items-center gap-2">
               <Delta
                 current={spend}
@@ -197,19 +195,13 @@ export function NetCashFlowBar({
                           {point.fullLabel}
                         </p>
                         <div className="flex items-center justify-between gap-4">
-                          <span className="flex items-center gap-1.5 text-muted-foreground">
-                            <span className="size-2 rounded-full bg-positive" />
-                            Income
-                          </span>
+                          <span className="text-muted-foreground">Income</span>
                           <span className="font-mono font-medium tabular-nums">
                             {formatCurrency(point.income, primaryCurrency)}
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-4">
-                          <span className="flex items-center gap-1.5 text-muted-foreground">
-                            <span className="size-2 rounded-full bg-negative" />
-                            Spend
-                          </span>
+                          <span className="text-muted-foreground">Spend</span>
                           <span className="font-mono font-medium tabular-nums">
                             {formatCurrency(point.spend, primaryCurrency)}
                           </span>

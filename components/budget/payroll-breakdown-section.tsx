@@ -122,7 +122,7 @@ export function PayrollBreakdownSection({
             {flow.checks} scheduled{" "}
             {flow.checks === 1 ? "paycheck" : "paychecks"}
             {automaticTax && flow.taxes !== null
-              ? ` · ${year} U.S. federal tax rates`
+              ? ` using ${year} U.S. federal tax rates`
               : ""}
           </p>
           {flow.taxes === null ? (

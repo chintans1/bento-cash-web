@@ -104,8 +104,8 @@ export function BulkEditDialog({
             {transactions.length}{" "}
             {transactions.length === 1 ? "transaction" : "transactions"}{" "}
             selected
-            {hidden.length > 0 && ` · ${hidden.length} hidden from the list`}
-            {skippedCount > 0 && ` · ${skippedCount} skipped`}
+            {hidden.length > 0 && `, ${hidden.length} hidden`}
+            {skippedCount > 0 && `, ${skippedCount} skipped`}
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-panel py-4 text-sm">
@@ -220,7 +220,7 @@ export function BulkEditDialog({
                           </span>
                         )}
                         {accountName(transaction) &&
-                          ` · ${accountName(transaction)}`}
+                          `, ${accountName(transaction)}`}
                       </p>
                     </div>
                     {!visibleIds.has(transaction.id) && (

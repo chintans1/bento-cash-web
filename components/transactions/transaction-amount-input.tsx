@@ -64,7 +64,7 @@ export function TransactionAmountInput({
             >
               {sign}
             </TooltipTrigger>
-            <TooltipContent>− Debit · + Credit</TooltipContent>
+            <TooltipContent>− Debit, + Credit</TooltipContent>
           </Tooltip>
         )}
       </InputGroupAddon>

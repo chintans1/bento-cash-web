@@ -64,10 +64,7 @@ export function PlaidRefreshButton({
             {coolingDown && (
               <span className="ml-1 font-normal text-muted-foreground tabular-nums">
                 {label !== "Available in" && (
-                  <>
-                    <span aria-hidden="true">· </span>
-                    <span className="sr-only">. Available in </span>
-                  </>
+                  <span className="sr-only">. Available in </span>
                 )}
                 {timeLeft}
               </span>

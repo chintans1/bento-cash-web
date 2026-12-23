@@ -239,7 +239,9 @@ export function SpendingPaceReport({
                       <div className="flex flex-wrap items-center justify-between gap-x-3 text-muted-foreground">
                         {merchant && (
                           <span className="wrap-anywhere">
-                            {merchant.payee || "Unknown payee"} ·{" "}
+                            <span className="mr-2">
+                              {merchant.payee || "Unknown payee"}
+                            </span>
                             {amountChange(
                               merchant.amount - merchant.previous,
                               currency

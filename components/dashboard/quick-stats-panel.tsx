@@ -127,14 +127,14 @@ export function QuickStatsPanel({
             <StatTile
               label="Daily average"
               value={formatCurrency(quickStats.avgSpendPerDay, primaryCurrency)}
-              hint={`This ${MONTH_NAMES[selectedMonth - 1]}`}
+              hint={MONTH_NAMES[selectedMonth - 1]}
             />
             <StatTile
               label="Peak day"
               value={formatCurrency(quickStats.peakAmount, primaryCurrency)}
               hint={`${
                 quickStats.peakDay ? formatShortDate(quickStats.peakDay) : "—"
-              } · excl. recurring`}
+              } (excl. recurring)`}
               open={openPanel === "peak"}
               onClick={() => toggle("peak")}
             />

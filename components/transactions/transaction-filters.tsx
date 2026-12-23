@@ -232,7 +232,7 @@ export function TransactionFilters({
                 item.kind === "category" || item.kind === "account"
                   ? [section ? null : filterLabels[item.kind], item.detail]
                       .filter(Boolean)
-                      .join(" · ")
+                      .join(", ")
                   : "";
               return (
                 <ComboboxItem

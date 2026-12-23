@@ -20,7 +20,7 @@ const fontMono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" });
 export const metadata: Metadata = {
   title: {
     default: "Bento Cash",
-    template: "%s · Bento Cash",
+    template: "%s | Bento Cash",
   },
   description:
     "A richer analytics interface for Lunch Money — spending insights, net worth and fast transaction editing.",

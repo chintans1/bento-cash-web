@@ -41,7 +41,7 @@ export function SpendingSuggestions({
                 <li
                   key={label}
                   className="flex min-w-0 flex-1 flex-col items-center gap-1 text-xs text-muted-foreground"
-                  title={label + " · " + money(totals[i])}
+                  title={label + ", " + money(totals[i])}
                 >
                   <span
                     aria-hidden="true"

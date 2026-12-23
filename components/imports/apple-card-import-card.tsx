@@ -403,7 +403,7 @@ export function AppleCardImportCard({
                     Review transactions
                   </h3>
                   <p className="text-sm text-muted-foreground tabular-nums">
-                    {selected.length} selected · {duplicates.size} matched ·{" "}
+                    {selected.length} selected, {duplicates.size} matched,{" "}
                     {formatCurrency(selectedTotal, "usd", true)} net
                   </p>
                 </div>

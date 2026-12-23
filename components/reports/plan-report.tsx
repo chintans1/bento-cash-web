@@ -47,7 +47,7 @@ export function PlanReport({
     <Card>
       <CardHeader>
         <CardTitle className="text-xl">
-          Budget vs. actual · {formatFullMonthKey(key)}
+          Budget vs. actual for {formatFullMonthKey(key)}
         </CardTitle>
         {data && data.rows.length > 0 && (
           <p className="text-sm text-muted-foreground">

@@ -165,9 +165,9 @@ export function InvestableCashCard({
             </div>
 
             <p className="text-xs text-muted-foreground">
-              Based on avg{" "}
+              Average spending of{" "}
               {formatCurrency(state.avgMonthlySpend, primaryCurrency, false)}/mo
-              · last 3 months
+              over the last 3 months
             </p>
           </>
         )}

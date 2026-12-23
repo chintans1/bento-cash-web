@@ -259,11 +259,9 @@ export default function AccountsPage() {
                       ? "No matching accounts"
                       : "No active accounts to show"}
                   </p>
-                  {search && (
+                  {search && !matchCount && (
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {matchCount > 0
-                        ? "Matching accounts are in the sections below."
-                        : "Try another account name, institution, type, or status."}
+                      Try another account name, institution, type, or status.
                     </p>
                   )}
                 </div>
@@ -271,9 +269,9 @@ export default function AccountsPage() {
               <div className="border-t border-border px-(--card-spacing) py-panel-row text-xs text-muted-foreground">
                 {search
                   ? `${matchCount} of ${accounts.length} accounts`
-                  : "Balances shown in " + primaryCurrency.toUpperCase()}
+                  : "Balances in " + primaryCurrency.toUpperCase()}
                 {grouping === "institution" &&
-                  " · Institution totals are net of liabilities"}
+                  ". Institution totals are net of liabilities."}
               </div>
             </Card>
             {needsAttention.length > 0 && (

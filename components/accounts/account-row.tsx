@@ -39,7 +39,7 @@ export function AccountRow({
     account.source === "manual" && "Manual",
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   return (
     <li className="group/account relative cursor-pointer px-(--card-spacing) py-panel-row before:pointer-events-none before:absolute before:inset-x-(--card-spacing) before:bottom-0 before:h-px before:bg-border/60 last:before:hidden hover:bg-muted/40">
@@ -88,7 +88,7 @@ export function AccountRow({
           <p className="truncate text-xs leading-5 text-muted-foreground tabular-nums">
             {account.type === "credit" &&
               usage &&
-              `${Math.round(usage.percentUsed)}% used · `}
+              `${Math.round(usage.percentUsed)}% used, `}
             {updated}
           </p>
         </div>

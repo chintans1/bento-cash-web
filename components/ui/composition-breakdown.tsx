@@ -73,7 +73,7 @@ export function CompositionBreakdown<Id extends string | number>({
                   <span className="flex min-w-0 flex-1 items-center gap-2.5">
                     <span
                       aria-hidden="true"
-                      className="size-2 shrink-0 rounded-full bg-(--item-background)"
+                      className="size-2 shrink-0 rounded-xs bg-(--item-background)"
                       style={
                         {
                           "--item-background": entry.color,

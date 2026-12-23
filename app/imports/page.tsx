@@ -16,10 +16,7 @@ export default function ImportsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Imports"
-        description="Bring historical Mint balances or Apple Card PDF statements into Lunch Money."
-      />
+      <PageHeader title="Imports" />
       <div className="flex flex-col gap-page-gap">
         {isDemo && (
           <Alert>
