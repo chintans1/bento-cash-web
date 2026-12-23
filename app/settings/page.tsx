@@ -272,9 +272,9 @@ export default function SettingsPage() {
             Remove {removeTarget?.label}?
           </DialogTitle>
           <DialogDescription className="mt-2 text-sm leading-6 text-muted-foreground">
-            Bento Cash will delete the encrypted credential and settings for
-            this connection. You&apos;ll need to connect it again to restore
-            access.
+            Bento Cash will delete this budget’s credentials immediately.
+            Reconnect within 90 days to restore your payroll data and settings.
+            After that, Bento Cash deletes them permanently.
           </DialogDescription>
         </div>
         {removeError && (

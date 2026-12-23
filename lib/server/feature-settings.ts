@@ -6,7 +6,7 @@ export async function ownsConnection(
 ): Promise<boolean> {
   const store = await getStore();
   return !!(await store.first(
-    'select 1 from "lunch_money_connection" where "id" = ? and "userId" = ?',
+    'select 1 from "active_connection" where "id" = ? and "userId" = ?',
     [connectionId, userId]
   ));
 }
@@ -16,10 +16,9 @@ export async function getFeatureSetting(
   connectionId: string,
   key: string
 ): Promise<string | null> {
-  if (!(await ownsConnection(userId, connectionId))) return null;
   const store = await getStore();
   const row = await store.first<{ value: string }>(
-    'select "value" from "connection_feature_setting" where "userId" = ? and "connectionId" = ? and "key" = ?',
+    'select "value" from "connection_feature_setting" as s join "active_connection" as c on c."id" = s."connectionId" and c."userId" = s."userId" where s."userId" = ? and s."connectionId" = ? and s."key" = ?',
     [userId, connectionId, key]
   );
   return row?.value ?? null;
@@ -31,14 +30,13 @@ export async function setFeatureSetting(
   key: string,
   value: string
 ): Promise<boolean> {
-  if (!(await ownsConnection(userId, connectionId))) return false;
   const store = await getStore();
-  await store.run(
+  const result = await store.run(
     `insert into "connection_feature_setting" ("userId", "connectionId", "key", "value", "updatedAt")
-       values (?, ?, ?, ?, ?)
+       select "userId", "id", ?, ?, ? from "active_connection" where "userId" = ? and "id" = ?
        on conflict ("userId", "connectionId", "key") do update set
         "value" = excluded."value", "updatedAt" = excluded."updatedAt"`,
-    [userId, connectionId, key, value, new Date().toISOString()]
+    [key, value, new Date().toISOString(), userId, connectionId]
   );
-  return true;
+  return result.changes > 0;
 }

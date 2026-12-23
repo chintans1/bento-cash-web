@@ -10,7 +10,7 @@ export async function getPlaidRefreshCooldown(
   const store = await getStore();
   return store.first<{ retryAt: number | null }>(
     `select cooldown."retryAt"
-     from "lunch_money_connection" as connection
+     from "active_connection" as connection
      left join "plaid_refresh_cooldown" as cooldown using ("externalAccountId")
      where connection."id" = ? and connection."userId" = ?`,
     [connectionId, userId]
@@ -25,7 +25,7 @@ export async function claimPlaidRefresh(userId: string, connectionId: string) {
   // connections to the same Lunch Money budget.
   const claimed = await store.run(
     `insert into "plaid_refresh_cooldown" ("externalAccountId", "retryAt")
-     select "externalAccountId", ? from "lunch_money_connection"
+     select "externalAccountId", ? from "active_connection"
      where "id" = ? and "userId" = ?
      on conflict ("externalAccountId") do update set "retryAt" = excluded."retryAt"
      where "plaid_refresh_cooldown"."retryAt" <= ?`,
@@ -47,7 +47,7 @@ export async function extendPlaidRefreshCooldown(
   await store.run(
     `update "plaid_refresh_cooldown" set "retryAt" = max("retryAt", ?)
      where "externalAccountId" = (
-       select "externalAccountId" from "lunch_money_connection"
+       select "externalAccountId" from "active_connection"
        where "id" = ? and "userId" = ?
      )`,
     [retryAt, connectionId, userId]

@@ -10,7 +10,7 @@ export default function PrivacyPolicyPage() {
     <article className="mx-auto max-w-3xl space-y-8 px-5 py-12 text-sm leading-7 sm:py-16">
       <header className="space-y-2">
         <h1 className="font-heading text-4xl font-bold">Privacy policy</h1>
-        <p className="text-muted-foreground">Last updated November 6, 2026</p>
+        <p className="text-muted-foreground">Last updated December 22, 2026</p>
       </header>
 
       <p>
@@ -43,11 +43,13 @@ export default function PrivacyPolicyPage() {
       <section className="space-y-2">
         <h2 className="font-heading text-2xl font-semibold">Your choices</h2>
         <p>
-          You can remove a budget in Settings to delete its saved credential and
-          preferences. Signing out ends your session but keeps your connected
-          budgets. You can also revoke Bento Cash access in Lunch Money. To
-          request deletion of your Bento Cash account or ask a privacy question,
-          email{" "}
+          Removing a budget in Settings deletes its saved credentials
+          immediately. We keep the disconnected budget details, payroll data and
+          preferences for 90 days so you can restore them by reconnecting the
+          same budget. After 90 days, we delete them automatically. Signing out
+          ends your session but keeps your connected budgets. You can also
+          revoke Bento Cash access in Lunch Money. To request deletion of your
+          Bento Cash account or ask a privacy question, email{" "}
           <a
             href="mailto:chintans98@gmail.com"
             className="text-primary underline underline-offset-4"

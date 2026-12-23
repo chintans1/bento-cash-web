@@ -44,7 +44,7 @@ export async function listConnections(
 ): Promise<LunchMoneyConnectionsState> {
   const store = await getStore();
   const rows = await store.all<ConnectionRow>(
-    'select * from "lunch_money_connection" where "userId" = ? order by "createdAt" asc',
+    'select * from "active_connection" where "userId" = ? order by "createdAt" asc',
     [userId]
   );
   const context = await store.first<{ activeConnectionId: string | null }>(
@@ -70,13 +70,9 @@ export async function upsertOAuthConnection(
   }
 ): Promise<LunchMoneyConnection> {
   const store = await getStore();
-  const existing = await store.first<ConnectionRow>(
-    'select * from "lunch_money_connection" where "userId" = ? and "externalAccountId" = ?',
-    [userId, String(profile.externalAccountId)]
-  );
   const now = new Date().toISOString();
   const row: ConnectionRow = {
-    id: existing?.id ?? `lma_${randomUUID()}`,
+    id: `lma_${randomUUID()}`,
     userId,
     externalAccountId: String(profile.externalAccountId),
     externalUserId: String(profile.externalUserId),
@@ -85,10 +81,16 @@ export async function upsertOAuthConnection(
     email: profile.email,
     authMethod: "oauth",
     credentialCiphertext: encryptCredential(credential),
-    createdAt: existing?.createdAt ?? now,
+    createdAt: now,
   };
 
+  // Expiration also applies when the cleanup alarm has been delayed.
   await store.batch([
+    {
+      sql: `delete from "lunch_money_connection"
+            where "userId" = ? and "externalAccountId" = ? and "purgeAt" <= ?`,
+      params: [userId, row.externalAccountId, Date.parse(now)],
+    },
     {
       sql: `insert into "lunch_money_connection"
           ("id", "userId", "externalAccountId", "externalUserId", "label", "budgetName", "email", "authMethod", "credentialCiphertext", "createdAt", "updatedAt")
@@ -101,7 +103,7 @@ export async function upsertOAuthConnection(
           "authMethod" = excluded."authMethod",
           "credentialCiphertext" = excluded."credentialCiphertext",
           "updatedAt" = excluded."updatedAt",
-          "refreshAttemptId" = null
+          "refreshAttemptId" = null, "purgeAt" = null
          where "lunch_money_connection"."externalUserId" is null
             or "lunch_money_connection"."externalUserId" = excluded."externalUserId"`,
       params: [
@@ -120,7 +122,7 @@ export async function upsertOAuthConnection(
     },
     {
       sql: `insert into "bento_user_context" ("userId", "activeConnectionId", "updatedAt")
-         select ?, "id", ? from "lunch_money_connection"
+         select ?, "id", ? from "active_connection"
          where "userId" = ? and "externalAccountId" = ?
            and "externalUserId" = ?
          on conflict ("userId") do update set
@@ -131,7 +133,7 @@ export async function upsertOAuthConnection(
   ]);
 
   const saved = await store.first<ConnectionRow>(
-    'select * from "lunch_money_connection" where "userId" = ? and "externalAccountId" = ?',
+    'select * from "active_connection" where "userId" = ? and "externalAccountId" = ?',
     [userId, row.externalAccountId]
   );
   if (!saved || saved.externalUserId !== row.externalUserId) {
@@ -155,7 +157,7 @@ export async function getConnectionCredentialRecord(
     credentialCiphertext: string;
     refreshAttemptId: string | null;
   }>(
-    'select "credentialCiphertext", "refreshAttemptId" from "lunch_money_connection" where "id" = ? and "userId" = ?',
+    'select "credentialCiphertext", "refreshAttemptId" from "active_connection" where "id" = ? and "userId" = ?',
     [connectionId, userId]
   );
   if (!row) return null;
@@ -177,7 +179,7 @@ export async function claimOAuthRefresh(
     `update "lunch_money_connection"
        set "refreshAttemptId" = ?
        where "id" = ? and "userId" = ?
-         and "credentialCiphertext" = ? and "refreshAttemptId" is null`,
+         and "purgeAt" is null and "credentialCiphertext" = ? and "refreshAttemptId" is null`,
     [attemptId, connectionId, userId, ciphertext]
   );
   return result.changes === 1;
@@ -197,7 +199,7 @@ export async function replaceOAuthCredential(
        set "credentialCiphertext" = ?, "refreshAttemptId" = null,
            "updatedAt" = ?
        where "id" = ? and "userId" = ?
-         and "credentialCiphertext" = ? and "refreshAttemptId" = ?`,
+         and "purgeAt" is null and "credentialCiphertext" = ? and "refreshAttemptId" = ?`,
     [
       newCiphertext,
       new Date().toISOString(),
@@ -215,21 +217,18 @@ export async function setActiveConnection(
   connectionId: string
 ): Promise<boolean> {
   const store = await getStore();
-  const ownsConnection = await store.first(
-    'select 1 from "lunch_money_connection" where "id" = ? and "userId" = ?',
-    [connectionId, userId]
-  );
-  if (!ownsConnection) return false;
-  await store.run(
+  const result = await store.run(
     `insert into "bento_user_context" ("userId", "activeConnectionId", "updatedAt")
-       values (?, ?, ?)
+       select "userId", "id", ? from "active_connection" where "userId" = ? and "id" = ?
        on conflict ("userId") do update set
         "activeConnectionId" = excluded."activeConnectionId",
         "updatedAt" = excluded."updatedAt"`,
-    [userId, connectionId, new Date().toISOString()]
+    [new Date().toISOString(), userId, connectionId]
   );
-  return true;
+  return result.changes > 0;
 }
+
+const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 
 export async function removeConnection(
   userId: string,
@@ -237,23 +236,40 @@ export async function removeConnection(
 ): Promise<boolean> {
   const store = await getStore();
   const existing = await store.first(
-    'select 1 from "lunch_money_connection" where "id" = ? and "userId" = ?',
+    'select 1 from "active_connection" where "id" = ? and "userId" = ?',
     [connectionId, userId]
   );
   if (!existing) return false;
+  const now = new Date();
   await store.batch([
     {
-      sql: 'delete from "lunch_money_connection" where "id" = ? and "userId" = ?',
-      params: [connectionId, userId],
+      sql: `update "account" set "accessToken" = null, "refreshToken" = null,
+              "accessTokenExpiresAt" = null, "refreshTokenExpiresAt" = null, "idToken" = null
+            where "providerId" = 'lunch_money' and "userId" = ?
+              and "accountId" = (select "externalUserId" from "active_connection"
+                where "id" = ? and "userId" = ?)`,
+      params: [userId, connectionId, userId],
+    },
+    {
+      sql: `update "lunch_money_connection"
+            set "credentialCiphertext" = '', "refreshAttemptId" = null,
+                "purgeAt" = ?, "updatedAt" = ?
+            where "id" = ? and "userId" = ? and "purgeAt" is null`,
+      params: [
+        now.getTime() + RETENTION_MS,
+        now.toISOString(),
+        connectionId,
+        userId,
+      ],
     },
     {
       sql: `update "bento_user_context"
             set "activeConnectionId" = (
-              select "id" from "lunch_money_connection"
+              select "id" from "active_connection"
               where "userId" = ? order by "createdAt" asc limit 1
             ), "updatedAt" = ?
-            where "userId" = ?`,
-      params: [userId, new Date().toISOString(), userId],
+            where "userId" = ? and "activeConnectionId" = ?`,
+      params: [userId, now.toISOString(), userId, connectionId],
     },
   ]);
   return true;
