@@ -1,4 +1,9 @@
 import {
+  historyStart,
+  paymentHistory,
+  type PaymentHistory,
+} from "./recurring-history";
+import {
   LunchMoneyClient,
   LunchMoneyError,
 } from "@lunch-money/lunch-money-js-v2";
@@ -100,6 +105,11 @@ export interface LMClient {
     metadata?: boolean
   ): Promise<TransactionsResponse>;
   getCategories(): Promise<CategoriesResponse>;
+  getRecurringHistory(
+    id: number,
+    end: string,
+    signal?: AbortSignal
+  ): Promise<PaymentHistory>;
   getAccountActivity(
     query: AccountActivityQuery,
     signal?: AbortSignal
@@ -360,6 +370,23 @@ function createTokenClient(
       );
     },
 
+    async getRecurringHistory(id, end, signal) {
+      const transactions: Transaction[] = [];
+      const start_date = historyStart(end);
+      for (let page = 0; page < MAX_TRANSACTION_PAGES; page++) {
+        signal?.throwIfAborted();
+        const result = await sdk.transactions.getAll({
+          recurring_id: id,
+          start_date,
+          end_date: end,
+          limit: TRANSACTION_PAGE_SIZE,
+          offset: page * TRANSACTION_PAGE_SIZE,
+        });
+        transactions.push(...result.transactions);
+        if (!result.hasMore) return paymentHistory(transactions, id, end);
+      }
+      throw new Error("Incomplete payment history");
+    },
     async getAccountActivity({ source, accountId, offset }) {
       const result = await sdk.transactions.getAll({
         ...(source === "manual"
@@ -543,6 +570,14 @@ export function createRemoteClient(connectionId: string): LMClient {
         connectionId,
         `transactions?year=${year}&month=${month}${metadata ? "&metadata=true" : ""}`
       ),
+    getRecurringHistory: (id, end, signal) =>
+      remoteRequest(
+        connectionId,
+        `recurring-items/history?id=${id}&end=${end}`,
+        "GET",
+        undefined,
+        signal
+      ),
     getAccountActivity: ({ source, accountId, offset }, signal) =>
       remoteRequest(
         connectionId,
@@ -661,6 +696,12 @@ export const getRecurringTransactions = (year: number, month: number) =>
 
 export const getCategories = (): Promise<CategoriesResponse> =>
   cached(KEY.categories, () => activeClient().getCategories());
+
+export const getRecurringHistory = (
+  id: number,
+  end: string,
+  signal: AbortSignal
+) => activeClient().getRecurringHistory(id, end, signal);
 
 export const getAccountActivity = (
   query: AccountActivityQuery,

@@ -4,12 +4,24 @@ import {
   createContext,
   useContext,
   type ComponentProps,
+  type CSSProperties,
   Suspense,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { ChevronRight, ChevronDown } from "lucide-react";
+import { categoryColor } from "@/lib/lunchmoney/category-colors";
+import {
+  frequency,
+  nextOccurrence,
+  reviewItems,
+} from "@/lib/budget/recurring-insights";
+import { recurringItemName } from "@/lib/lunchmoney/transaction-structure";
+import { PaymentDetails } from "./payment-details";
+import { Upcoming } from "./upcoming";
+import { SearchField } from "@/components/ui/search-field";
 import { MonthSelector } from "@/components/month-selector";
 import {
   PageSidebarLayout,
@@ -31,7 +43,7 @@ import {
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
-import { format } from "date-fns";
+import { format, addMonths } from "date-fns";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -41,6 +53,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
 import {
+  type RecurringItem,
   getRecurringItems,
   getRecurringTransactions,
 } from "@/lib/lunchmoney/client";
@@ -60,7 +73,7 @@ function emoji(name: string) {
   }
 }
 
-function Merchant({ row }: { row: Row }) {
+function Merchant({ row }: { row: Pick<Row, "id" | "payee"> }) {
   const [failed, setFailed] = useState<string>();
   const data = useContext(Schedule);
   const { categoryMap } = useAppData();
@@ -71,7 +84,12 @@ function Merchant({ row }: { row: Row }) {
   return (
     <span
       aria-hidden
-      className="inline-grid size-8 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted text-lg text-foreground shadow-sm ring-1 ring-border"
+      style={
+        {
+          "--item-color": categoryColor(category || row.payee),
+        } as CSSProperties
+      }
+      className="inline-grid size-8 shrink-0 place-items-center overflow-hidden rounded-xl bg-item-tint text-lg text-(--item-color) ring-1 ring-border"
     >
       {logo && logo !== failed ? (
         <img
@@ -121,19 +139,105 @@ function BillDay(props: ComponentProps<typeof CalendarDayButton>) {
   );
 }
 
+function ReviewSection({
+  title,
+  items,
+  onOpen,
+}: {
+  title: string;
+  items: RecurringItem[];
+  onOpen: (id: number) => void;
+}) {
+  const [limit, setLimit] = useState(10);
+  const [query, setQuery] = useState("");
+  const matches = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    return search
+      ? items.filter((item) =>
+          recurringItemName(item).toLowerCase().includes(search)
+        )
+      : items;
+  }, [items, query]);
+  const { primaryCurrency } = useAppData();
+  if (!items.length) return null;
+  return (
+    <details className="group/review">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-sm py-3 font-medium focus-visible:outline-ring">
+        {title}
+        <span className="mr-auto text-muted-foreground">({items.length})</span>
+        <ChevronDown className="size-4 text-muted-foreground group-open/review:rotate-180" />
+      </summary>
+      {items.length > 10 && (
+        <SearchField
+          label={`Search ${title.toLowerCase()}`}
+          value={query}
+          onChange={(text) => {
+            setQuery(text);
+            setLimit(10);
+          }}
+        />
+      )}
+      {!matches.length && (
+        <p className="py-3 text-muted-foreground">No matching payments.</p>
+      )}
+      <ul className="divide-y">
+        {matches.slice(0, limit).map((item) => {
+          const c = item.transaction_criteria;
+          const payee = recurringItemName(item);
+          return (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(item.id)}
+                className="flex w-full items-center gap-3 rounded-lg py-3 text-left hover:bg-muted focus-visible:outline-ring"
+              >
+                <Merchant row={{ id: item.id, payee }} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{payee}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {c.end_date && title === "Ending soon"
+                      ? `Ends ${format(new Date(c.end_date + "T12:00:00"), "MMM d")}`
+                      : frequency(c)}
+                  </span>
+                </span>
+                <span className="tabular-nums">
+                  {formatCurrency(c.to_base, primaryCurrency, true)}
+                </span>
+                <ChevronRight className="size-4 text-muted-foreground" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {matches.length > limit && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setLimit((n) => n + 10)}
+        >
+          Show more
+        </Button>
+      )}
+    </details>
+  );
+}
+
 function PaymentGroup({
   title,
   rows,
   total,
   currency,
   flagBefore,
+  onOpen,
 }: {
   title: string;
   rows: Row[];
   total: number;
   currency: string;
   flagBefore?: string;
+  onOpen: (id: number) => void;
 }) {
+  const data = useContext(Schedule);
   const [limit, setLimit] = useState(30);
   if (!rows.length) return null;
   return (
@@ -149,23 +253,36 @@ function PaymentGroup({
       <CardContent>
         <ul className="divide-y border-t">
           {rows.slice(0, limit).map((row) => (
-            <li
-              key={row.key}
-              className="flex items-center gap-3 py-3 last:pb-0"
-            >
-              <Merchant row={row} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{row.payee}</p>
-                <p className="text-xs text-muted-foreground">
-                  {format(new Date(row.date + "T12:00:00"), "EEEE, MMM d")}
-                </p>
-              </div>
-              {flagBefore && row.date < flagBefore && (
-                <Badge variant="secondary">Unconfirmed</Badge>
-              )}
-              <span className="font-medium tabular-nums">
-                {formatCurrency(row.amount, currency, true)}
-              </span>
+            <li key={row.key}>
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 rounded-lg py-3 text-left hover:bg-muted focus-visible:outline-ring"
+                onClick={() => onOpen(row.id)}
+              >
+                <Merchant row={row} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">
+                    {row.payee}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {format(new Date(row.date + "T12:00:00"), "EEE, MMM d")}
+                  </span>
+                </span>
+                {flagBefore && row.date < flagBefore && (
+                  <Badge variant="secondary">Unconfirmed</Badge>
+                )}
+                <span className="text-right">
+                  <span className="block font-medium tabular-nums">
+                    {formatCurrency(row.amount, currency, true)}
+                  </span>
+                  {data && (
+                    <span className="text-xs text-muted-foreground">
+                      {frequency(data.byId.get(row.id)!.transaction_criteria)}
+                    </span>
+                  )}
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              </button>
             </li>
           ))}
         </ul>
@@ -187,7 +304,7 @@ function PaymentGroup({
 function Calendar() {
   const nav = useMonthNavigation(true);
   const { year, month } = nav;
-  const { primaryCurrency, loading, error, retry } = useAppData();
+  const { primaryCurrency, loading, error, retry, categoryMap } = useAppData();
   const now = new Date();
   const today = format(now, "yyyy-MM-dd");
   const current = today.slice(0, 7);
@@ -200,6 +317,7 @@ function Calendar() {
     period: string;
     data: CalendarData | null;
   }>();
+  const [detail, setDetail] = useState<number>();
   const [filter, setFilter] = useState<string>();
   const [dueFirst, setDueFirst] = useState(true);
   const sheet = useRef<HTMLDivElement>(null);
@@ -266,11 +384,33 @@ function Calendar() {
     return { due, paid };
   }, [data, selected]);
   const first = new Date(year, month - 1, 1);
+  const review = useMemo(
+    () =>
+      data && period === current
+        ? reviewItems([...data.byId.values()], today)
+        : null,
+    [data, today, period, current]
+  );
+  const item = detail == null ? null : data?.byId.get(detail);
+  const scheduled =
+    item && period === current
+      ? data?.rows.find((r) => r.id === item.id && !r.paid && r.date >= today)
+          ?.date
+      : null;
+  const next = item
+    ? (scheduled ??
+      nextOccurrence(
+        item.transaction_criteria,
+        period === current && item.status === "reviewed"
+          ? format(addMonths(first, 1), "yyyy-MM-dd")
+          : today
+      ))
+    : null;
   const busy = loading || data === undefined;
   const failed = error || data === null;
   function navigate(action: () => void) {
     setFilter(undefined);
-
+    setDetail(undefined);
     action();
   }
   return (
@@ -311,6 +451,14 @@ function Calendar() {
                   }
                   amount={past ? data.paidTotal : data.remaining}
                   primaryCurrency={primaryCurrency}
+                />
+              )}
+              {data && period === current && !loading && (
+                <Upcoming
+                  key={today}
+                  today={today}
+                  currency={primaryCurrency}
+                  rows={data.due}
                 />
               )}
               <div className="mt-panel border-t pt-panel">
@@ -418,15 +566,56 @@ function Calendar() {
                         key === "paid" ? "Paid" : past ? "Unconfirmed" : "Due"
                       }
                       {...groups[key]}
+                      onOpen={setDetail}
                       currency={primaryCurrency}
                       flagBefore={key === "due" && !past ? today : undefined}
                     />
                   ))}
+                  {review &&
+                    !selected &&
+                    review.suggested.length +
+                      review.ending.length +
+                      review.duplicates.length >
+                      0 && (
+                      <Card className="gap-0 py-1">
+                        <CardContent className="divide-y">
+                          <ReviewSection
+                            title="Possible duplicates"
+                            items={review.duplicates}
+                            onOpen={setDetail}
+                          />
+                          <ReviewSection
+                            title="Ending soon"
+                            items={review.ending}
+                            onOpen={setDetail}
+                          />
+                          <ReviewSection
+                            title="Suggested by Lunch Money"
+                            items={review.suggested}
+                            onOpen={setDetail}
+                          />
+                        </CardContent>
+                      </Card>
+                    )}
                 </div>
               </>
             )}
           </section>
         </PageSidebarLayout>
+        {item && data && (
+          <PaymentDetails
+            key={item.id}
+            item={item}
+            today={today}
+            next={next}
+            estimated={!scheduled}
+            category={categoryMap.get(data.categories.get(item.id) ?? -1)?.name}
+            icon={
+              <Merchant row={{ id: item.id, payee: recurringItemName(item) }} />
+            }
+            close={() => setDetail(undefined)}
+          />
+        )}
       </Schedule.Provider>
     </div>
   );

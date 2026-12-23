@@ -43,6 +43,7 @@ import { GET as getPlaidAccounts } from "@/app/api/lunch-money/accounts/plaid/ro
 import { GET as getAccountActivity } from "@/app/api/lunch-money/accounts/activity/route";
 import { PATCH as updateManualAccount } from "@/app/api/lunch-money/accounts/manual/[id]/route";
 import { createApiKeyClient } from "@/lib/lunchmoney/client";
+import { GET as getRecurringHistory } from "@/app/api/lunch-money/recurring-items/history/route";
 import { GET as getRecurringItems } from "@/app/api/lunch-money/recurring-items/route";
 import {
   GET as getBalanceHistory,
@@ -62,6 +63,7 @@ const client = {
   getManualAccounts: vi.fn(),
   getPlaidAccounts: vi.fn(),
   getAccountActivity: vi.fn(),
+  getRecurringHistory: vi.fn(),
   getRecurringItems: vi.fn(),
   getBalanceHistory: vi.fn(),
   getBudgetSummary: vi.fn(),
@@ -491,6 +493,39 @@ describe("authenticated Lunch Money routes", () => {
         )
       ).status
     ).toBe(400);
+  });
+
+  it("scopes payment history to a validated recurring ID and date", async () => {
+    const url = `recurring-items/history?${query}`;
+    for (const invalid of [
+      "id=0&end=2026-12-23",
+      "id=2&end=2026-02-30",
+      "end=2026-12-23",
+    ]) {
+      expect(
+        (await getRecurringHistory(request(url + "&" + invalid))).status
+      ).toBe(400);
+    }
+    expect(client.getRecurringHistory).not.toHaveBeenCalled();
+    client.getRecurringHistory.mockResolvedValue({ payments: [], total: 0 });
+    const response = await getRecurringHistory(
+      request(url + "&id=7&end=2026-12-23")
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(client.getRecurringHistory).toHaveBeenCalledWith(
+      7,
+      "2026-12-23",
+      expect.anything()
+    );
+    client.getRecurringHistory.mockRejectedValueOnce(
+      new Error("private upstream message")
+    );
+    const failure = await getRecurringHistory(
+      request(url + "&id=7&end=2026-12-23")
+    );
+    expect(failure.status).toBe(502);
+    expect(await failure.text()).not.toContain("private upstream message");
   });
 
   it.each([

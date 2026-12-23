@@ -1,0 +1,109 @@
+import {
+  addDays,
+  addMonths,
+  differenceInCalendarDays,
+  differenceInCalendarMonths,
+  format,
+  isValid,
+  parseISO,
+} from "date-fns";
+import type { RecurringItem } from "@/lib/lunchmoney/client";
+import { recurringItemName } from "@/lib/lunchmoney/transaction-structure";
+
+type Criteria = RecurringItem["transaction_criteria"];
+const labels = {
+  day: "Daily",
+  week: "Weekly",
+  month: "Monthly",
+  year: "Yearly",
+};
+export function frequency({ granularity, quantity }: Criteria) {
+  return quantity === 1
+    ? labels[granularity]
+    : `Every ${quantity} ${granularity}s`;
+}
+export function costEstimate({ granularity, quantity, to_base }: Criteria) {
+  const annual =
+    (to_base * { day: 365, week: 52, month: 12, year: 1 }[granularity]) /
+    quantity;
+  return { annual, monthly: annual / 12 };
+}
+
+// Always step from the anchor so a short February doesn't shift a 31st schedule.
+export function nextOccurrence(c: Criteria, from: string) {
+  const anchor = parseISO(c.anchor_date);
+  const start = parseISO(
+    c.start_date && c.start_date > from ? c.start_date : from
+  );
+  if (!isValid(anchor) || !isValid(start) || !(c.quantity > 0)) return null;
+  const monthly = c.granularity === "month" || c.granularity === "year";
+  const step =
+    c.quantity *
+    (c.granularity === "year" ? 12 : c.granularity === "week" ? 7 : 1);
+  const distance = monthly
+    ? differenceInCalendarMonths(start, anchor)
+    : differenceInCalendarDays(start, anchor);
+  const advance = monthly ? addMonths : addDays;
+  const offset = Math.floor(distance / step) * step;
+  let date = advance(anchor, offset);
+  if (date < start) date = advance(anchor, offset + step);
+  const key = format(date, "yyyy-MM-dd");
+  return c.end_date && key > c.end_date ? null : key;
+}
+
+export function reviewItems(items: RecurringItem[], today: string) {
+  const suggested: RecurringItem[] = [];
+  const ending: RecurringItem[] = [];
+  const buckets = new Map<string, RecurringItem[]>();
+  const cutoff = format(addDays(parseISO(today), 30), "yyyy-MM-dd");
+  for (const item of items) {
+    const c = item.transaction_criteria;
+    if (!(c.to_base > 0) || (c.end_date && c.end_date < today)) continue;
+    if (item.status === "suggested") {
+      suggested.push(item);
+      continue;
+    }
+    if (c.end_date && c.end_date <= cutoff) ending.push(item);
+    if (c.start_date && c.start_date > today) continue;
+    const name = recurringItemName(item)
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]/gu, "");
+    if (!name || !(Number(c.amount) > 0)) continue;
+    const key = JSON.stringify([
+      name,
+      c.currency,
+      Number(c.amount),
+      c.quantity,
+      c.granularity,
+    ]);
+    const group = buckets.get(key) ?? [];
+    group.push(item);
+    buckets.set(key, group);
+  }
+  const duplicates = [...buckets.values()]
+    .filter((group) => group.length > 1)
+    .flat();
+  return { suggested, ending, duplicates };
+}
+
+export function weekEnd(today: string) {
+  return format(addDays(parseISO(today), 6), "yyyy-MM-dd");
+}
+
+export function upcomingBills<T extends { date: string; amount: number }>(
+  today: string,
+  rows: T[],
+  extra: T[] = []
+) {
+  const end = weekEnd(today);
+  const bills: T[] = [];
+  let total = 0;
+  for (const list of [rows, extra]) {
+    for (const bill of list) {
+      if (bill.date < today || bill.date > end) continue;
+      bills.push(bill);
+      total += bill.amount;
+    }
+  }
+  return { bills, total };
+}

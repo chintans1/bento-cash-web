@@ -15,8 +15,7 @@ export function recurringCalendar(
   const categories = new Map<number, number>();
   const found = new Map<number, number>();
   for (const item of items) {
-    if (item.status !== "reviewed" || !(item.transaction_criteria.to_base > 0))
-      continue;
+    if (!(item.transaction_criteria.to_base > 0)) continue;
     byId.set(item.id, item);
     if (item.overrides.category_id != null)
       categories.set(item.id, item.overrides.category_id);
@@ -40,6 +39,7 @@ export function recurringCalendar(
       if (logo) logos.set(id, logo);
     }
     if (
+      item.status !== "reviewed" ||
       tx.is_pending ||
       tx.date > today ||
       !tx.date.startsWith(month + "-") ||
@@ -73,6 +73,8 @@ export function recurringCalendar(
     days.set(row.date, group);
   }
   return {
+    due,
+    byId,
     days,
     rows,
     categories,

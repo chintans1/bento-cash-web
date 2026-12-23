@@ -4,6 +4,7 @@ const sdk = vi.hoisted(() => ({
   update: vi.fn(),
   delete: vi.fn(),
   get: vi.fn(),
+  getAll: vi.fn(),
   getAllRecurring: vi.fn(),
 }));
 
@@ -20,6 +21,38 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("recurring items", () => {
+  it("loads all history pages for one schedule and returns only payment details", async () => {
+    const charge = {
+      recurring_id: 9,
+      date: "2026-07-01",
+      amount: "2",
+      to_base: 2,
+      notes: "private",
+    };
+    sdk.getAll
+      .mockResolvedValueOnce({
+        transactions: [{ ...charge, id: 1 }],
+        hasMore: true,
+      })
+      .mockResolvedValueOnce({
+        transactions: [{ ...charge, id: 2 }],
+        hasMore: false,
+      });
+    const history = await createApiKeyClient("test-token").getRecurringHistory(
+      9,
+      "2026-12-23"
+    );
+    expect(history.total).toBe(4);
+    expect(history.payments[0]).not.toHaveProperty("notes");
+    expect(sdk.getAll).toHaveBeenNthCalledWith(2, {
+      recurring_id: 9,
+      start_date: "2025-12-24",
+      end_date: "2026-12-23",
+      offset: 250,
+      limit: 250,
+    });
+  });
+
   it("requests suggested items so linked transactions can be classified", async () => {
     sdk.getAllRecurring.mockResolvedValue([]);
 
