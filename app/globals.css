@@ -129,13 +129,6 @@
   font-size: var(--text-micro);
 }
 
-@utility calendar-stack {
-  --tw-shadow:
-    0 4px 0 -1px var(--card), 0 5px 0 var(--border), 0 9px 0 -2px var(--card),
-    0 10px 0 -1px var(--border), 0 18px 32px -16px #0003;
-  box-shadow: var(--tw-ring-shadow), var(--tw-shadow);
-}
-
 @theme inline {
   --font-sans: var(--font-sans);
   --font-heading: var(--font-sans);
