@@ -55,7 +55,7 @@ function localState(database: DatabaseSync) {
 }
 
 describe("SQLite-backed Durable Object", () => {
-  it("applies migrations and rolls back a failed batch", () => {
+  it("applies migrations and rolls back a failed batch", async () => {
     const database = new DatabaseSync(":memory:");
     database.exec("pragma foreign_keys = ON");
     const object = new BentoDatabase(localState(database), {} as Env);
@@ -71,7 +71,7 @@ describe("SQLite-backed Durable Object", () => {
       sql: 'insert into "user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") values (?, ?, ?, 0, ?, ?)',
       params: ["owner", "Owner", "owner@example.com", 1, 1],
     });
-    expect(() =>
+    await expect(
       object.batch([
         {
           sql: 'insert into "user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt") values (?, ?, ?, 0, ?, ?)',
@@ -82,7 +82,7 @@ describe("SQLite-backed Durable Object", () => {
           params: ["owner", "Duplicate", "duplicate@example.com", 1, 1],
         },
       ])
-    ).toThrow();
+    ).rejects.toThrow();
     expect(
       object.query({ sql: 'select count(*) as count from "user"', params: [] })
         .results
@@ -90,4 +90,30 @@ describe("SQLite-backed Durable Object", () => {
 
     database.close();
   });
+});
+
+it("purges expired connections without a login and schedules the next deadline", async () => {
+  const database = new DatabaseSync(":memory:");
+  const state = localState(database);
+  const setAlarm = vi.fn();
+  Object.assign(state.storage, { setAlarm });
+  const object = new BentoDatabase(state, {} as Env);
+  database.exec(`insert into user (id,name,email,emailVerified,createdAt,updatedAt)
+ values ('owner','Owner','owner@example.com',1,1,1)`);
+  const later = Date.now() + 86400000;
+  await object.batch(
+    [1, later, null].map((deadline, i) => ({
+      sql: `insert into lunch_money_connection
+ (id,userId,externalAccountId,label,authMethod,credentialCiphertext,createdAt,updatedAt,purgeAt)
+ values (?,'owner',?,'Budget','oauth','',1,1,?)`,
+      params: [String(i), String(i), deadline],
+    }))
+  );
+  expect(setAlarm).toHaveBeenCalledWith(1);
+  await object.alarm();
+  expect(
+    database.prepare("select id from lunch_money_connection order by id").all()
+  ).toEqual([{ id: "1" }, { id: "2" }]);
+  expect(setAlarm).toHaveBeenLastCalledWith(later);
+  database.close();
 });

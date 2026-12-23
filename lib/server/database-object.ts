@@ -42,10 +42,29 @@ export class BentoDatabase extends DurableObject {
     return { results, changes: cursor.rowsWritten, lastRowId };
   }
 
-  batch(commands: DatabaseCommand[]): DatabaseResult[] {
-    return this.ctx.storage.transactionSync(() =>
+  async batch(commands: DatabaseCommand[]): Promise<DatabaseResult[]> {
+    const results = this.ctx.storage.transactionSync(() =>
       commands.map((command) => this.query(command))
     );
+    await this.scheduleCleanup();
+    return results;
+  }
+
+  private async scheduleCleanup() {
+    const { next } = this.ctx.storage.sql
+      .exec(
+        'select min("purgeAt") as next from "lunch_money_connection" where "purgeAt" is not null'
+      )
+      .one();
+    if (typeof next === "number") await this.ctx.storage.setAlarm(next);
+  }
+
+  async alarm() {
+    this.ctx.storage.sql.exec(
+      'delete from "lunch_money_connection" where "purgeAt" <= ?',
+      Date.now()
+    );
+    await this.scheduleCleanup();
   }
 }
 

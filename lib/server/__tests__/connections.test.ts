@@ -1,6 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { migrations } from "../migrations";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SqlParams, SqlStore } from "../database";
 import { encryptCredential } from "../credential-crypto";
@@ -17,21 +16,7 @@ vi.mock("../database", () => ({ getStore: async () => mocks.store }));
 beforeAll(async () => {
   appDatabase = new DatabaseSync(":memory:");
   appDatabase.exec("pragma foreign_keys = ON");
-  appDatabase.exec(
-    readFileSync(join(process.cwd(), "migrations/001_better_auth.sql"), "utf8")
-  );
-  appDatabase.exec(
-    readFileSync(
-      join(process.cwd(), "migrations/002_bento_connections.sql"),
-      "utf8"
-    )
-  );
-  appDatabase.exec(
-    readFileSync(
-      join(process.cwd(), "migrations/004_lunch_money_oauth.sql"),
-      "utf8"
-    )
-  );
+  for (const [, sql] of migrations) appDatabase.exec(sql);
   const insertUser = appDatabase.prepare(
     `insert into "user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
      values (?, ?, ?, 0, ?, ?)`
@@ -287,4 +272,72 @@ describe("Lunch Money connection persistence", () => {
       (await connections.listConnections(ownerId)).activeConnectionId
     ).toBe(first.id);
   });
+});
+
+it("hides disconnected data and restores it only before the 90-day deadline", async () => {
+  const credential = { type: "oauth" as const, accessToken: "access" };
+  const profile = {
+    email: "owner@example.com",
+    externalUserId: 333,
+    externalAccountId: 777,
+    budgetName: "Saved",
+  };
+  const connect = () =>
+    connections.upsertOAuthConnection(ownerId, credential, profile);
+  const { id } = await connect();
+  appDatabase
+    .prepare(
+      `insert into account (id, accountId, providerId, userId, accessToken, refreshToken, createdAt, updatedAt)
+    values ('auth', '333', 'lunch_money', ?, 'access','refresh',1,1)`
+    )
+    .run(ownerId);
+  const key = "salary_cash_flow";
+  await settings.setFeatureSetting(ownerId, id, key, "plan");
+  vi.useFakeTimers();
+  try {
+    const start = Date.now();
+    const day = 86400000;
+    expect(await connections.removeConnection(ownerId, id)).toBe(true);
+    expect(
+      appDatabase
+        .prepare("select accessToken,refreshToken from account where id='auth'")
+        .get()
+    ).toEqual({ accessToken: null, refreshToken: null });
+    expect(
+      await connections.getConnectionCredentialRecord(ownerId, id)
+    ).toBeNull();
+    expect(await connections.setActiveConnection(ownerId, id)).toBe(false);
+    expect(
+      (await connections.listConnections(ownerId)).connections.some(
+        (c) => c.id === id
+      )
+    ).toBe(false);
+    expect(await settings.getFeatureSetting(ownerId, id, key)).toBeNull();
+    expect(
+      await settings.setFeatureSetting(ownerId, id, key, "overwrite")
+    ).toBe(false);
+    await expect(
+      connections.upsertOAuthConnection(ownerId, credential, {
+        ...profile,
+        externalUserId: 444,
+      })
+    ).rejects.toThrow();
+    vi.setSystemTime(start + 90 * day - 1);
+    expect((await connect()).id).toBe(id);
+    expect(await settings.getFeatureSetting(ownerId, id, key)).toBe("plan");
+    await connections.removeConnection(ownerId, id);
+    vi.setSystemTime(Date.now() + 90 * day);
+    const fresh = await connect();
+    expect(fresh.id).not.toBe(id);
+    expect(await settings.getFeatureSetting(ownerId, fresh.id, key)).toBeNull();
+    expect(
+      appDatabase
+        .prepare(
+          "select 1 from connection_feature_setting where connectionId=?"
+        )
+        .get(id)
+    ).toBeUndefined();
+  } finally {
+    vi.useRealTimers();
+  }
 });
