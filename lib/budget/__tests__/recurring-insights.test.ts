@@ -61,7 +61,12 @@ it("separates suggestions, expired schedules and different currencies from dupli
           end_date: "2026-03-12",
         },
       },
-      { ...item, id: 3, status: "suggested" },
+      {
+        ...item,
+        id: 3,
+        status: "suggested",
+        overrides: { payee: "Separate service" },
+      },
       { ...item, id: 4, transaction_criteria: { ...c, currency: "cad" } },
       {
         ...item,
@@ -136,4 +141,48 @@ it("annualizes active expenses once per schedule, including off-month bills", ()
     annual: 1560,
     monthly: 130,
   });
+});
+
+it("collapses price variants before filtering and hides already reviewed services", () => {
+  const older: RecurringItem = {
+    ...item,
+    id: 6,
+    status: "suggested",
+    updated_at: "2026-01-01",
+    transaction_criteria: { ...c, payee: "Disney+", amount: "21.99" },
+  };
+  const newer: RecurringItem = {
+    ...older,
+    id: 7,
+    updated_at: "2026-02-01",
+    transaction_criteria: { ...c, payee: "DISNEY Plus", amount: "19.99" },
+  };
+  const yearly: RecurringItem = {
+    ...older,
+    id: 8,
+    transaction_criteria: {
+      ...older.transaction_criteria,
+      granularity: "year",
+    },
+  };
+  const cad: RecurringItem = {
+    ...older,
+    id: 9,
+    transaction_criteria: { ...older.transaction_criteria, currency: "cad" },
+  };
+  const reviewed: RecurringItem = { ...older, id: 10, status: "reviewed" };
+  const today = "2026-03-01";
+  for (const pair of [
+    [older, newer],
+    [newer, older],
+  ]) {
+    expect(reviewItems(pair, today).suggested).toEqual([newer]);
+    expect(
+      reviewItems(pair, today, (i) => i.id === older.id).suggested
+    ).toEqual([]);
+    expect(
+      reviewItems([...pair, reviewed, yearly, cad], today).suggested
+    ).toEqual([yearly, cad]);
+    expect(reviewItems([reviewed, ...pair], today).suggested).toEqual([]);
+  }
 });
