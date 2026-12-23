@@ -468,10 +468,10 @@ function Calendar() {
   const first = new Date(year, month - 1, 1);
   const review = useMemo(
     () =>
-      data && period === current
-        ? reviewItems([...data.byId.values()], today)
+      all && period === current
+        ? reviewItems(all.byId.values(), today, includes)
         : null,
-    [data, today, period, current]
+    [all, today, period, current, includes]
   );
   const item = detail == null ? null : all?.byId.get(detail);
   const scheduled =

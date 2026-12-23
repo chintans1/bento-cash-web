@@ -69,23 +69,51 @@ export function nextOccurrence(c: Criteria, from: string) {
   return c.end_date && key > c.end_date ? null : key;
 }
 
-export function reviewItems(items: RecurringItem[], today: string) {
-  const suggested: RecurringItem[] = [];
+function suggestionRank(item: RecurringItem) {
+  return [
+    item.updated_at ?? item.created_at ?? "",
+    item.transaction_criteria.anchor_date,
+    item.created_at,
+    String(item.id).padStart(16, "0"),
+  ].join("|");
+}
+
+export function reviewItems(
+  items: Iterable<RecurringItem>,
+  today: string,
+  includes: (item: RecurringItem) => boolean = () => true
+) {
+  // Price changes often produce several suggestions for a single service.
+  // Keep reviewed schedules intact, including their separate duplicate check.
+  const candidates = new Map<string, RecurringItem>();
+  const active = new Set<string>();
   const ending: RecurringItem[] = [];
   const buckets = new Map<string, RecurringItem[]>();
   const cutoff = format(addDays(parseISO(today), 30), "yyyy-MM-dd");
   for (const item of items) {
     const c = item.transaction_criteria;
     if (!(c.to_base > 0) || (c.end_date && c.end_date < today)) continue;
+    const name = recurringItemName(item)
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/\+/g, "plus")
+      .replace(/[^\p{L}\p{N}]/gu, "");
+    const schedule = JSON.stringify([
+      name || item.id,
+      c.currency?.toLowerCase(),
+      c.quantity,
+      c.granularity,
+    ]);
     if (item.status === "suggested") {
-      suggested.push(item);
+      const previous = candidates.get(schedule);
+      if (!previous || suggestionRank(item) > suggestionRank(previous))
+        candidates.set(schedule, item);
       continue;
     }
+    if (!c.start_date || c.start_date <= today) active.add(schedule);
+    if (!includes(item)) continue;
     if (c.end_date && c.end_date <= cutoff) ending.push(item);
     if (c.start_date && c.start_date > today) continue;
-    const name = recurringItemName(item)
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]/gu, "");
     if (!name || !(Number(c.amount) > 0)) continue;
     const key = JSON.stringify([
       name,
@@ -98,6 +126,9 @@ export function reviewItems(items: RecurringItem[], today: string) {
     group.push(item);
     buckets.set(key, group);
   }
+  const suggested: RecurringItem[] = [];
+  for (const [schedule, item] of candidates)
+    if (!active.has(schedule) && includes(item)) suggested.push(item);
   const duplicates = [...buckets.values()]
     .filter((group) => group.length > 1)
     .flat();
