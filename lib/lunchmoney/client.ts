@@ -96,7 +96,8 @@ export interface LMClient {
   getMe(): Promise<User>;
   getTransactionsForMonth(
     year: number,
-    month: number
+    month: number,
+    metadata?: boolean
   ): Promise<TransactionsResponse>;
   getCategories(): Promise<CategoriesResponse>;
   getAccountActivity(
@@ -308,7 +309,7 @@ function createTokenClient(
      * month past PAGE_SIZE transactions silently lost the rest — and every
      * total, chart and category breakdown built on it was quietly wrong.
      */
-    async getTransactionsForMonth(year, month) {
+    async getTransactionsForMonth(year, month, metadata) {
       const range = monthDateRange(year, month);
       const all: Transaction[] = [];
       let offset = 0;
@@ -322,6 +323,7 @@ function createTokenClient(
           limit: TRANSACTION_PAGE_SIZE,
           offset,
           include_pending: true,
+          ...(metadata && { include_metadata: true }),
         });
         all.push(...result.transactions);
         hasMore = result.hasMore;
@@ -536,8 +538,11 @@ export function createRemoteClient(connectionId: string): LMClient {
 
   return {
     getMe: () => remoteRequest(connectionId, "me"),
-    getTransactionsForMonth: (year, month) =>
-      remoteRequest(connectionId, `transactions?year=${year}&month=${month}`),
+    getTransactionsForMonth: (year, month, metadata) =>
+      remoteRequest(
+        connectionId,
+        `transactions?year=${year}&month=${month}${metadata ? "&metadata=true" : ""}`
+      ),
     getAccountActivity: ({ source, accountId, offset }, signal) =>
       remoteRequest(
         connectionId,
@@ -647,6 +652,11 @@ export const getTransactionsForMonth = (
 ): Promise<TransactionsResponse> =>
   cached(KEY.tx(year, month), () =>
     activeClient().getTransactionsForMonth(year, month)
+  );
+
+export const getRecurringTransactions = (year: number, month: number) =>
+  cached(KEY.recurringTx(year, month), () =>
+    activeClient().getTransactionsForMonth(year, month, true)
   );
 
 export const getCategories = (): Promise<CategoriesResponse> =>

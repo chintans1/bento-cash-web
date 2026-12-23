@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { monthKeyOf, prevMonthOf, nextMonthOf } from "@/lib/date-utils";
 
 /** Keep the selected month in the URL so drill-downs and browser history agree. */
-export function useMonthNavigation() {
+export function useMonthNavigation(allowFuture = false) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -18,7 +18,9 @@ export function useMonthNavigation() {
   const key =
     requested &&
     /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) &&
-    requested <= currentKey
+    (allowFuture
+      ? requested >= "2000-01" && requested <= "2100-12"
+      : requested <= currentKey)
       ? requested
       : currentKey;
   const [year, month] = key.split("-").map(Number);
@@ -39,8 +41,8 @@ export function useMonthNavigation() {
     [navigate, year, month]
   );
   const onNext = useCallback(() => {
-    if (key < currentKey) navigate(nextMonthOf(year, month));
-  }, [navigate, year, month, key, currentKey]);
+    if (allowFuture || key < currentKey) navigate(nextMonthOf(year, month));
+  }, [navigate, year, month, key, currentKey, allowFuture]);
   const onToday = useCallback(
     () => navigate({ year: currentYear, month: currentMonth }),
     [navigate, currentYear, currentMonth]

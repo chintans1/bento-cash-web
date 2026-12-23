@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   Banknote,
+  CalendarSync,
   ChartNoAxesCombined,
   LayoutDashboard,
   Landmark,
@@ -50,6 +51,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
     items: [
       { href: "/", label: "Overview", icon: LayoutDashboard },
       { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
+      { href: "/recurring", label: "Recurring", icon: CalendarSync },
       { href: "/budget", label: "Budget", icon: Banknote },
       { href: "/reports", label: "Reports", icon: ChartNoAxesCombined },
     ],
