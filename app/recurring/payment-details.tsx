@@ -144,7 +144,11 @@ export function PaymentDetails({
                 <SelectTrigger size="sm" aria-label="Expense group">
                   <SelectValue>{() => override ?? automatic}</SelectValue>
                 </SelectTrigger>
-                <SelectContent alignItemWithTrigger={false} align="end">
+                <SelectContent
+                  alignItemWithTrigger={false}
+                  align="end"
+                  className="w-max max-w-(--available-width)"
+                >
                   <SelectItem value="auto">Automatic ({automatic})</SelectItem>
                   {expenseGroups.map((group) => (
                     <SelectItem key={group} value={group}>

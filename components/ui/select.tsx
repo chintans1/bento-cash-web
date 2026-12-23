@@ -129,7 +129,7 @@ function SelectItem({
     >
       <SelectPrimitive.ItemText
         data-slot="select-item-text"
-        className="flex flex-1 shrink-0 gap-2 whitespace-nowrap"
+        className="flex min-w-0 flex-1 gap-2 text-left wrap-anywhere whitespace-normal"
       >
         {children}
       </SelectPrimitive.ItemText>
