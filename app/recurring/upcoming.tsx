@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { upcomingBills, weekEnd } from "@/lib/budget/recurring-insights";
 import { ChevronDown } from "lucide-react";
-import { getRecurringItems } from "@/lib/lunchmoney/client";
+import { getRecurringItems, type RecurringItem } from "@/lib/lunchmoney/client";
 import { scheduledBills } from "@/lib/budget/scheduled-bills";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -17,16 +17,18 @@ type Bill = Pick<
 export function Upcoming({
   today,
   rows,
+  includes,
   currency,
 }: {
   today: string;
   rows: Bill[];
+  includes: (item: RecurringItem) => boolean;
   currency: string;
 }) {
   const end = weekEnd(today);
   const month = end.slice(0, 7);
   const crosses = month !== today.slice(0, 7);
-  const [extra, setExtra] = useState<Bill[] | null>();
+  const [extra, setExtra] = useState<RecurringItem[] | null>();
   const [attempt, setAttempt] = useState(0);
   const [limit, setLimit] = useState(7);
   useEffect(() => {
@@ -35,7 +37,7 @@ export function Upcoming({
     const [year, m] = month.split("-").map(Number);
     getRecurringItems({ year, month: m }).then(
       (items) => {
-        if (active) setExtra(scheduledBills(items, [], null, today, month));
+        if (active) setExtra(items);
       },
       () => {
         if (active) setExtra(null);
@@ -46,8 +48,15 @@ export function Upcoming({
     };
   }, [crosses, month, today, attempt]);
   const { bills, total } = useMemo(
-    () => upcomingBills(today, rows, extra ?? []),
-    [today, rows, extra]
+    () =>
+      upcomingBills(
+        today,
+        rows,
+        extra
+          ? scheduledBills(extra.filter(includes), [], null, today, month)
+          : []
+      ),
+    [today, rows, extra, includes, month]
   );
   if (crosses && !extra)
     return extra === null ? (
