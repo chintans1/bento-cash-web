@@ -2,6 +2,7 @@ import { upcomingBills } from "../recurring-insights";
 import { it, expect } from "vitest";
 import type { RecurringItem, Transaction } from "@/lib/lunchmoney/client";
 import {
+  activeCosts,
   costEstimate,
   nextOccurrence,
   reviewItems,
@@ -116,4 +117,23 @@ it("includes today and six more days across the year boundary", () => {
   );
   expect(result.total).toBe(25);
   expect(result.bills).toHaveLength(2);
+});
+
+it("annualizes active expenses once per schedule, including off-month bills", () => {
+  const items: RecurringItem[] = [
+    item,
+    { ...item, id: 2, transaction_criteria: { ...c, granularity: "year" } },
+    { ...item, id: 3, status: "suggested" },
+    { ...item, id: 4, transaction_criteria: { ...c, to_base: -120 } },
+    {
+      ...item,
+      id: 5,
+      transaction_criteria: { ...c, start_date: "2027-01-01" },
+    },
+    { ...item, id: 6, transaction_criteria: { ...c, end_date: "2026-12-22" } },
+  ];
+  expect(activeCosts(items, "2026-12-23")).toEqual({
+    annual: 1560,
+    monthly: 130,
+  });
 });

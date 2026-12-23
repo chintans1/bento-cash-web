@@ -15,11 +15,13 @@ import { ChevronRight, ChevronDown } from "lucide-react";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import {
   frequency,
+  activeCosts,
   nextOccurrence,
   reviewItems,
 } from "@/lib/budget/recurring-insights";
 import { recurringItemName } from "@/lib/lunchmoney/transaction-structure";
 import { PaymentDetails } from "./payment-details";
+import { CostSummary } from "./cost-summary";
 import { Upcoming } from "./upcoming";
 import { SearchField } from "@/components/ui/search-field";
 import { MonthSelector } from "@/components/month-selector";
@@ -301,6 +303,41 @@ function PaymentGroup({
   );
 }
 
+function ActiveCosts({ today }: { today: string }) {
+  const {
+    recurringItems,
+    recurringItemsLoading,
+    recurringItemsError,
+    loading,
+    error,
+    primaryCurrency,
+    refreshRecurringItems,
+  } = useAppData();
+  const totals = useMemo(
+    () => activeCosts(recurringItems, today),
+    [recurringItems, today]
+  );
+  if (error) return null;
+  return (
+    <section className="mt-panel border-t pt-panel">
+      <h3 className="mb-3 font-medium">Active expenses today</h3>
+      {recurringItemsError ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => void refreshRecurringItems().catch(() => {})}
+        >
+          Retry cost estimate
+        </Button>
+      ) : loading || recurringItemsLoading ? (
+        <Skeleton className="h-12" />
+      ) : (
+        <CostSummary {...totals} currency={primaryCurrency} />
+      )}
+    </section>
+  );
+}
+
 function Calendar() {
   const nav = useMonthNavigation(true);
   const { year, month } = nav;
@@ -493,6 +530,7 @@ function Calendar() {
                   />
                 </div>
               </div>
+              <ActiveCosts today={today} />
             </SummaryCard>
           </PageSidebar>
           <section className="min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1">
