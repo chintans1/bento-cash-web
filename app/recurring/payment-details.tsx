@@ -10,6 +10,17 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { CostSummary } from "./cost-summary";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
+import {
+  expenseGroups,
+  type ExpenseGroup,
+} from "@/lib/budget/recurring-groups";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/state-card";
@@ -42,6 +53,10 @@ export function PaymentDetails({
   today,
   next,
   estimated,
+  automatic,
+  override,
+  onGroupChange,
+  editable,
   category,
   icon,
   close,
@@ -50,6 +65,10 @@ export function PaymentDetails({
   today: string;
   next: string | null;
   estimated: boolean;
+  automatic: ExpenseGroup;
+  override?: ExpenseGroup;
+  editable: boolean;
+  onGroupChange: (group?: ExpenseGroup) => void;
   category?: string;
   icon: ReactNode;
   close: () => void;
@@ -111,6 +130,30 @@ export function PaymentDetails({
         </SheetHeader>
         <div className="space-y-6 px-6 pb-8">
           <dl className="space-y-3">
+            <Fact label="Group">
+              <Select
+                disabled={!editable}
+                value={override ?? "auto"}
+                onValueChange={(value) => {
+                  if (value)
+                    onGroupChange(
+                      expenseGroups.find((group) => group === value)
+                    );
+                }}
+              >
+                <SelectTrigger size="sm" aria-label="Expense group">
+                  <SelectValue>{() => override ?? automatic}</SelectValue>
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false} align="end">
+                  <SelectItem value="auto">Automatic ({automatic})</SelectItem>
+                  {expenseGroups.map((group) => (
+                    <SelectItem key={group} value={group}>
+                      {group}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Fact>
             <Fact label={suggested ? frequency(c) : "Scheduled amount"}>
               {money(c.to_base)}
             </Fact>

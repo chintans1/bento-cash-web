@@ -24,6 +24,14 @@ import { PaymentDetails } from "./payment-details";
 import { CostSummary } from "./cost-summary";
 import { Upcoming } from "./upcoming";
 import { SearchField } from "@/components/ui/search-field";
+import { useConnectionSetting } from "@/hooks/use-connection-setting";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import {
+  expenseGroups,
+  inferGroup,
+  readGroups,
+  type ExpenseGroup,
+} from "@/lib/budget/recurring-groups";
 import { MonthSelector } from "@/components/month-selector";
 import {
   PageSidebarLayout,
@@ -59,7 +67,10 @@ import {
   getRecurringItems,
   getRecurringTransactions,
 } from "@/lib/lunchmoney/client";
-import { recurringCalendar } from "@/lib/budget/recurring-calendar";
+import {
+  recurringCalendar,
+  filterCalendar,
+} from "@/lib/budget/recurring-calendar";
 import { monthKeyOf, MONTH_NAMES } from "@/lib/date-utils";
 import { formatCurrency } from "@/lib/format";
 
@@ -303,7 +314,13 @@ function PaymentGroup({
   );
 }
 
-function ActiveCosts({ today }: { today: string }) {
+function ActiveCosts({
+  today,
+  includes,
+}: {
+  today: string;
+  includes: (item: RecurringItem) => boolean;
+}) {
   const {
     recurringItems,
     recurringItemsLoading,
@@ -314,8 +331,8 @@ function ActiveCosts({ today }: { today: string }) {
     refreshRecurringItems,
   } = useAppData();
   const totals = useMemo(
-    () => activeCosts(recurringItems, today),
-    [recurringItems, today]
+    () => activeCosts(recurringItems.filter(includes), today),
+    [recurringItems, today, includes]
   );
   if (error) return null;
   return (
@@ -341,7 +358,8 @@ function ActiveCosts({ today }: { today: string }) {
 function Calendar() {
   const nav = useMonthNavigation(true);
   const { year, month } = nav;
-  const { primaryCurrency, loading, error, retry, categoryMap } = useAppData();
+  const { primaryCurrency, loading, error, retry, categoryMap, catGroups } =
+    useAppData();
   const now = new Date();
   const today = format(now, "yyyy-MM-dd");
   const current = today.slice(0, 7);
@@ -407,7 +425,34 @@ function Calendar() {
       active = false;
     };
   }, [period, year, month, attempt, current, today, future]);
-  const data = result?.period === period ? result.data : undefined;
+  const all = result?.period === period ? result.data : undefined;
+  const [view, setView] = useState<ExpenseGroup | "All">("All");
+  const settings = useConnectionSetting("recurring_groups", "{}");
+  const overrides = useMemo(() => readGroups(settings.value), [settings.value]);
+  const autoGroup = useMemo(() => {
+    const parents = new Map<number, string>();
+    for (const group of catGroups)
+      if (group.groupName)
+        for (const child of group.items) parents.set(child.id, group.groupName);
+    return (item: RecurringItem) => {
+      const category =
+        item.overrides.category_id ?? all?.categories.get(item.id);
+      return inferGroup(
+        item,
+        categoryMap.get(category ?? -1)?.name,
+        parents.get(category ?? -1)
+      );
+    };
+  }, [categoryMap, catGroups, all]);
+  const includes = useMemo(
+    () => (item: RecurringItem) =>
+      view === "All" || (overrides[item.id] ?? autoGroup(item)) === view,
+    [view, overrides, autoGroup]
+  );
+  const data = useMemo(() => {
+    if (!all || view === "All") return all;
+    return filterCalendar(all, includes);
+  }, [all, view, includes]);
   const selected = filter?.startsWith(period) ? filter : undefined;
   const groups = useMemo(() => {
     const due = { rows: [] as Row[], total: 0 };
@@ -428,10 +473,10 @@ function Calendar() {
         : null,
     [data, today, period, current]
   );
-  const item = detail == null ? null : data?.byId.get(detail);
+  const item = detail == null ? null : all?.byId.get(detail);
   const scheduled =
     item && period === current
-      ? data?.rows.find((r) => r.id === item.id && !r.paid && r.date >= today)
+      ? all?.rows.find((r) => r.id === item.id && !r.paid && r.date >= today)
           ?.date
       : null;
   const next = item
@@ -465,6 +510,19 @@ function Calendar() {
           />
         }
       />
+      <SegmentedControl<ExpenseGroup | "All">
+        label="Recurring expenses"
+        className="mb-page-gap"
+        options={["All" as const, ...expenseGroups].map((value) => ({
+          label: value,
+          value,
+        }))}
+        value={view}
+        onChange={(value) => {
+          setView(value);
+          setFilter(undefined);
+        }}
+      />
       <Schedule.Provider value={data ?? undefined}>
         <PageSidebarLayout>
           <PageSidebar aria-labelledby="recurring-summary">
@@ -496,6 +554,7 @@ function Calendar() {
                   today={today}
                   currency={primaryCurrency}
                   rows={data.due}
+                  includes={includes}
                 />
               )}
               <div className="mt-panel border-t pt-panel">
@@ -530,7 +589,7 @@ function Calendar() {
                   />
                 </div>
               </div>
-              <ActiveCosts today={today} />
+              <ActiveCosts today={today} includes={includes} />
             </SummaryCard>
           </PageSidebar>
           <section className="min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1">
@@ -590,7 +649,15 @@ function Calendar() {
                   {!data.rows.length && (
                     <Card>
                       <CardContent className="text-muted-foreground">
-                        No recurring expenses in {name}.
+                        No{" "}
+                        {view === "All"
+                          ? "recurring expenses"
+                          : view === "Housing"
+                            ? "housing payments"
+                            : view === "Other"
+                              ? "other payments"
+                              : "subscriptions"}{" "}
+                        in {name}.
                       </CardContent>
                     </Card>
                   )}
@@ -647,6 +714,16 @@ function Calendar() {
             today={today}
             next={next}
             estimated={!scheduled}
+            automatic={autoGroup(item)}
+            override={overrides[item.id]}
+            editable={settings.ready}
+            onGroupChange={(value) => {
+              const updated = { ...overrides };
+              if (value) updated[item.id] = value;
+              else delete updated[item.id];
+              settings.setValue(JSON.stringify(updated));
+              setFilter(undefined);
+            }}
             category={categoryMap.get(data.categories.get(item.id) ?? -1)?.name}
             icon={
               <Merchant row={{ id: item.id, payee: recurringItemName(item) }} />

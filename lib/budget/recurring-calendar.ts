@@ -26,7 +26,7 @@ export function recurringCalendar(
   }
   const logos = new Map<number, string>();
   const paid = [];
-  let paidTotal = 0;
+
   for (const tx of transactions) {
     const id = tx.recurring_id ?? found.get(tx.id);
     if (id == null || tx.status === "delete_pending") continue;
@@ -55,7 +55,6 @@ export function recurringCalendar(
       paid: true,
       key: `tx-${tx.id}`,
     });
-    paidTotal += tx.to_base;
   }
   const current = today.slice(0, 7);
   const due = scheduledBills(
@@ -66,20 +65,45 @@ export function recurringCalendar(
     month
   ).map((b) => ({ ...b, paid: false, key: `${b.id}-${b.date}` }));
   const rows = [...due, ...paid].sort((a, b) => a.date.localeCompare(b.date));
-  const days = new Map<string, typeof rows>();
+  return { byId, categories, logos, ...paymentSummary(rows) };
+}
+
+type Payment = {
+  id: number;
+  payee: string;
+  amount: number;
+  date: string;
+  paid: boolean;
+  key: string;
+};
+
+function paymentSummary(rows: Payment[]) {
+  const days = new Map<string, Payment[]>();
+  const due: Payment[] = [];
+  let remaining = 0,
+    paidTotal = 0;
   for (const row of rows) {
     const group = days.get(row.date) ?? [];
     group.push(row);
     days.set(row.date, group);
+    if (row.paid) paidTotal += row.amount;
+    else {
+      due.push(row);
+      remaining += row.amount;
+    }
   }
+  return { days, rows, due, remaining, paidTotal };
+}
+
+export function filterCalendar(
+  all: ReturnType<typeof recurringCalendar>,
+  includes: (item: RecurringItem) => boolean
+) {
+  const byId = new Map<number, RecurringItem>();
+  for (const [id, item] of all.byId) if (includes(item)) byId.set(id, item);
   return {
-    due,
+    ...all,
     byId,
-    days,
-    rows,
-    categories,
-    logos,
-    paidTotal,
-    remaining: due.reduce((sum, b) => sum + b.amount, 0),
+    ...paymentSummary(all.rows.filter((row) => byId.has(row.id))),
   };
 }

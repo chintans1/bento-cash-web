@@ -10,6 +10,7 @@ export function useConnectionSetting(key: string, defaultValue: string) {
     scope: string;
     key: string;
     value: string;
+    failed?: boolean;
   } | null>(null);
   const revision = useRef(0);
   const writeQueue = useRef(Promise.resolve());
@@ -41,7 +42,7 @@ export function useConnectionSetting(key: string, defaultValue: string) {
       })
       .catch(() => {
         if (!cancelled && revision.current === startingRevision) {
-          setStored({ scope, key, value: defaultValue });
+          setStored({ scope, key, value: defaultValue, failed: true });
         }
       });
     return () => {
@@ -94,6 +95,7 @@ export function useConnectionSetting(key: string, defaultValue: string) {
   }
 
   return {
+    ready: stored?.scope === scope && stored.key === key && !stored.failed,
     value:
       stored?.scope === scope && stored.key === key
         ? stored.value
