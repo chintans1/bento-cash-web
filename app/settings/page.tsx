@@ -154,7 +154,7 @@ export default function SettingsPage() {
                     Emergency fund
                   </label>
                   <p className="mt-1 text-xs text-pretty text-muted-foreground">
-                    Target months of average expenses
+                    Based on average monthly expenses
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -180,8 +180,8 @@ export default function SettingsPage() {
                 id="savings-months-help"
                 className="text-sm leading-relaxed text-pretty text-muted-foreground"
               >
-                Checking always keeps one additional month for cash flow. Choose
-                1–24 whole months; changes save automatically.
+                Checking keeps an extra month for cash flow. Choose 1–24 whole
+                months. Changes save automatically.
               </p>
             </CardContent>
           </Card>

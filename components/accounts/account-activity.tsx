@@ -3,7 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { useAppData } from "@/hooks/use-app-data";
 import {
   formatSubtype,
@@ -228,15 +228,12 @@ export function AccountActivity({ account }: { account: NormalizedAccount }) {
   return (
     <section aria-label="Recent transactions">
       {!result && (
-        <div
-          role="status"
-          aria-label="Loading transactions"
-          className="space-y-3 py-2"
-        >
-          {[0, 1, 2].map((index) => (
-            <Skeleton key={index} className="h-10 w-full" />
-          ))}
-        </div>
+        <SkeletonRows
+          label="Loading transactions"
+          count={3}
+          rowClassName="h-14"
+          icon={false}
+        />
       )}
       {result && !result.rows.length && !result.error && !loading && (
         <p role="status" className="py-4 text-sm text-muted-foreground">

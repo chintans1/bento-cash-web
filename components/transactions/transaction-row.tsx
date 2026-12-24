@@ -16,7 +16,7 @@ import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+
 import { cn } from "@/lib/utils";
 import type { Tag, Transaction } from "@/lib/lunchmoney/client";
 import type { RecurringMatch } from "@/lib/lunchmoney/recurring-match";
@@ -208,9 +208,11 @@ export const TransactionRow = memo(function TransactionRow({
                   className="size-3.5 shrink-0 text-destructive"
                 />
               )}
-              {tx.is_group_parent && <Badge variant="secondary">Group</Badge>}
+              {tx.is_group_parent && (
+                <span className="text-xs text-muted-foreground">Group</span>
+              )}
               {tx.split_parent_id != null && (
-                <Badge variant="secondary">Split</Badge>
+                <span className="text-xs text-muted-foreground">Split</span>
               )}
               <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums @xl/ledger:hidden">
                 {date}

@@ -53,14 +53,15 @@ import {
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
-import { format, addMonths } from "date-fns";
+import { format, addMonths, isMatch } from "date-fns";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { ErrorState } from "@/components/ui/state-card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
+import { useDashboardSelection } from "@/hooks/use-dashboard-selection";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
 import {
   type RecurringItem,
@@ -373,7 +374,13 @@ function Calendar() {
     data: CalendarData | null;
   }>();
   const [detail, setDetail] = useState<number>();
-  const [filter, setFilter] = useState<string>();
+  const requestedDate = useDashboardSelection("date");
+  const [filter, setFilter] = useState<string | undefined>(() =>
+    requestedDate?.startsWith(period + "-") &&
+    isMatch(requestedDate, "yyyy-MM-dd")
+      ? requestedDate
+      : undefined
+  );
   const [dueFirst, setDueFirst] = useState(true);
   const sheet = useRef<HTMLDivElement>(null);
   const previous = useRef(period);
@@ -560,6 +567,7 @@ function Calendar() {
               <div className="mt-panel border-t pt-panel">
                 <div ref={sheet} className="origin-top">
                   <DateGrid
+                    fixedWeeks
                     mode="single"
                     hideNavigation
                     disableNavigation
@@ -603,7 +611,15 @@ function Calendar() {
                 }}
               />
             ) : busy ? (
-              <Skeleton className="h-48 rounded-2xl" />
+              <div>
+                <Skeleton className="mb-panel-row h-8 w-24 rounded-lg" />
+                <SkeletonRows
+                  label="Loading payments"
+                  count={5}
+                  className="rounded-2xl bg-card px-panel py-panel"
+                  rowClassName="h-14"
+                />
+              </div>
             ) : (
               <>
                 <div className="mb-panel-row flex min-h-8 items-center gap-2">

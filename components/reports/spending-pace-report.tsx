@@ -219,11 +219,17 @@ export function SpendingPaceReport({
                 const date =
                   row.amount === 0 && prior ? prior : pace.throughDate;
                 return (
-                  <li key={row.categoryId} className="py-2 text-xs">
+                  <li
+                    key={row.categoryId}
+                    className="relative rounded-lg py-2 text-xs has-[a]:hover:bg-muted"
+                  >
                     <div className="flex min-h-8 items-center justify-between gap-3">
                       {row.amount !== 0 || prior ? (
                         <Link
-                          className={cn(linkClass, "font-medium wrap-anywhere")}
+                          className={cn(
+                            linkClass,
+                            "font-medium wrap-anywhere after:absolute after:inset-0"
+                          )}
                           href={spendingHref(date, row.categoryId)}
                         >
                           {row.name}

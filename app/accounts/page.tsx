@@ -18,7 +18,7 @@ import { AccountSection } from "@/components/accounts/account-section";
 import { AccountRow } from "@/components/accounts/account-row";
 import { AccountSummary } from "@/components/accounts/account-summary";
 import { ConnectionPrompt } from "@/components/connection-prompt";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -161,9 +161,20 @@ export default function AccountsPage() {
     <div>
       <PageHeader title="Accounts" />
       {loading ? (
-        <PageSidebarLayout aria-label="Loading accounts" role="status">
-          <Skeleton className="h-96 rounded-4xl" />
-          <Skeleton className="h-120 rounded-4xl" />
+        <PageSidebarLayout>
+          <div>
+            <Skeleton className="mb-panel-row h-6 w-28 rounded" />
+            <Card>
+              <Skeleton className="mx-(--card-spacing) h-8 w-48 rounded-lg" />
+              <SkeletonRows
+                label="Loading accounts"
+                count={6}
+                rowClassName="h-14"
+                className="px-(--card-spacing)"
+              />
+            </Card>
+          </div>
+          <Skeleton className="h-120 rounded-2xl" />
         </PageSidebarLayout>
       ) : error ? (
         <ErrorState
@@ -174,7 +185,7 @@ export default function AccountsPage() {
       ) : accounts.length === 0 ? (
         <EmptyState
           title="No accounts in this budget"
-          description="Connect a bank account or add a manual account in Lunch Money to track balances here."
+          description="Connect a bank or add an account manually in Lunch Money."
         />
       ) : (
         <PageSidebarLayout>
