@@ -36,7 +36,7 @@ const monthFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 const tabClass =
-  "flex min-h-10 items-center border-b-2 border-transparent px-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:rounded-sm focus-visible:outline-ring data-active:border-foreground data-active:text-foreground";
+  "flex min-h-10 items-center border-b-2 border-transparent px-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:rounded-sm focus-visible:outline-ring data-active:text-foreground";
 const panelClass =
   "min-h-0 flex-1 overflow-y-auto overscroll-contain px-panel pt-panel-row pb-panel focus-visible:outline-ring";
 
@@ -352,7 +352,7 @@ export function AccountDetailSheet({
         >
           <Tabs.List
             aria-label="Account detail views"
-            className="flex shrink-0 gap-5 border-b border-border px-panel"
+            className="relative flex shrink-0 gap-5 border-b border-border px-panel"
           >
             <Tabs.Tab value="overview" className={tabClass}>
               Overview
@@ -360,6 +360,7 @@ export function AccountDetailSheet({
             <Tabs.Tab value="transactions" className={tabClass}>
               Transactions
             </Tabs.Tab>
+            <Tabs.Indicator className="absolute bottom-0 left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left) bg-foreground transition-all duration-200 ease-out" />
           </Tabs.List>
           <Tabs.Panel value="overview" className={panelClass}>
             <div className="space-y-page-gap py-panel-row">

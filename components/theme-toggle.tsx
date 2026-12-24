@@ -33,11 +33,11 @@ export function ThemeToggle({
       )}
     >
       <Moon
-        className="size-4 dark:hidden"
+        className="theme-symbol size-4 dark:hidden"
         strokeWidth={variant === "menu" ? 1.5 : 2}
       />
       <Sun
-        className="hidden size-4 dark:block"
+        className="theme-symbol hidden size-4 dark:block"
         strokeWidth={variant === "menu" ? 1.5 : 2}
       />
       {variant === "menu" && (

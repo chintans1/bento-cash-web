@@ -223,7 +223,7 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground tabular-nums;
     text-wrap: pretty;
   }
   h1,
@@ -336,7 +336,7 @@
   .popup-transition[data-starting-style],
   .popup-transition[data-ending-style] {
     opacity: 0;
-    transform: translateY(4px) scale(0.96);
+    transform: scale(0.96);
   }
   .popup-transition[data-ending-style] {
     transition-duration: 100ms;
@@ -366,4 +366,50 @@ html[data-input-modality="keyboard"] *::after {
 }
 html[data-input-modality="keyboard"] :active {
   scale: 1 !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-symbol {
+    animation: reveal-symbol 180ms ease-out;
+  }
+  :is(
+      button,
+      [role="checkbox"],
+      [data-slot="select-item"],
+      [data-slot="combobox-item"]
+    )
+    .lucide-check
+    path {
+    stroke-dasharray: 32;
+    animation: draw-check 180ms ease-out;
+  }
+  :is(input, textarea)[aria-invalid="true"]:user-invalid {
+    animation: field-error 210ms ease-out;
+  }
+}
+@keyframes draw-check {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes reveal-symbol {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: scale(0.8) rotate(-15deg);
+  }
+}
+@keyframes field-error {
+  25% {
+    translate: -3px;
+  }
+  60% {
+    translate: 2px;
+  }
+  85% {
+    translate: -1px;
+  }
 }

@@ -88,7 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <TooltipProvider delay={150}>
+    <TooltipProvider>
       <SidebarProvider open enableKeyboardShortcut={false}>
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
