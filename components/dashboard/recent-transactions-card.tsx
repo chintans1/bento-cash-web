@@ -7,7 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
@@ -35,21 +35,19 @@ export function RecentTransactionsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Recent Transactions</CardTitle>
+        <CardTitle className="text-lg">Recent transactions</CardTitle>
       </CardHeader>
       <CardContent>
         {loading ? (
-          <div role="status" className="flex flex-col gap-2">
-            <p className="text-sm text-muted-foreground">
-              Loading transactions…
-            </p>
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-10 rounded-xl" />
-            ))}
-          </div>
+          <SkeletonRows
+            label="Loading transactions"
+            count={6}
+            className="space-y-1"
+            rowClassName="h-12"
+          />
         ) : transactions.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No transactions found.
+            No transactions this month.
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
@@ -65,55 +63,60 @@ export function RecentTransactionsCard({
               const color = categoryColor(categoryName);
 
               return (
-                <li
-                  key={tx.id}
-                  className="flex items-center gap-3 rounded-xl px-1 py-1.5"
-                >
-                  <span
-                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-item-tint"
-                    style={{ "--item-color": color } as React.CSSProperties}
+                <li key={tx.id}>
+                  <Link
+                    prefetch={false}
+                    href={`${transactionsHref}&transaction=${tx.id}`}
+                    className="flex items-center gap-3 rounded-xl px-1 py-1.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <CategoryIcon
-                      name={categoryName}
-                      className="size-4 text-(--item-color)"
+                    <span
+                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-item-tint"
                       style={{ "--item-color": color } as React.CSSProperties}
-                    />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <p className="min-w-0 truncate text-sm font-medium">
-                        {tx.payee}
-                      </p>
-                      {recurringMatch(tx.recurring_id, recurringItems) ===
-                        "confirmed" && (
-                        <span
-                          className="shrink-0"
-                          title="Recurring transaction"
-                        >
-                          <Repeat2
-                            aria-hidden="true"
-                            className="size-3.5 text-muted-foreground"
-                          />
-                          <span className="sr-only">Recurring transaction</span>
+                    >
+                      <CategoryIcon
+                        name={categoryName}
+                        className="size-4 text-(--item-color)"
+                        style={{ "--item-color": color } as React.CSSProperties}
+                      />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <p className="min-w-0 truncate text-sm font-medium">
+                          {tx.payee}
+                        </p>
+                        {recurringMatch(tx.recurring_id, recurringItems) ===
+                          "confirmed" && (
+                          <span
+                            className="shrink-0"
+                            title="Recurring transaction"
+                          >
+                            <Repeat2
+                              aria-hidden="true"
+                              className="size-3.5 text-muted-foreground"
+                            />
+                            <span className="sr-only">
+                              Recurring transaction
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-(length:--text-caption) text-muted-foreground">
+                        <span className="mr-2">{formatShortDate(tx.date)}</span>
+                        <span className={cn(isUncategorized && "text-cat-3")}>
+                          {categoryName}
                         </span>
-                      )}
+                      </p>
                     </div>
-                    <p className="truncate text-(length:--text-caption) text-muted-foreground">
-                      <span className="mr-2">{formatShortDate(tx.date)}</span>
-                      <span className={cn(isUncategorized && "text-cat-3")}>
-                        {categoryName}
-                      </span>
-                    </p>
-                  </div>
-                  <span
-                    className={cn(
-                      "shrink-0 font-mono text-xs tabular-nums",
-                      isCredit && "text-positive"
-                    )}
-                  >
-                    {isCredit ? "+" : "−"}
-                    {formatCurrency(Math.abs(amount), primaryCurrency, true)}
-                  </span>
+                    <span
+                      className={cn(
+                        "shrink-0 font-mono text-xs tabular-nums",
+                        isCredit && "text-positive"
+                      )}
+                    >
+                      {isCredit ? "+" : "−"}
+                      {formatCurrency(Math.abs(amount), primaryCurrency, true)}
+                    </span>
+                  </Link>
                 </li>
               );
             })}

@@ -90,8 +90,8 @@ export default function InvestmentsPage() {
       <PageHeader title="Investments" />
       {loading ? (
         <PageSidebarLayout role="status" aria-label="Loading investments">
-          <Skeleton className="h-96 rounded-4xl" />
-          <Skeleton className="h-64 rounded-4xl" />
+          <Skeleton className="h-96 rounded-2xl" />
+          <Skeleton className="h-64 rounded-2xl" />
         </PageSidebarLayout>
       ) : error ? (
         <ErrorState

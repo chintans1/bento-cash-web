@@ -485,12 +485,17 @@ export function TransactionEditor({
                   </span>
                 </p>
               )}
-              {recurringStatus && (
+              {recurringStatus === "confirmed" && (
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <Repeat2 className="size-3.5" aria-hidden="true" />
+                  Recurring
+                </span>
+              )}
+              {recurringStatus === "possible" && (
                 <Badge
                   variant="secondary"
                   className={cn(
-                    recurringStatus === "possible" &&
-                      "bg-warning/10 text-warning-foreground",
+                    "bg-warning/10 text-warning-foreground",
                     canReviewSuggestion &&
                       "hover:underline [a]:hover:bg-warning/20"
                   )}
@@ -509,9 +514,7 @@ export function TransactionEditor({
                   }
                 >
                   <Repeat2 aria-hidden="true" />
-                  {recurringStatus === "confirmed"
-                    ? "Recurring"
-                    : "Possible recurring"}
+                  Possible recurring
                   {canReviewSuggestion && <ExternalLink aria-hidden="true" />}
                 </Badge>
               )}

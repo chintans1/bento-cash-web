@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CategoryRow } from "./category-row";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import type { CategoryTotal, MoMDelta } from "@/lib/lunchmoney/analytics";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
@@ -35,12 +36,17 @@ export function SpendByCategoryCard({
       </CardHeader>
       <CardContent>
         {loading ? (
-          <p className="text-sm text-muted-foreground">Loading…</p>
+          <SkeletonRows
+            label="Loading categories"
+            count={10}
+            className="space-y-1.5"
+            rowClassName="h-11"
+          />
         ) : error ? (
           <p className="text-sm text-destructive">{error}</p>
         ) : categoryTotals.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No spending data found.
+            No spending this month.
           </p>
         ) : (
           <ul className="flex flex-col gap-1.5">

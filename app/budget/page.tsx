@@ -277,16 +277,15 @@ function BudgetWorkspace({
         />
       ) : !plan || (configured && waiting && !error) ? (
         <PageSidebarLayout aria-label="Loading budget" role="status">
-          <Skeleton className="h-72 rounded-4xl" />
-          <Skeleton className="h-48 rounded-4xl" />
+          <Skeleton className="h-72 rounded-2xl" />
+          <Skeleton className="h-48 rounded-2xl" />
         </PageSidebarLayout>
       ) : !configured ? (
         <Card>
           <CardHeader>
             <CardTitle>Paycheck</CardTitle>
             <CardDescription>
-              Add your salary and pay schedule to compare take-home pay with
-              budgeted and posted spending.
+              Compare take-home pay with planned and actual spending.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -399,7 +398,7 @@ function BudgetWorkspace({
 
 export default function BudgetPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-48 rounded-4xl" />}>
+    <Suspense fallback={<Skeleton className="h-48 rounded-2xl" />}>
       <BudgetPageContent />
     </Suspense>
   );

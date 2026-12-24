@@ -39,6 +39,7 @@ import {
 } from "@/lib/lunchmoney/analytics";
 import { UNCATEGORIZED, UNCATEGORIZED_ID } from "@/lib/lunchmoney/categories";
 import { ConnectionPrompt } from "@/components/connection-prompt";
+import { useDashboardSelection } from "@/hooks/use-dashboard-selection";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -195,10 +196,14 @@ function TransactionsPage() {
   const selectedIds =
     selection.month === monthKey ? selection.ids : NO_SELECTION;
   const [bulkEditMonth, setBulkEditMonth] = useState<string>();
+  const requestedTransaction = useDashboardSelection("transaction");
   const [editing, setEditing] = useState<{
     month: string;
     id: number;
-  } | null>(null);
+  } | null>(() => {
+    const id = Number(requestedTransaction);
+    return Number.isSafeInteger(id) && id > 0 ? { month: monthKey, id } : null;
+  });
   const [structure, setStructure] = useState<
     | { type: "split"; transaction: Transaction }
     | { type: "group-create"; transactions: Transaction[] }

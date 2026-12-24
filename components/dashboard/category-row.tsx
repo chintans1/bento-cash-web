@@ -89,16 +89,21 @@ export function CategoryRow({
       </button>
 
       <Collapsible open={expanded && topTxs.length > 0}>
-        <ul className="mt-1 mb-2 ml-4 flex flex-col gap-0.5 border-l-2 border-border pl-3">
+        <ul className="mt-1 mb-2 ml-4 flex flex-col gap-0.5 pl-3">
           {topTxs.map((tx) => (
-            <li
-              key={tx.id}
-              className="flex items-center justify-between gap-2 rounded py-1 text-xs"
-            >
-              <span className="truncate text-muted-foreground">{tx.payee}</span>
-              <span className="shrink-0 font-mono tabular-nums">
-                {formatCurrency(tx.to_base, primaryCurrency, true)}
-              </span>
+            <li key={tx.id}>
+              <Link
+                prefetch={false}
+                href={`${transactionsHref}&transaction=${tx.id}`}
+                className="flex min-h-9 items-center justify-between gap-2 rounded py-1 text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="truncate text-muted-foreground">
+                  {tx.payee}
+                </span>
+                <span className="shrink-0 font-mono tabular-nums">
+                  {formatCurrency(tx.to_base, primaryCurrency, true)}
+                </span>
+              </Link>
             </li>
           ))}
           {cat.txCount > topTxs.length && (
