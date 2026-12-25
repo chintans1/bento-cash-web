@@ -143,14 +143,14 @@ export function SpendingComparison({
           <h3 className="mb-1 font-medium text-muted-foreground">
             {difference > 0 ? "Largest increases" : "Largest decreases"}
           </h3>
-          <ul className="-mx-2">
+          <ul>
             {changes.map(({ id, name, delta }) => (
               <li key={id}>
                 <button
                   type="button"
                   aria-pressed={selectedCategoryId === id}
                   onClick={() => onCategorySelect(id)}
-                  className="interactive-row flex min-h-8 w-full items-center justify-between gap-2 rounded-lg px-2 text-left before:inset-0 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
+                  className="interactive-row flex min-h-10 w-full items-center justify-between gap-2 rounded-lg text-left focus-visible:ring-2 focus-visible:ring-ring aria-pressed:before:bg-muted"
                 >
                   <span className="wrap-anywhere">{name}</span>
                   <span className="shrink-0 font-medium tabular-nums">
