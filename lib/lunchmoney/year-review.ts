@@ -1,3 +1,4 @@
+import { accountKey } from "@/lib/accounts/normalize";
 import { paycheckNet, type SalaryPlan } from "@/lib/budget/schema";
 import {
   inferSalaryCategories,
@@ -15,7 +16,7 @@ export type Flow = {
   amount: number;
   color: string;
   group?: string;
-  kind?: "pay" | "surplus" | "gap" | "refund" | "oneOff";
+  kind?: "pay" | "surplus" | "gap" | "refund" | "oneOff" | "transfer" | "other";
 };
 const cents = (n: number) => Math.round(n * 100);
 const palette = [
@@ -33,7 +34,8 @@ export function prepareYear(
   through: string,
   categories: Map<number, CategoryInfo>,
   plan: SalaryPlan,
-  tags: { id: number; name: string }[]
+  tags: { id: number; name: string }[],
+  cashAccounts: ReadonlySet<string> = new Set()
 ) {
   const payroll =
     plan.paycheckCategoryId ??
@@ -43,6 +45,12 @@ export function prepareYear(
       .filter((t) => /^one[ -]?(off|time)$/i.test(t.name.trim()))
       .map((t) => t.id)
   );
+  const destinations = new Map<number, string>();
+  for (const tag of tags) {
+    const name = /^investment:\s*(.+)$/i.exec(tag.name.trim())?.[1]?.trim();
+    if (name) destinations.set(tag.id, name);
+  }
+  const transfers = new Map<string, number>();
   const checks = new Map<
     string,
     { net: number; invested: number; count: number }
@@ -63,17 +71,21 @@ export function prepareYear(
   // Estimate employee contributions only. A median reduces the impact of bonuses.
   samples.sort((a, b) => a - b);
   const mid = Math.floor(samples.length / 2);
+  const weights = new Map<string, number>();
+  if (plan.annualSalary > 0) {
+    for (const line of calculatePaycheck(plan, year).deductions) {
+      if (line.type.endsWith("-investment") && line.perCheck > 0)
+        weights.set(
+          line.label,
+          (weights.get(line.label) ?? 0) + cents(line.perCheck)
+        );
+    }
+  }
   const perCheck = samples.length
     ? Math.round(
         (samples[mid] + samples[Math.floor((samples.length - 1) / 2)]) / 2
       )
-    : plan.annualSalary > 0
-      ? calculatePaycheck(plan, year).deductions.reduce(
-          (n, line) =>
-            line.type.endsWith("-investment") ? n + cents(line.perCheck) : n,
-          0
-        )
-      : 0;
+    : Array.from(weights.values()).reduce((a, b) => a + b, 0);
   let missing = 0;
   const sources = new Map<string, number>();
   const purchases: {
@@ -89,6 +101,7 @@ export function prepareYear(
     stubOnly = 0;
   const monthly = months.map((rows, index) => {
     const key = through.slice(0, 5) + String(index + 1).padStart(2, "0");
+    let transferred = 0;
     const paydays = new Set<string>();
     let deposits = 0,
       received = 0;
@@ -103,6 +116,23 @@ export function prepareYear(
         !tx.date.startsWith(key)
       )
         continue;
+      // Count only the cash debit, including transfers excluded from spending.
+      if (destinations.size && Number.isFinite(tx.to_base) && tx.to_base > 0) {
+        const target = tx.tag_ids?.filter((id) => destinations.has(id));
+        const account =
+          tx.manual_account_id != null
+            ? accountKey("manual", tx.manual_account_id)
+            : tx.plaid_account_id != null
+              ? accountKey("plaid", tx.plaid_account_id)
+              : null;
+        if (account && cashAccounts.has(account) && target?.length === 1) {
+          const name = destinations.get(target[0])!;
+          const debit = cents(tx.to_base);
+          transferred += debit;
+          transfers.set(name, (transfers.get(name) ?? 0) + debit);
+          continue;
+        }
+      }
       const kind = classifyCashFlowTransaction(tx, categories);
       if (!kind) continue;
       const id = tx.category_id ?? UNCATEGORIZED_ID;
@@ -149,7 +179,7 @@ export function prepareYear(
         : 0;
     missing += uncovered;
     income += received;
-    return { key, received };
+    return { key, received, transferred };
   });
   return {
     estimate: {
@@ -158,6 +188,9 @@ export function prepareYear(
       perCheck,
       samples: samples.length,
     },
+    weights,
+    transfers,
+    transferred: monthly.reduce((sum, m) => sum + m.transferred, 0),
     sources,
     income,
     invested,
@@ -196,7 +229,7 @@ export function summarizeYear(
     entry.amount += amount;
     totals.set(id, entry);
   }
-  const balance = data.income - spent;
+  const balance = data.income - spent - data.transferred;
   const left: Flow[] = [],
     right: Flow[] = [];
   function add(
@@ -220,6 +253,8 @@ export function summarizeYear(
     );
   add(right, "Cash surplus", balance, "#39a479", "surplus");
   add(left, "Cash shortfall", -balance, "#db6570", "gap");
+  for (const [name, n] of sorted(data.transfers))
+    add(right, name, n, "var(--investment-brokerage)", "transfer");
   function expense(name: string, n: number, color: string) {
     if (n < 0) add(left, name + " · net refund", -n, "#699f90", "refund");
     else add(right, name, n, color, "oneOff");
@@ -261,4 +296,36 @@ export function combineGroups(rows: Flow[]) {
   return result.sort(
     (a, b) => Number(!!b.kind) - Number(!!a.kind) || b.amount - a.amount
   );
+}
+
+// Round cumulative shares so the labeled deductions sum to the exact stub total.
+export function splitPayroll(
+  amount: number,
+  weights: Map<string, number>
+): Flow[] {
+  if (!amount) return [];
+  const total = Array.from(weights.values()).reduce((a, b) => a + b, 0);
+  if (!total)
+    return [
+      {
+        name: "Payroll investments",
+        amount,
+        color: "var(--investment-deferred)",
+      },
+    ];
+  let cumulative = 0,
+    assigned = 0;
+  const result: Flow[] = [];
+  for (const [name, n] of weights) {
+    cumulative += n;
+    const next = Math.round(amount * (cumulative / total));
+    if (next > assigned)
+      result.push({
+        name,
+        amount: next - assigned,
+        color: "var(--investment-deferred)",
+      });
+    assigned = next;
+  }
+  return result;
 }

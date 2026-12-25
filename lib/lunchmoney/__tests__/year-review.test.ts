@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { EMPTY_SALARY_PLAN } from "@/lib/budget/schema";
 import type { Transaction } from "../client";
-import { prepareYear, summarizeYear } from "../year-review";
+import { prepareYear, summarizeYear, splitPayroll } from "../year-review";
 const categories = new Map([
   [1, { name: "Paycheck", is_income: true, exclude_from_totals: false }],
   [2, { name: "Food", is_income: false, exclude_from_totals: false }],
@@ -198,4 +198,59 @@ it("uses the median and ignores other years and future records", () => {
     samples: 3,
     missing: 1,
   });
+});
+
+it("allocates contributions by named deduction without losing pennies", () => {
+  const rows = splitPayroll(
+    10001,
+    new Map([
+      ["401(k)", 2],
+      ["Roth 401(k)", 1],
+    ])
+  );
+  expect(rows).toMatchObject([
+    { name: "401(k)", amount: 6667 },
+    { name: "Roth 401(k)", amount: 3334 },
+  ]);
+  expect(splitPayroll(10001, new Map())).toMatchObject([
+    { name: "Payroll investments", amount: 10001 },
+  ]);
+});
+it("moves only tagged cash debits into savings, including excluded transfers", () => {
+  const tagged = { manual_account_id: 7, tag_ids: [42] };
+  const data = prepareYear(
+    [
+      [
+        tx(1, -500, 1),
+        tx(2, 100, 3, tagged),
+        tx(3, -100, 3, { ...tagged, manual_account_id: 8 }),
+        tx(4, 30, 2, tagged),
+        tx(5, 10, 3, { ...tagged, is_pending: true }),
+        tx(6, 100, 3, { ...tagged, manual_account_id: 8 }),
+      ],
+    ],
+    "2026-01-31",
+    categories,
+    EMPTY_SALARY_PLAN,
+    [{ id: 42, name: "Investment: Roth IRA" }],
+    new Set(["manual-7"])
+  );
+  const result = summarizeYear(data, "Separate", new Set());
+  expect(data.income).toBe(50000);
+  expect(result.spent).toBe(0);
+  expect(result.balance).toBe(37000);
+  expect(result.right).toMatchObject([
+    { kind: "surplus", amount: 37000 },
+    { kind: "transfer", name: "Roth IRA", amount: 13000 },
+  ]);
+  expect(result.monthly[0].transferred).toBe(13000);
+});
+it("only credits the portion of refunds above category spending", () => {
+  const r = summarizeYear(
+    year([tx(1, 20), tx(2, -35), tx(3, 50, 2, { category_id: null })]),
+    "Include",
+    new Set()
+  );
+  expect(r.spent).toBe(3500);
+  expect(r.left.find((x) => x.kind === "refund")?.amount).toBe(1500);
 });

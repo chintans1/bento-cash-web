@@ -19,6 +19,7 @@ import {
   prepareYear,
   summarizeYear,
   combineGroups,
+  splitPayroll,
   type Mode,
 } from "@/lib/lunchmoney/year-review";
 import { ReportMetric } from "./report-ui";
@@ -42,7 +43,8 @@ export function YearReview({ scope }: { scope: string | null }) {
       ? monthKeyOf(year, count) + "-" + String(today.getDate()).padStart(2, "0")
       : year + "-12-31";
   const { activeConnection, isDemo } = useAuth();
-  const { categoryMap, tags, catGroups, primaryCurrency } = useAppData();
+  const { accounts, categoryMap, tags, catGroups, primaryCurrency } =
+    useAppData();
   const { plan, loadError, retry } = useBudgetPlan(
     activeConnection?.id ?? null,
     isDemo
@@ -50,8 +52,17 @@ export function YearReview({ scope }: { scope: string | null }) {
   const { months, error } = useTransactionHistory(count, scope, attempt, year);
   const data = useMemo(
     () =>
-      months && plan && prepareYear(months, through, categoryMap, plan, tags),
-    [months, through, categoryMap, plan, tags]
+      months &&
+      plan &&
+      prepareYear(
+        months,
+        through,
+        categoryMap,
+        plan,
+        tags,
+        new Set(accounts.filter((a) => a.type === "cash").map((a) => a.id))
+      ),
+    [months, through, categoryMap, plan, tags, accounts]
   );
   const groups = useMemo(() => {
     const map = new Map<number, string>();
@@ -140,25 +151,28 @@ function Review({
   const { amount, missing, perCheck, samples } = data.estimate;
   const estimated = estimate && amount > 0;
   const invested = data.invested + (estimated ? amount : 0);
+  const payroll = splitPayroll(invested, estimate ? data.weights : new Map());
   const income = data.income + invested;
   const saved = income - spent;
   const adjusted = mode === "Hide" && count > 0;
   const rate = income > 0 ? ((saved / income) * 100).toFixed(1) + "%" : null;
   const peak = monthly.reduce((a, b) => (a.spent >= b.spent ? a : b));
   const best = monthly.reduce((a, b) =>
-    a.received - a.spent >= b.received - b.spent ? a : b
+    a.received - a.spent - a.transferred >= b.received - b.spent - b.transferred
+      ? a
+      : b
   );
   const scale = Math.max(
-    ...monthly.map((m) => Math.abs(m.received - m.spent)),
+    ...monthly.map((m) => Math.abs(m.received - m.spent - m.transferred)),
     1
   );
   const [selected, setSelected] = useState<string>();
   const month =
     monthly.find((m) => m.key === selected) ??
-    (best.received > best.spent ? best : peak);
+    (best.received > best.spent + best.transferred ? best : peak);
   const rows = grouped ? combineGroups(right) : right;
   const largest = rows.find((r) => !r.kind);
-  if (!income && !data.purchases.length)
+  if (!income && !data.transferred && !data.purchases.length)
     return (
       <Card>
         <CardContent>No posted transactions this year.</CardContent>
@@ -193,17 +207,35 @@ function Review({
             <div className="flex flex-wrap items-center gap-2">
               <Sheet>
                 <SheetTrigger render={<Button variant="outline" size="sm" />}>
-                  Payroll investments
+                  Investments
                 </SheetTrigger>
                 <SheetContent className="overflow-y-auto">
                   <SheetHeader>
-                    <SheetTitle>Payroll investments</SheetTitle>
+                    <SheetTitle>
+                      Investments · {money(invested + data.transferred)}
+                    </SheetTitle>
                   </SheetHeader>
                   <div className="space-y-5 px-6 pb-6">
-                    <p>
-                      Paycheck deposits already exclude investments. We add
-                      contributions to both income and savings.
-                    </p>
+                    <div className="space-y-2">
+                      <h4 className="font-semibold">From paychecks</h4>
+                      {payroll.map((row) => (
+                        <div
+                          key={row.name}
+                          className="flex justify-between gap-2"
+                        >
+                          <span>{row.name}</span>
+                          <strong>{money(row.amount)}</strong>
+                        </div>
+                      ))}
+                      {estimate &&
+                        payroll.length > 0 &&
+                        data.weights.size > 0 && (
+                          <p className="text-xs text-muted-foreground">
+                            Estimated split using your salary plan’s deduction
+                            names and proportions. Stubs only provide the total.
+                          </p>
+                        )}
+                    </div>
                     <div className="flex justify-between">
                       <span>Recorded</span>
                       <strong>{money(data.invested)}</strong>
@@ -247,6 +279,25 @@ function Review({
                         income uses deposits.
                       </p>
                     )}
+                    <div className="space-y-2 border-t pt-4">
+                      <h4 className="font-semibold">From cash accounts</h4>
+                      {Array.from(data.transfers, ([name, n]) => (
+                        <div key={name} className="flex justify-between">
+                          <span>{name}</span>
+                          <strong>{money(n)}</strong>
+                        </div>
+                      ))}
+                      <p className="text-sm text-muted-foreground">
+                        Tag the outgoing transfer{" "}
+                        <strong>Investment: Roth IRA</strong> or{" "}
+                        <strong>Investment: Brokerage</strong>. Use one tag per
+                        transfer. These move cash into savings without adding
+                        income.
+                      </p>
+                      <Link className="block underline" href="/transactions">
+                        View transactions
+                      </Link>
+                    </div>
                     <Link className="block underline" href="/budget">
                       Review salary plan
                     </Link>
@@ -283,15 +334,22 @@ function Review({
               </Sheet>
             </div>
           </div>
-          {estimated && (
+          {estimate && invested > 0 && (estimated || data.weights.size > 0) && (
             <p className="text-xs text-muted-foreground">
-              Includes {money(amount)} estimated from{" "}
-              {samples === 1
-                ? "one pay stub"
-                : samples
-                  ? samples + " pay stubs"
-                  : "your salary plan"}
-              .
+              {estimated && (
+                <>
+                  Includes {money(amount)} estimated from{" "}
+                  {samples === 1
+                    ? "one pay stub"
+                    : samples
+                      ? samples + " pay stubs"
+                      : "your salary plan"}
+                  .{" "}
+                </>
+              )}
+              {data.weights.size > 0 &&
+                samples > 0 &&
+                "Payroll split based on your salary plan."}
             </p>
           )}
           {adjusted && (
@@ -304,7 +362,7 @@ function Review({
               left={left}
               right={rows}
               invested={invested}
-              estimated={estimated}
+              payroll={payroll}
               currency={currency}
             />
           ) : null}
@@ -321,7 +379,8 @@ function Review({
               />
             )}
             <span className="text-sm tabular-nums">
-              {money(balance)} net cash · {money(invested)} invested
+              {money(balance)} net cash · {money(invested + data.transferred)}{" "}
+              invested
             </span>
           </div>
         </CardContent>
@@ -337,12 +396,12 @@ function Review({
               className="text-sm underline underline-offset-4"
             >
               {formatMonthKey(month.key)} ·{" "}
-              {money(month.received - month.spent)} ↗
+              {money(month.received - month.spent - month.transferred)} ↗
             </Link>
           </div>
           <div className="flex gap-1 sm:gap-3">
             {monthly.map((m) => {
-              const net = m.received - m.spent;
+              const net = m.received - m.spent - m.transferred;
               return (
                 <button
                   key={m.key}
@@ -391,11 +450,11 @@ function Review({
                 note={money(peak.spent)}
               />
             )}
-            {best.received > best.spent && (
+            {best.received > best.spent + best.transferred && (
               <ReportMetric
                 label="Largest surplus"
                 value={formatFullMonthKey(best.key).split(" ")[0]}
-                note={money(best.received - best.spent)}
+                note={money(best.received - best.spent - best.transferred)}
               />
             )}
           </div>
