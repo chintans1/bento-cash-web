@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { RecurringItem, Transaction } from "@/lib/lunchmoney/client";
-import { groupPaymentDays, recurringCalendar } from "../recurring-calendar";
+import { splitPaymentRows, recurringCalendar } from "../recurring-calendar";
 
 const item = {
   id: 1,
@@ -53,7 +53,7 @@ it("groups bills on the same date and skips suggestions", () => {
   expect(result.remaining).toBe(400);
 });
 
-it("keeps same-day charges together within their payment status", () => {
+it("lists same-day charges individually within their payment status", () => {
   const bill = {
     id: 1,
     key: "a",
@@ -65,8 +65,8 @@ it("keeps same-day charges together within their payment status", () => {
   const posted = { ...bill, key: "b", paid: true, amount: 5 };
   const other = { ...bill, key: "c", id: 2, amount: 12 };
   const later = { ...bill, key: "d", date: "2026-12-25" };
-  expect(groupPaymentDays([bill, posted, other, later])).toEqual({
-    due: { days: [[bill, other], [later]], total: 32 },
-    paid: { days: [[posted]], total: 5 },
+  expect(splitPaymentRows([bill, posted, other, later])).toEqual({
+    due: { rows: [bill, other, later], total: 32 },
+    paid: { rows: [posted], total: 5 },
   });
 });

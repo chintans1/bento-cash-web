@@ -108,16 +108,12 @@ export function filterCalendar(
   };
 }
 
-// Calendar rows are chronological. Keep the two lists separate even when
-// a posted payment and an outstanding payment share a date.
-export function groupPaymentDays(rows: Payment[]) {
-  const due = { days: [] as Payment[][], total: 0 };
-  const paid = { days: [] as Payment[][], total: 0 };
+export function splitPaymentRows(rows: Payment[]) {
+  const due = { rows: [] as Payment[], total: 0 };
+  const paid = { rows: [] as Payment[], total: 0 };
   for (const row of rows) {
     const group = row.paid ? paid : due;
-    const last = group.days.at(-1);
-    if (last?.[0].date === row.date) last.push(row);
-    else group.days.push([row]);
+    group.rows.push(row);
     group.total += row.amount;
   }
   return { due, paid };
