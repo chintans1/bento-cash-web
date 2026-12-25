@@ -230,7 +230,7 @@ function DayPayments({
           <button
             key={row.key}
             type="button"
-            className="interactive-row flex min-h-11 w-full items-center gap-2 rounded-xl px-1 text-left before:-inset-x-1 before:inset-y-0.5"
+            className="interactive-row flex min-h-11 w-full items-center gap-2 rounded-xl py-2 text-left"
             onClick={() => {
               setOpen(false);
               schedule?.openPayment(row.id);

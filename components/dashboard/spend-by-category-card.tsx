@@ -39,8 +39,7 @@ export function SpendByCategoryCard({
           <SkeletonRows
             label="Loading categories"
             count={10}
-            className="space-y-1.5"
-            rowClassName="h-11"
+            rowClassName="h-13"
           />
         ) : error ? (
           <p className="text-sm text-destructive">{error}</p>
@@ -49,7 +48,7 @@ export function SpendByCategoryCard({
             No spending this month.
           </p>
         ) : (
-          <ul className="flex flex-col gap-1.5">
+          <ul className="flex flex-col gap-0">
             {categoryTotals.map((cat) => (
               <CategoryRow
                 key={cat.id}

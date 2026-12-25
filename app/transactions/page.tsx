@@ -674,7 +674,7 @@ function TransactionsPage() {
           {/* Table header */}
           <div
             className={cn(
-              "grid items-center gap-x-1 px-2 text-xs font-semibold text-muted-foreground @xl/ledger:gap-x-2",
+              "grid items-center gap-x-1 px-(--card-spacing) text-xs font-semibold text-muted-foreground @xl/ledger:gap-x-2",
               TRANSACTION_GRID_COLUMNS
             )}
           >
