@@ -18,9 +18,17 @@ import {
 import {
   prepareYear,
   summarizeYear,
+  combineGroups,
   type Mode,
 } from "@/lib/lunchmoney/year-review";
 import { ReportMetric } from "./report-ui";
+import {
+  Sheet,
+  SheetTrigger,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { YearFlow } from "./year-flow";
 
 export function YearReview({ scope }: { scope: string | null }) {
@@ -121,260 +129,282 @@ function Review({
   currency: string;
 }) {
   const [mode, setMode] = useState<Mode>("Separate");
-  const [group, setGroup] = useState<"Category" | "Group">("Group");
   const [overrides, setOverrides] = useState(new Set<number>());
-  const summary = useMemo(
-    () =>
-      summarizeYear(
-        data,
-        mode,
-        overrides,
-        group === "Group" && groups.size ? groups : undefined
-      ),
-    [data, mode, overrides, group, groups]
+  const [estimate, setEstimate] = useState(true);
+  const [grouped, setGrouped] = useState(false);
+  const { left, right, spent, balance, count, oneOff, monthly } = useMemo(
+    () => summarizeYear(data, mode, overrides, groups),
+    [data, mode, overrides, groups]
   );
-  const { spent, balance, oneOff, count, monthly, left, right } = summary;
   const money = (n: number) => formatCurrency(n / 100, currency, true);
+  const { amount, missing, perCheck, samples } = data.estimate;
+  const estimated = estimate && amount > 0;
+  const invested = data.invested + (estimated ? amount : 0);
+  const income = data.income + invested;
+  const saved = income - spent;
   const adjusted = mode === "Hide" && count > 0;
-  const peak = monthly.reduce((a, b) => (b.spent > a.spent ? b : a));
-  const activeMonths = monthly.filter((m) => m.received || m.spent);
-  const ahead = activeMonths.filter((m) => m.received > m.spent);
-  const best = ahead.reduce(
-    (a, b) => (b.received - b.spent > a.received - a.spent ? b : a),
-    ahead[0]
+  const rate = income > 0 ? ((saved / income) * 100).toFixed(1) + "%" : null;
+  const peak = monthly.reduce((a, b) => (a.spent >= b.spent ? a : b));
+  const best = monthly.reduce((a, b) =>
+    a.received - a.spent >= b.received - b.spent ? a : b
   );
-  const received = data.income + data.invested;
-  const kept = balance + data.invested;
-  const max = Math.max(
-    ...monthly.flatMap((m) => [m.received, Math.abs(m.spent)]),
+  const scale = Math.max(
+    ...monthly.map((m) => Math.abs(m.received - m.spent)),
     1
   );
-  if (!received && !data.purchases.length && !data.conflicts.length)
+  const [selected, setSelected] = useState<string>();
+  const month =
+    monthly.find((m) => m.key === selected) ??
+    (best.received > best.spent ? best : peak);
+  const rows = grouped ? combineGroups(right) : right;
+  const largest = rows.find((r) => !r.kind);
+  if (!income && !data.purchases.length)
     return (
       <Card>
-        <CardContent>No posted activity for this year.</CardContent>
+        <CardContent>No posted transactions this year.</CardContent>
       </Card>
     );
   return (
     <>
       <Card>
-        <CardContent className="space-y-4">
-          {received > 0 && (
-            <div className="grid items-center gap-4 border-b pb-4 @2xl/main:grid-cols-2">
-              <div>
-                <p className="font-heading text-2xl font-semibold tabular-nums">
-                  {money(Math.abs(kept))} {kept < 0 ? "shortfall" : "retained"}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {adjusted ? "Excluding one-offs · " : ""}
-                  {((kept / received) * 100).toFixed(1)}% of{" "}
-                  {data.invested
-                    ? "cash income plus payroll investments"
-                    : "cash income"}
-                </p>
+        <CardContent className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-heading text-2xl font-semibold tracking-tight @2xl/main:text-3xl">
+                {adjusted ? "Without one-offs, " : ""}
+                {saved < 0 ? (
+                  <>{money(-saved)} over income</>
+                ) : rate ? (
+                  <>
+                    {estimated ? "≈ " : ""}
+                    {rate} saved
+                  </>
+                ) : (
+                  <>Cash flow</>
+                )}
+              </h3>
+              <div className="mt-1 text-sm text-muted-foreground tabular-nums">
+                {money(income)} in ·{" "}
+                {spent < 0
+                  ? money(-spent) + " net refunds"
+                  : money(spent) + " spent"}
               </div>
-              {activeMonths.length > 0 && (
-                <div>
-                  <p className="font-medium">
-                    {adjusted ? "Adjusted spending" : "Spending"} was below
-                    income in {ahead.length} of {activeMonths.length} active
-                    months
-                  </p>
-                  <div className="my-2 flex gap-1">
-                    {monthly.map((m) => (
-                      <Link
-                        key={m.key}
-                        href={`/transactions?month=${m.key}`}
-                        title={
-                          formatMonthKey(m.key) +
-                          " · " +
-                          money(m.received - m.spent)
-                        }
-                        aria-label={
-                          formatMonthKey(m.key) +
-                          " cash flow " +
-                          money(m.received - m.spent)
-                        }
-                        className="flex-1 text-center text-xs text-muted-foreground hover:text-foreground"
-                      >
-                        <span
-                          className={`mb-1 block h-2 rounded-xs ${m.received > m.spent ? "bg-positive" : m.received < m.spent ? "bg-negative" : "bg-muted"}`}
-                        />
-                        {formatMonthKey(m.key).slice(0, 1)}
-                      </Link>
-                    ))}
-                  </div>
-                  {best && (
-                    <p className="text-xs text-muted-foreground">
-                      Largest cash surplus · {formatFullMonthKey(best.key)} ·{" "}
-                      {money(best.received - best.spent)}
-                    </p>
-                  )}
-                </div>
-              )}
             </div>
-          )}
-          <div className="grid grid-cols-2 gap-4 @2xl/main:grid-cols-4">
-            <ReportMetric
-              label="Cash income"
-              value={money(data.income)}
-              color="var(--color-cyan-600)"
-            />
-            <ReportMetric
-              label="Payroll investments"
-              value={money(data.invested)}
-              color="var(--investment-deferred)"
-            />
-            <ReportMetric
-              label={adjusted ? "Adjusted spending" : "Net spending"}
-              value={money(spent)}
-            />
-            <ReportMetric
-              label={adjusted ? "Adjusted balance" : "Net cash flow"}
-              value={money(balance)}
-              tone={balance < 0 ? "negative" : "positive"}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Sheet>
+                <SheetTrigger render={<Button variant="outline" size="sm" />}>
+                  Payroll investments
+                </SheetTrigger>
+                <SheetContent className="overflow-y-auto">
+                  <SheetHeader>
+                    <SheetTitle>Payroll investments</SheetTitle>
+                  </SheetHeader>
+                  <div className="space-y-5 px-6 pb-6">
+                    <p>
+                      Paycheck deposits already exclude investments. We add
+                      contributions to both income and savings.
+                    </p>
+                    <div className="flex justify-between">
+                      <span>Recorded</span>
+                      <strong>{money(data.invested)}</strong>
+                    </div>
+                    {amount > 0 ? (
+                      <>
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={estimate}
+                            onChange={(e) => setEstimate(e.target.checked)}
+                          />
+                          Include estimates
+                          <strong className="ml-auto">{money(amount)}</strong>
+                        </label>
+                        <p>
+                          {missing} {missing === 1 ? "payday" : "paydays"} ×{" "}
+                          {money(perCheck)}.{" "}
+                          {samples
+                            ? `Based on ${samples === 1 ? "one recorded paycheck" : "the median of " + samples + " recorded paychecks"} this year.`
+                            : "Based on your current salary and investment deductions."}{" "}
+                          Actual contributions may differ.
+                        </p>
+                      </>
+                    ) : (
+                      <p>
+                        No estimates added. Estimates require posted paydays and
+                        a recorded contribution or salary deduction.
+                      </p>
+                    )}
+                    {data.stubOnly > 0 && (
+                      <p>
+                        {money(data.stubOnly)} in net pay came from stubs in
+                        months without deposits.
+                      </p>
+                    )}
+                    {data.conflicts.length > 0 && (
+                      <p>
+                        Deposits and stubs differ in{" "}
+                        {data.conflicts.map(formatMonthKey).join(", ")}. Cash
+                        income uses deposits.
+                      </p>
+                    )}
+                    <Link className="block underline" href="/budget">
+                      Review salary plan
+                    </Link>
+                  </div>
+                </SheetContent>
+              </Sheet>
+              <Sheet>
+                <SheetTrigger render={<Button variant="outline" size="sm" />}>
+                  One-offs{count ? ` · ${count}` : ""}
+                </SheetTrigger>
+                <SheetContent className="overflow-y-auto data-[side=right]:w-full">
+                  <SheetHeader>
+                    <SheetTitle>One-offs · {money(oneOff)}</SheetTitle>
+                    <SegmentedControl
+                      label="One-off spending"
+                      options={(["Separate", "Include", "Hide"] as const).map(
+                        (value) => ({ value, label: value })
+                      )}
+                      value={mode}
+                      onChange={setMode}
+                    />
+                  </SheetHeader>
+                  <Purchases
+                    data={data}
+                    money={money}
+                    overrides={overrides}
+                    toggle={(id) => {
+                      const next = new Set(overrides);
+                      if (!next.delete(id)) next.add(id);
+                      setOverrides(next);
+                    }}
+                  />
+                </SheetContent>
+              </Sheet>
+            </div>
           </div>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-heading text-lg font-semibold">
-              Where your money went
-            </h3>
+          {estimated && (
+            <p className="text-xs text-muted-foreground">
+              Includes {money(amount)} estimated from{" "}
+              {samples === 1
+                ? "one pay stub"
+                : samples
+                  ? samples + " pay stubs"
+                  : "your salary plan"}
+              .
+            </p>
+          )}
+          {adjusted && (
+            <p className="text-sm">
+              {money(oneOff)} hidden · Actual spending {money(spent + oneOff)}
+            </p>
+          )}
+          {left.length || invested ? (
+            <YearFlow
+              left={left}
+              right={rows}
+              invested={invested}
+              estimated={estimated}
+              currency={currency}
+            />
+          ) : null}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
             {groups.size > 0 && (
               <SegmentedControl
                 label="Spending by"
                 options={[
-                  { value: "Category", label: "Category only" },
-                  { value: "Group", label: "Group + category" },
+                  { value: "categories", label: "Categories" },
+                  { value: "groups", label: "Groups" },
                 ]}
-                value={group}
-                onChange={setGroup}
+                value={grouped ? "groups" : "categories"}
+                onChange={(v) => setGrouped(v === "groups")}
               />
             )}
+            <span className="text-sm tabular-nums">
+              {money(balance)} net cash · {money(invested)} invested
+            </span>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Purchases
-              label={
-                count
-                  ? `One-offs · ${count} · ${money(oneOff)}`
-                  : "Choose one-offs"
-              }
-              data={data}
-              money={money}
-              overrides={overrides}
-              toggle={(id) => {
-                const next = new Set(overrides);
-                if (!next.delete(id)) next.add(id);
-                setOverrides(next);
-              }}
-            />
-            <SegmentedControl
-              label="One-off spending"
-              options={(["Separate", "Include", "Hide"] as const).map(
-                (value) => ({ value, label: value })
-              )}
-              value={mode}
-              onChange={setMode}
-            />
-          </div>
-          {adjusted && (
-            <p>
-              Excludes {money(oneOff)}. Actual net cash flow was{" "}
-              {money(balance - oneOff)}.
-            </p>
-          )}
-          {left.length || data.invested ? (
-            <YearFlow
-              left={left}
-              right={right}
-              invested={data.invested}
-              money={money}
-            />
-          ) : (
-            <p>No net flows to display.</p>
-          )}
-          {data.conflicts.length > 0 && (
-            <p role="status" className="text-sm">
-              Pay stubs didn’t match deposits in{" "}
-              {data.conflicts.map(formatMonthKey).join(", ")}. Cash income uses
-              the ledger for those months. Recorded payroll investments are
-              still included.
-            </p>
-          )}
-          {data.stubOnly > 0 && (
-            <p>
-              Includes {money(data.stubOnly)} in net pay from stubs without
-              matching payroll deposits.
-            </p>
-          )}
-          <details className="text-muted-foreground">
-            <summary className="cursor-pointer">How the totals work</summary>
-            <p className="mt-2">
-              Flow percentages use cash sources plus direct payroll investments,
-              shortfalls and net refunds. Posted transactions use your primary
-              currency and exclude categories omitted from totals. Refunds
-              offset spending. A shortfall means spending exceeded cash income.
-              Payroll investments come from{" "}
-              <Link className="underline" href="/budget">
-                recorded paychecks
-              </Link>{" "}
-              and bypass cash income. Salary estimates and other payroll
-              deductions are excluded.
-            </p>
-          </details>
         </CardContent>
       </Card>
       <Card>
-        <CardContent className="space-y-3">
-          <h3 className="font-heading text-lg font-semibold">
-            {peak.spent > 0
-              ? formatFullMonthKey(peak.key).split(" ")[0] +
-                " was your biggest spending month"
-              : "Month by month"}
-          </h3>
-          <div className="grid grid-cols-9 text-right text-xs text-muted-foreground">
-            <span />
-            <span className="col-span-4">Cash income</span>
-            <span className="col-span-4">
-              {adjusted ? "Adjusted spending" : "Net spending"}
-            </span>
-          </div>
-          {monthly.map((m) => (
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="font-heading text-lg font-semibold">
+              {adjusted ? "Adjusted cash flow" : "Monthly cash flow"}
+            </h3>
             <Link
-              key={m.key}
-              href={`/transactions?month=${m.key}`}
-              className="grid grid-cols-9 gap-2 text-right text-xs tabular-nums hover:underline sm:text-sm"
+              href={`/transactions?month=${month.key}`}
+              className="text-sm underline underline-offset-4"
             >
-              <span className="text-left">
-                {formatMonthKey(m.key).slice(0, 3)}
-              </span>
-              {[m.received, m.spent].map((n, i) => (
-                <span key={i} className="relative col-span-4 pb-2">
-                  {money(n)}
-                  <span
-                    className="absolute right-0 bottom-0 h-1 w-(--portion) rounded-full bg-(--bar)"
-                    style={
-                      {
-                        "--portion": (Math.abs(n) / max) * 100 + "%",
-                        "--bar": i ? "var(--chart-3)" : "var(--color-cyan-600)",
-                      } as React.CSSProperties
-                    }
-                  />
-                </span>
-              ))}
+              {formatMonthKey(month.key)} ·{" "}
+              {money(month.received - month.spent)} ↗
             </Link>
-          ))}
+          </div>
+          <div className="flex gap-1 sm:gap-3">
+            {monthly.map((m) => {
+              const net = m.received - m.spent;
+              return (
+                <button
+                  key={m.key}
+                  title={formatMonthKey(m.key) + " · " + money(net)}
+                  aria-label={formatMonthKey(m.key) + " " + money(net)}
+                  aria-pressed={m === month}
+                  onClick={() => setSelected(m.key)}
+                  className="min-w-0 flex-1 rounded-lg py-2 text-xs hover:bg-muted aria-pressed:bg-muted"
+                >
+                  <svg
+                    className="h-20 w-full"
+                    viewBox="0 0 40 80"
+                    preserveAspectRatio="none"
+                    aria-hidden
+                  >
+                    <rect
+                      x="5"
+                      width="30"
+                      y={40 - (Math.max(0, net) / scale) * 38}
+                      height={(Math.abs(net) / scale) * 38}
+                      rx="3"
+                      className={net < 0 ? "fill-negative" : "fill-positive"}
+                    />
+                    <path d="M0 40H40" className="stroke-border" />
+                  </svg>
+                  <span className="sm:hidden">{formatMonthKey(m.key)[0]}</span>
+                  <span className="hidden sm:inline">
+                    {formatMonthKey(m.key).slice(0, 3)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="grid gap-4 border-t pt-4 sm:grid-cols-3">
+            {largest && (
+              <ReportMetric
+                label="Top category"
+                value={largest.name}
+                note={money(largest.amount)}
+              />
+            )}
+            {peak.spent > 0 && (
+              <ReportMetric
+                label="Peak spending"
+                value={formatFullMonthKey(peak.key).split(" ")[0]}
+                note={money(peak.spent)}
+              />
+            )}
+            {best.received > best.spent && (
+              <ReportMetric
+                label="Largest surplus"
+                value={formatFullMonthKey(best.key).split(" ")[0]}
+                note={money(best.received - best.spent)}
+              />
+            )}
+          </div>
         </CardContent>
       </Card>
     </>
   );
 }
-
 function Purchases({
-  label,
   data,
   money,
   overrides,
@@ -383,7 +413,7 @@ function Purchases({
   data: ReturnType<typeof prepareYear>;
   money: (n: number) => string;
   overrides: Set<number>;
-  label: string;
+
   toggle: (id: number) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -401,11 +431,9 @@ function Purchases({
     [data, query]
   );
   return (
-    <details className="open:w-full">
-      <summary className="cursor-pointer text-sm font-medium">{label}</summary>
+    <div className="px-6 pb-6">
       <p className="my-2 text-xs text-muted-foreground">
-        One-off and One-time tags are preselected. Changes apply only while
-        viewing this year. Select related refunds too.
+        Tagged one-offs are selected. Edits last until you leave this year.
       </p>
       <input
         className="mb-2 w-full rounded-md border px-3 py-2"
@@ -462,6 +490,6 @@ function Purchases({
               </Button>
             </div>
           )}
-    </details>
+    </div>
   );
 }
