@@ -107,3 +107,95 @@ it("keeps the category and its parent together without changing cash flow", () =
   ]);
   expect(result.spent).toBe(5000);
 });
+
+it("extrapolates one stub only to uncovered posted paydays", () => {
+  const result = year(
+    [
+      tx(1, -100, 1),
+      tx(2, -60, 1, { date: "2026-01-12" }),
+      tx(3, -40, 1, { date: "2026-01-12" }),
+      tx(4, -100, 1, { date: "2026-01-18" }),
+    ],
+    [check]
+  );
+  expect(result.estimate).toEqual({
+    amount: 1500,
+    missing: 1,
+    samples: 1,
+    perCheck: 1500,
+  });
+  expect(result.income).toBe(20000);
+  expect(result.invested).toBe(1500);
+});
+it("does not extrapolate a reconciled split across consecutive dates", () => {
+  expect(
+    year([tx(1, -70, 1), tx(2, -30, 1, { date: "2026-01-02" })], [check])
+      .estimate.amount
+  ).toBe(0);
+});
+it("uses salary deductions, excludes the employer match and caps extra paydays", () => {
+  const data = prepareYear(
+    [
+      [
+        tx(1, -100, 1),
+        tx(2, -100, 1, { date: "2026-01-12" }),
+        tx(3, -100, 1, { date: "2026-01-13" }),
+      ],
+      [],
+    ],
+    "2026-02-28",
+    categories,
+    {
+      ...EMPTY_SALARY_PLAN,
+      annualSalary: 24000,
+      employerMatchPerPaycheck: 100,
+      deductions: [
+        {
+          label: "RRSP",
+          unit: "percent",
+          type: "pretax-investment",
+          amount: 5,
+        },
+        {
+          label: "Shares",
+          unit: "fixed",
+          type: "posttax-investment",
+          amount: 10,
+        },
+        { label: "Tax", unit: "fixed", type: "tax", amount: 150 },
+      ],
+    },
+    []
+  );
+  expect(data.estimate).toEqual({
+    amount: 12000,
+    perCheck: 6000,
+    samples: 0,
+    missing: 2,
+  });
+  expect(data.income).toBe(30000);
+});
+it("uses the median and ignores other years and future records", () => {
+  const data = prepareYear(
+    [[], [tx(1, -100, 1, { date: "2026-02-01" })]],
+    "2026-02-15",
+    categories,
+    {
+      ...EMPTY_SALARY_PLAN,
+      paychecks: [
+        check,
+        { ...check, investments: 10, date: "2026-01-08" },
+        { ...check, investments: 20, date: "2026-01-15" },
+        { ...check, investments: 0, date: "2025-12-30" },
+        { ...check, investments: 0, date: "2026-03-01" },
+      ],
+    },
+    []
+  );
+  expect(data.estimate).toEqual({
+    amount: 1500,
+    perCheck: 1500,
+    samples: 3,
+    missing: 1,
+  });
+});
