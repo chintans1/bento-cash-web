@@ -15,18 +15,19 @@ type History = {
 
 const PENDING: History = { months: null, error: null };
 
-/** Pass a complete-month count or a memoized list of report months. */
+/** Pass a complete-month count (optionally for a calendar year) or a memoized list of report months. */
 export function useTransactionHistory(
   range: number | readonly { year: number; month: number }[],
   session: string | null,
-  attempt = 0
+  attempt = 0,
+  calendarYear?: number
 ): History {
   const [history, setHistory] = useState<(History & { key: string }) | null>(
     null
   );
   const windowKey =
     typeof range === "number"
-      ? range
+      ? `${calendarYear ?? "rolling"}:${range}`
       : range.map(({ year, month }) => `${year}-${month}`).join(",");
   const key = `${session}:${windowKey}:${attempt}`;
 
@@ -36,7 +37,15 @@ export function useTransactionHistory(
     let cancelled = false;
 
     async function load() {
-      const periods = typeof range === "number" ? lastFullMonths(range) : range;
+      const periods =
+        typeof range !== "number"
+          ? range
+          : calendarYear === undefined
+            ? lastFullMonths(range)
+            : Array.from({ length: range }, (_, i) => ({
+                year: calendarYear,
+                month: i + 1,
+              }));
       const months: Transaction[][] = [];
       for (let end = periods.length; end > 0 && !cancelled; end -= 6) {
         const chunk = await Promise.all(
@@ -68,7 +77,7 @@ export function useTransactionHistory(
     return () => {
       cancelled = true;
     };
-  }, [range, key, session]);
+  }, [calendarYear, range, key, session]);
 
   return history?.key === key ? history : PENDING;
 }
