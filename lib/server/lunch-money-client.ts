@@ -13,7 +13,7 @@ import {
 } from "@/lib/server/connections";
 import type { StoredCredential } from "@/lib/server/credential-crypto";
 import {
-  lunchMoneyOAuthIssuer,
+  lunchMoneyApiBaseUrl,
   refreshLunchMoneyTokens,
 } from "@/lib/server/lunch-money-oauth";
 
@@ -146,7 +146,7 @@ export async function resolveLunchMoneyClient(
 
   return {
     status: "ready",
-    client: createOAuthClient(credential.accessToken, lunchMoneyOAuthIssuer()),
+    client: createOAuthClient(credential.accessToken, lunchMoneyApiBaseUrl()),
     authMethod: "oauth",
     ciphertext,
   };

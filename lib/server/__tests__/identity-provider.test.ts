@@ -36,10 +36,10 @@ describe("Lunch Money identity provider configuration", () => {
     );
   });
 
-  it("uses the alpha issuer, PKCE, and HTTP Basic token authentication", () => {
+  it("uses the production issuer, PKCE, and HTTP Basic token authentication", () => {
     process.env.LUNCH_MONEY_CLIENT_ID = "client-id";
     process.env.LUNCH_MONEY_CLIENT_SECRET = "client-secret";
-    process.env.LUNCH_MONEY_OAUTH_ISSUER = "https://api-alpha.lunchmoney.dev/";
+    delete process.env.LUNCH_MONEY_OAUTH_ISSUER;
 
     const [plugin] = identityProviderOptions();
     expect(plugin?.options.config[0]).toMatchObject({
@@ -47,7 +47,9 @@ describe("Lunch Money identity provider configuration", () => {
       clientId: "client-id",
       clientSecret: "client-secret",
       discoveryUrl:
-        "https://api-alpha.lunchmoney.dev/.well-known/oauth-authorization-server",
+        "https://api.lunchmoney.app/.well-known/oauth-authorization-server",
+      authorizationUrl: "https://api.lunchmoney.app/oauth/authorize",
+      tokenUrl: "https://api.lunchmoney.app/oauth/token",
       tokenEndpointAuth: { method: "client_secret_basic" },
       pkce: true,
     });

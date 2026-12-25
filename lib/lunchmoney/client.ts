@@ -484,10 +484,10 @@ export function createApiKeyClient(token: string): ServerLMClient {
 
 export function createOAuthClient(
   token: string,
-  issuer: string
+  baseUrl: string
 ): ServerLMClient {
   return createTokenClient(token, {
-    baseUrl: `${issuer}/v2`,
+    baseUrl,
     allowLegacyV1: false,
   });
 }

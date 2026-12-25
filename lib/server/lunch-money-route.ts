@@ -8,7 +8,7 @@ import {
   refreshOAuthConnection,
   resolveLunchMoneyClient,
 } from "@/lib/server/lunch-money-client";
-import { lunchMoneyOAuthIssuer } from "@/lib/server/lunch-money-oauth";
+import { lunchMoneyApiBaseUrl } from "@/lib/server/lunch-money-oauth";
 import { getRequestUser, hasSameOrigin } from "@/lib/server/session";
 
 export const connectionQuery = z.object({ connectionId: z.string().min(1) });
@@ -89,7 +89,7 @@ export async function lunchMoneyRoute<T extends { connectionId: string }>(
         );
         const client = createOAuthClient(
           credential.accessToken,
-          lunchMoneyOAuthIssuer()
+          lunchMoneyApiBaseUrl()
         );
         return await respond(client, parsed.data, user.id);
       } catch {

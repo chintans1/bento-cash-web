@@ -88,9 +88,8 @@ pnpm dev
 ```
 
 Copy `.env.example` to `.env.local`, set a high-entropy `BETTER_AUTH_SECRET`,
-and add `LUNCH_MONEY_CLIENT_ID` and `LUNCH_MONEY_CLIENT_SECRET`. Use
-`LUNCH_MONEY_OAUTH_ISSUER=https://api-alpha.lunchmoney.dev` for the OAuth
-preview. Register `http://localhost:3000/api/auth/callback/lunch_money` and
+and add `LUNCH_MONEY_CLIENT_ID` and `LUNCH_MONEY_CLIENT_SECRET`.
+Register `http://localhost:3000/api/auth/callback/lunch_money` and
 the corresponding production HTTPS callback. Then run `pnpm dev`. This runs
 vinext in Cloudflare's local Worker runtime with a locally persisted
 SQLite-backed Durable Object. Committed migrations run when the object starts.
@@ -120,9 +119,14 @@ Deploy the database Worker once before the app Worker's first deployment so the
 `BENTO_DB` binding has a target. After that, pushes trigger both Workers Builds
 independently. In the app Worker's **Settings > Variables & Secrets**, configure
 `BETTER_AUTH_SECRET`, `LUNCH_MONEY_CLIENT_ID`,
-`LUNCH_MONEY_CLIENT_SECRET`, `LUNCH_MONEY_OAUTH_ISSUER`, and
+`LUNCH_MONEY_CLIENT_SECRET`, and
 `BENTO_CREDENTIAL_ENCRYPTION_KEY` as runtime secrets. Build secrets are not
 available to the deployed Worker.
+
+The Worker defaults to `LUNCH_MONEY_OAUTH_ISSUER=https://api.lunchmoney.app`
+and `LUNCH_MONEY_API_BASE_URL=https://api.lunchmoney.dev/v2`. Override these
+independently at build time. Remove the old preview issuer from local env files
+and Worker secrets before deploying. Preview users must reconnect to Lunch Money.
 
 GitHub Actions builds both Workers and dry-runs their deploy commands, then
 verifies local Durable Object migrations. It does not deploy to Cloudflare.
@@ -140,9 +144,8 @@ https://bento-cash-web-oauth-test.chintans98.workers.dev/api/auth/callback/lunch
 ```
 
 Create an ignored `.env.staging.local` containing `BETTER_AUTH_SECRET` (a new,
-staging-only random value), `LUNCH_MONEY_CLIENT_ID`,
-`LUNCH_MONEY_CLIENT_SECRET`, and
-`LUNCH_MONEY_OAUTH_ISSUER=https://api-alpha.lunchmoney.dev`. Optionally add a
+staging-only random value), `LUNCH_MONEY_CLIENT_ID`, and
+`LUNCH_MONEY_CLIENT_SECRET`. Optionally add a
 staging-only `BENTO_CREDENTIAL_ENCRYPTION_KEY`. Do not put secrets in the build
 output or Git. From your test branch, run (sign in first with
 `pnpm exec cf auth login` if needed):

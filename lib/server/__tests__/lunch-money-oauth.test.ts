@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getLunchMoneyProfile } from "../lunch-money-oauth";
+import {
+  getLunchMoneyProfile,
+  lunchMoneyOAuthIssuer,
+  lunchMoneyApiBaseUrl,
+} from "../lunch-money-oauth";
 
-const originalIssuer = process.env.LUNCH_MONEY_OAUTH_ISSUER;
 const profile = {
   id: 17,
   account_id: 42,
@@ -11,16 +14,22 @@ const profile = {
 };
 
 beforeEach(() => {
-  process.env.LUNCH_MONEY_OAUTH_ISSUER = "https://api-alpha.lunchmoney.dev";
+  vi.stubEnv("LUNCH_MONEY_OAUTH_ISSUER", "https://auth.example.test/");
+  vi.stubEnv("LUNCH_MONEY_API_BASE_URL", undefined);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  if (originalIssuer === undefined) delete process.env.LUNCH_MONEY_OAUTH_ISSUER;
-  else process.env.LUNCH_MONEY_OAUTH_ISSUER = originalIssuer;
+  vi.unstubAllEnvs();
 });
 
 describe("Lunch Money OAuth profile", () => {
+  it("supports independent OAuth and API overrides", () => {
+    vi.stubEnv("LUNCH_MONEY_API_BASE_URL", "https://api.example.test/v2/");
+    expect(lunchMoneyOAuthIssuer()).toBe("https://auth.example.test");
+    expect(lunchMoneyApiBaseUrl()).toBe("https://api.example.test/v2");
+  });
+
   it("reads and validates the selected budget from /v2/me", async () => {
     const fetchMock = vi
       .fn()
@@ -30,13 +39,10 @@ describe("Lunch Money OAuth profile", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     expect(await getLunchMoneyProfile("access-token")).toEqual(profile);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://api-alpha.lunchmoney.dev/v2/me",
-      {
-        headers: { Authorization: "Bearer access-token" },
-        cache: "no-store",
-      }
-    );
+    expect(fetchMock).toHaveBeenCalledWith("https://api.lunchmoney.dev/v2/me", {
+      headers: { Authorization: "Bearer access-token" },
+      cache: "no-store",
+    });
   });
 
   it.each([

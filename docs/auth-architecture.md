@@ -83,8 +83,7 @@ Better Auth sets the Bento session.
 ## Operations
 
 - Copy `.env.example` to `.env.local` and set `BETTER_AUTH_SECRET`,
-  `LUNCH_MONEY_CLIENT_ID`, `LUNCH_MONEY_CLIENT_SECRET`, and
-  `LUNCH_MONEY_OAUTH_ISSUER` for the preview.
+  `LUNCH_MONEY_CLIENT_ID`, and `LUNCH_MONEY_CLIENT_SECRET`.
 - `pnpm dev` uses a locally persisted Durable Object under `.cloudflare/state/`.
 - The object applies unapplied SQL migrations transactionally when it starts,
   both locally and after deployment.
