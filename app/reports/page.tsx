@@ -1,5 +1,6 @@
 "use client";
 
+import { YearReview } from "@/components/reports/year-review";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -60,6 +61,7 @@ const reports = [
   { value: "spending", label: "Spending" },
   { value: "income", label: "Income" },
   { value: "plan", label: "Budget vs. actual" },
+  { value: "year", label: "Year in review" },
   { value: "net-worth", label: "Net worth" },
 ] as const;
 type Report = (typeof reports)[number]["value"] | "pace";
@@ -283,12 +285,13 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
   }
   const paceActive = active === "pace";
   const planActive = active === "plan";
+  const annual = active === "year";
   const [attempt, setAttempt] = useState(0);
   const today = new Date();
   const year = today.getFullYear();
   const month = today.getMonth() + 1;
   const ytd = useYearToDate(
-    range === "ytd" && !paceActive && !wealthActive && !planActive,
+    range === "ytd" && !paceActive && !annual && !wealthActive && !planActive,
     year,
     month,
     today.getDate()
@@ -297,7 +300,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
   const count = paceActive ? paceRange : size * 2;
   const history = useTransactionHistory(
     ytd?.periods ?? count,
-    planActive || wealthActive ? null : scope,
+    annual || planActive || wealthActive ? null : scope,
     attempt
   );
   const [budgetPeriod, setBudgetPeriod] = useState(() =>
@@ -318,7 +321,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
     ? ytdLabel(ytd.previousThrough)
     : dateRange(previousPeriods);
   const data = (() => {
-    if (!history.months || paceActive || planActive || wealthActive)
+    if (!history.months || paceActive || annual || planActive || wealthActive)
       return null;
     const months = reportMonths(
       history.months,
@@ -384,7 +387,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
                 )
               }
             />
-          ) : paceActive ? undefined : (
+          ) : annual || paceActive ? undefined : (
             <SegmentedControl
               label="Report period"
               options={wealthActive ? wealthRanges : ranges}
@@ -398,7 +401,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
       <div className="space-y-page-gap">
         <nav
           aria-label="Reports"
-          className="hidden gap-6 border-b @2xl/main:flex"
+          className="hidden gap-6 border-b @3xl/main:flex"
         >
           {reports.map(({ value, label }) => (
             <button
@@ -412,7 +415,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
             </button>
           ))}
         </nav>
-        <div className="@2xl/main:hidden">
+        <div className="@3xl/main:hidden">
           <Select
             items={[...reports]}
             value={paceActive ? "spending" : active}
@@ -430,7 +433,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
             </SelectContent>
           </Select>
         </div>
-        {!planActive && !wealthActive && (
+        {!annual && !planActive && !wealthActive && (
           <div className="flex flex-wrap items-center justify-between gap-3">
             {paceActive ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -470,6 +473,8 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
           <p role="alert">Couldn’t load report data.</p>
         ) : loading ? (
           <Skeleton className="h-72" />
+        ) : annual ? (
+          <YearReview scope={scope} />
         ) : wealthActive ? (
           <WealthReport scope={scope} range={wealthRange} />
         ) : planActive ? (
@@ -527,7 +532,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
             />
           )
         )}
-        {!planActive && !wealthActive && (
+        {!annual && !planActive && !wealthActive && (
           <details className="text-xs text-muted-foreground">
             <summary className="w-fit cursor-pointer rounded-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
               How these numbers are calculated

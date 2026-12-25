@@ -1,0 +1,164 @@
+import { paycheckNet, type SalaryPlan } from "@/lib/budget/schema";
+import { inferSalaryCategories } from "@/lib/budget/payroll";
+import { classifyCashFlowTransaction } from "./analytics";
+import { UNCATEGORIZED_ID, type CategoryInfo } from "./categories";
+import type { Transaction } from "./client";
+import { isReportableTransaction } from "./report-comparisons";
+
+export type Mode = "Separate" | "Include" | "Hide";
+export type Flow = { name: string; amount: number; color: string };
+const cents = (n: number) => Math.round(n * 100);
+const palette = [
+  "var(--chart-3)",
+  "#9980da",
+  "#e27486",
+  "#509ccc",
+  "#b19a48",
+  "#519f97",
+  "#b476ae",
+];
+
+export function prepareYear(
+  months: Transaction[][],
+  through: string,
+  categories: Map<number, CategoryInfo>,
+  plan: SalaryPlan,
+  tags: { id: number; name: string }[]
+) {
+  const payroll =
+    plan.paycheckCategoryId ??
+    inferSalaryCategories(categories).paycheckCategoryId;
+  const special = new Set(
+    tags
+      .filter((t) => /^one[ -]?(off|time)$/i.test(t.name.trim()))
+      .map((t) => t.id)
+  );
+  const checks = new Map<string, { net: number; invested: number }>();
+  for (const check of plan.paychecks ?? []) {
+    if (check.date > through || check.date.slice(0, 4) !== through.slice(0, 4))
+      continue;
+    const key = check.date.slice(0, 7);
+    const sum = checks.get(key) ?? { net: 0, invested: 0 };
+    sum.net += cents(paycheckNet(check));
+    sum.invested += cents(check.investments);
+    checks.set(key, sum);
+  }
+  const sources = new Map<string, number>();
+  const purchases: {
+    tx: Transaction;
+    name: string;
+    special: boolean;
+    amount: number;
+    index: number;
+  }[] = [];
+  const conflicts: string[] = [];
+  let invested = 0,
+    income = 0,
+    stubOnly = 0;
+  const monthly = months.map((rows, index) => {
+    const key = through.slice(0, 5) + String(index + 1).padStart(2, "0");
+    let deposits = 0,
+      received = 0;
+    function receive(name: string, amount: number) {
+      sources.set(name, (sources.get(name) ?? 0) + amount);
+      received += amount;
+    }
+    for (const tx of rows) {
+      if (
+        !isReportableTransaction(tx) ||
+        tx.date > through ||
+        !tx.date.startsWith(key)
+      )
+        continue;
+      const kind = classifyCashFlowTransaction(tx, categories);
+      if (!kind) continue;
+      const id = tx.category_id ?? UNCATEGORIZED_ID;
+      const amount = cents(tx.to_base);
+      if (kind === "income") {
+        if (id === payroll) deposits -= amount;
+        receive(
+          id === payroll
+            ? "Paychecks"
+            : tx.payee?.trim() || categories.get(id)?.name || "Other income",
+          -amount
+        );
+      } else
+        purchases.push({
+          tx,
+          name: categories.get(id)?.name || "Uncategorized",
+          amount,
+          index,
+          special: tx.tag_ids?.some((id) => special.has(id)) ?? false,
+        });
+    }
+    const check = checks.get(key);
+    if (check) {
+      // Deductions bypass the bank even when only some stubs are recorded.
+      invested += check.invested;
+      if (!received && check.net) {
+        receive("Paychecks", check.net);
+        stubOnly += check.net;
+      } else if (deposits !== check.net) conflicts.push(key);
+    }
+    income += received;
+    return { key, received };
+  });
+  return {
+    sources,
+    income,
+    invested,
+    monthly,
+    conflicts,
+    stubOnly,
+    purchases: purchases.sort(
+      (a, b) => Math.abs(b.amount) - Math.abs(a.amount)
+    ),
+  };
+}
+
+export function summarizeYear(
+  data: ReturnType<typeof prepareYear>,
+  mode: Mode,
+  overrides: Set<number>,
+  groups?: Map<number, string>
+) {
+  const totals = new Map<string, number>();
+  const monthly = data.monthly.map((m) => ({ ...m, spent: 0 }));
+  let oneOff = 0,
+    count = 0,
+    spent = 0;
+  for (const { tx, name, amount, index, special } of data.purchases) {
+    const marked = special !== overrides.has(tx.id);
+    if (marked) {
+      oneOff += amount;
+      count++;
+      if (mode === "Hide") continue;
+    }
+    spent += amount;
+    monthly[index].spent += amount;
+    if (marked && mode === "Separate") continue;
+    const label = groups?.get(tx.category_id ?? UNCATEGORIZED_ID) ?? name;
+    totals.set(label, (totals.get(label) ?? 0) + amount);
+  }
+  const balance = data.income - spent;
+  const left: Flow[] = [],
+    right: Flow[] = [];
+  function add(side: Flow[], name: string, amount: number, color: string) {
+    if (amount > 0) side.push({ name, amount, color });
+  }
+  const sorted = (map: Map<string, number>) =>
+    Array.from(map).sort((a, b) => b[1] - a[1]);
+  for (const [name, n] of sorted(data.sources))
+    add(left, name, n, "var(--color-cyan-600)");
+  add(right, "Cash surplus", balance, "#39a479");
+  add(left, "Cash shortfall", -balance, "#db6570");
+  function expense(name: string, n: number, color: string) {
+    if (n < 0) add(left, name + " · net refund", -n, "#699f90");
+    else add(right, name, n, color);
+  }
+  if (mode === "Separate") expense("One-offs", oneOff, "#d56842");
+  sorted(totals).forEach(([name, n], i) =>
+    expense(name, n, palette[i % palette.length])
+  );
+  return { left, right, spent, balance, oneOff, count, monthly };
+}
