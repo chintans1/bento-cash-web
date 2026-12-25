@@ -221,7 +221,10 @@ export function SpendingPaceReport({
                 return (
                   <li
                     key={row.categoryId}
-                    className="relative rounded-lg py-2 text-xs has-[a]:hover:bg-muted"
+                    className={cn(
+                      "relative rounded-lg py-2 text-xs",
+                      (row.amount !== 0 || prior) && "interactive-row"
+                    )}
                   >
                     <div className="flex min-h-8 items-center justify-between gap-3">
                       {row.amount !== 0 || prior ? (

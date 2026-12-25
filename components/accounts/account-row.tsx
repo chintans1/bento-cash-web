@@ -42,7 +42,7 @@ export function AccountRow({
     .join(", ");
 
   return (
-    <li className="group/account relative cursor-pointer px-(--card-spacing) py-panel-row before:pointer-events-none before:absolute before:inset-x-(--card-spacing) before:bottom-0 before:h-px before:bg-border/60 last:before:hidden hover:bg-muted/40">
+    <li className="group/account interactive-row cursor-pointer px-(--card-spacing) py-panel-row before:inset-x-2 after:pointer-events-none after:absolute after:inset-x-(--card-spacing) after:bottom-0 after:h-px after:bg-border/60 last:after:hidden">
       <div className="flex items-center gap-4">
         <div className="min-w-0 flex-1 space-y-0.5">
           <button

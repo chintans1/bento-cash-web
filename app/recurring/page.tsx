@@ -135,7 +135,7 @@ function Merchant({ row }: { row: Pick<Row, "id" | "payee"> }) {
 }
 
 const paymentRowClass =
-  "relative isolate flex w-full items-center gap-3 rounded-lg py-3 text-left focus-visible:outline-ring before:pointer-events-none before:absolute before:-inset-x-2.5 before:inset-y-1 before:-z-10 before:rounded-xl before:transition-colors hover:before:bg-muted/60 aria-expanded:before:bg-muted/60";
+  "interactive-row flex w-full items-center gap-3 rounded-lg py-3 text-left focus-visible:outline-ring";
 
 function MerchantStack({ rows }: { rows: Row[] }) {
   return (
@@ -230,7 +230,7 @@ function DayPayments({
           <button
             key={row.key}
             type="button"
-            className="flex min-h-11 w-full items-center gap-2 rounded-xl px-1 text-left hover:bg-muted"
+            className="interactive-row flex min-h-11 w-full items-center gap-2 rounded-xl px-1 text-left before:-inset-x-1 before:inset-y-0.5"
             onClick={() => {
               setOpen(false);
               schedule?.openPayment(row.id);
@@ -313,7 +313,7 @@ function ReviewSection({
   if (!items.length) return null;
   return (
     <details className="group/review">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-sm py-3 font-medium focus-visible:outline-ring">
+      <summary className="interactive-row flex cursor-pointer list-none items-center gap-2 rounded-sm py-3 font-medium focus-visible:outline-ring">
         {title}
         <span className="mr-auto text-muted-foreground">({items.length})</span>
         <ChevronDown className="size-4 text-muted-foreground group-open/review:rotate-180" />

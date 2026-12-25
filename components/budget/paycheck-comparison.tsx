@@ -33,7 +33,7 @@ export function PaycheckComparison({
 
   return (
     <details className="group border-b border-border/50 last:border-0">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-(--card-spacing) py-2 transition-colors duration-150 hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/40 [&::-webkit-details-marker]:hidden">
+      <summary className="interactive-row flex min-h-11 cursor-pointer list-none items-center gap-3 px-(--card-spacing) py-2 before:inset-x-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/40 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1 text-sm font-medium">{date}</span>
         <span className="text-right text-sm tabular-nums">
           {money(net)} net

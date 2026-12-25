@@ -60,7 +60,7 @@ export default function InvestmentsPage() {
   }
   const missingAccounts = missing.length > 0 && (
     <details className="group/missing mt-2">
-      <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary className="interactive-row flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <ChevronRight
           aria-hidden
           className="size-4 group-open/missing:rotate-90"

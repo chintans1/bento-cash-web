@@ -184,7 +184,7 @@ export function MonthSummary({
                       type="button"
                       aria-pressed={pendingSelected}
                       onClick={onPendingSelect}
-                      className="mt-2 flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
+                      className="interactive-row mt-2 flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs before:inset-0 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
                     >
                       <Clock3
                         className="size-3.5 text-muted-foreground"
