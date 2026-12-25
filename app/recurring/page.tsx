@@ -50,7 +50,7 @@ import {
   Calendar as DateGrid,
   CalendarDayButton,
 } from "@/components/ui/calendar";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Popover,
   PopoverTrigger,
@@ -394,17 +394,15 @@ function PaymentGroup({
   const [limit, setLimit] = useState(30);
   if (!days.length) return null;
   return (
-    <Card className="gap-0">
-      <CardHeader className="flex items-center justify-between gap-3 pb-panel-row">
-        <CardTitle>
-          <h3>{title}</h3>
-        </CardTitle>
-        <span className="font-heading text-base font-semibold tabular-nums">
+    <Card className="gap-0 py-0">
+      <header className="flex items-center justify-between gap-3 border-b px-(--card-spacing) py-panel-row">
+        <h3 className="text-sm font-medium">{title}</h3>
+        <span className="text-sm font-semibold tabular-nums">
           {formatCurrency(total, currency, true)}
         </span>
-      </CardHeader>
+      </header>
       <CardContent>
-        <ul className="divide-y border-t">
+        <ul className="divide-y divide-border/60">
           {days.slice(0, limit).map((day) => {
             const row = day[0];
             if (day.length > 1)
@@ -454,7 +452,7 @@ function PaymentGroup({
         </ul>
         {limit < days.length && (
           <Button
-            className="mt-panel-row"
+            className="my-panel-row"
             variant="secondary"
             size="sm"
             onClick={() => setLimit((l) => l + 30)}
