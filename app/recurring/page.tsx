@@ -845,10 +845,8 @@ function Calendar() {
                   ))}
                   {review &&
                     !selected &&
-                    review.suggested.length +
-                      review.ending.length +
-                      review.duplicates.length >
-                      0 && (
+                    (review.ending.length > 0 ||
+                      review.duplicates.length > 0) && (
                       <Card className="gap-0 py-1">
                         <CardContent className="divide-y">
                           <ReviewSection
@@ -859,11 +857,6 @@ function Calendar() {
                           <ReviewSection
                             title="Ending soon"
                             items={review.ending}
-                            onOpen={setDetail}
-                          />
-                          <ReviewSection
-                            title="Suggested by Lunch Money"
-                            items={review.suggested}
                             onOpen={setDetail}
                           />
                         </CardContent>
