@@ -277,6 +277,9 @@
 @utility grid-cols-page-sidebar {
   grid-template-columns: minmax(0, 1fr) calc(var(--spacing) * 90);
 }
+@utility grid-rows-filter-content {
+  grid-template-rows: min-content 1fr;
+}
 @utility grid-cols-settings {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 }
