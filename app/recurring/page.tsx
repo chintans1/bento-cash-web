@@ -667,22 +667,25 @@ function Calendar() {
           />
         }
       />
-      <SegmentedControl<ExpenseGroup | "All">
-        label="Recurring expenses"
-        className="mb-page-gap"
-        options={["All" as const, ...expenseGroups].map((value) => ({
-          label: value,
-          value,
-        }))}
-        value={view}
-        onChange={(value) => {
-          setView(value);
-          setFilter(undefined);
-        }}
-      />
       <Schedule.Provider value={schedule}>
-        <PageSidebarLayout>
-          <PageSidebar aria-labelledby="recurring-summary">
+        <PageSidebarLayout className="@page-sidebar/main:grid-rows-filter-content">
+          <SegmentedControl<ExpenseGroup | "All">
+            label="Recurring expenses"
+            className="@page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1"
+            options={["All" as const, ...expenseGroups].map((value) => ({
+              label: value,
+              value,
+            }))}
+            value={view}
+            onChange={(value) => {
+              setView(value);
+              setFilter(undefined);
+            }}
+          />
+          <PageSidebar
+            aria-labelledby="recurring-summary"
+            className="@page-sidebar/main:row-span-2"
+          >
             <PageSidebarHeading
               id="recurring-summary"
               className="@page-sidebar/main:min-h-8"
@@ -750,7 +753,7 @@ function Calendar() {
               <ActiveCosts today={today} includes={includes} />
             </SummaryCard>
           </PageSidebar>
-          <section className="min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-1">
+          <section className="min-w-0 @page-sidebar/main:col-start-1 @page-sidebar/main:row-start-2">
             {failed ? (
               <ErrorState
                 title="Couldn’t load recurring expenses"
