@@ -86,7 +86,7 @@ export function ReportBreakdown({
             >
               <details className="group/row">
                 <summary
-                  className="grid cursor-pointer list-none grid-cols-category items-center gap-x-3 gap-y-1 py-3 text-right tabular-nums hover:bg-muted/40 sm:grid-cols-report sm:gap-x-4 [&::-webkit-details-marker]:hidden"
+                  className="interactive-row grid cursor-pointer list-none grid-cols-category items-center gap-x-3 gap-y-1 py-3 text-right tabular-nums sm:grid-cols-report sm:gap-x-4 [&::-webkit-details-marker]:hidden"
                   aria-label={`View monthly activity for ${row.name}, ${formatCurrency(row.amount, currency, true)}, ${amountChange(change, currency)}`}
                 >
                   <span className="flex min-w-0 items-center gap-2 text-left font-medium wrap-anywhere">

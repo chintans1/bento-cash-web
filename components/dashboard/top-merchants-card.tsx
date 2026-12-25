@@ -54,7 +54,7 @@ export function TopMerchantsCard({
                   <Link
                     prefetch={false}
                     href={`${transactionsHref}&payee=${encodeURIComponent(m.payee === "Unknown" ? "" : m.payee)}`}
-                    className="flex items-center gap-3 rounded-xl hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                    className="interactive-row flex items-center gap-3 rounded-xl before:inset-y-0 focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span
                       className="flex size-8 shrink-0 items-center justify-center rounded-full bg-item-tint text-xs font-semibold text-item-ink"

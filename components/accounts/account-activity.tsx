@@ -50,7 +50,7 @@ function ActivityRow({
   return (
     <li className="border-b border-border/60 last:border-0">
       <details className="group/transaction">
-        <summary className="flex cursor-pointer list-none items-start gap-2.5 rounded-md py-panel-row text-left focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <summary className="interactive-row flex cursor-pointer list-none items-start gap-2.5 rounded-md py-panel-row text-left focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
           <div className="min-w-0 flex-1">
             <span className="block font-medium wrap-break-word">{payee}</span>
             <span className="mt-0.5 block text-xs text-muted-foreground">

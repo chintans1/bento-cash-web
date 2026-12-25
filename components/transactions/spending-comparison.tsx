@@ -150,7 +150,7 @@ export function SpendingComparison({
                   type="button"
                   aria-pressed={selectedCategoryId === id}
                   onClick={() => onCategorySelect(id)}
-                  className="flex min-h-8 w-full items-center justify-between gap-2 rounded-lg px-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
+                  className="interactive-row flex min-h-8 w-full items-center justify-between gap-2 rounded-lg px-2 text-left before:inset-0 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
                 >
                   <span className="wrap-anywhere">{name}</span>
                   <span className="shrink-0 font-medium tabular-nums">

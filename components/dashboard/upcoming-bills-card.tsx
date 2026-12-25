@@ -53,7 +53,7 @@ export function UpcomingBillsCard({
                 <Link
                   prefetch={false}
                   href={`/recurring?month=${bill.date.slice(0, 7)}&date=${bill.date}`}
-                  className="flex items-center gap-3 rounded-xl px-1 py-1.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                  className="interactive-row flex items-center gap-3 rounded-xl px-1 py-1.5 before:inset-y-0 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span
                     className="flex size-8 shrink-0 items-center justify-center rounded-full bg-item-tint text-xs font-semibold text-item-ink"
