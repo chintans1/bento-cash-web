@@ -134,6 +134,9 @@ function Merchant({ row }: { row: Pick<Row, "id" | "payee"> }) {
   );
 }
 
+const paymentRowClass =
+  "relative isolate flex w-full items-center gap-3 rounded-lg py-3 text-left focus-visible:outline-ring before:pointer-events-none before:absolute before:-inset-x-2.5 before:inset-y-1 before:-z-10 before:rounded-xl before:transition-colors hover:before:bg-muted/60 aria-expanded:before:bg-muted/60";
+
 function MerchantStack({ rows }: { rows: Row[] }) {
   return (
     <span
@@ -201,7 +204,7 @@ function DayPayments({
           )}
         </CalendarDayButton>
       ) : (
-        <PopoverTrigger className="flex w-full items-center gap-3 rounded-lg py-3 text-left hover:bg-muted focus-visible:outline-ring">
+        <PopoverTrigger className={paymentRowClass}>
           <MerchantStack rows={rows} />
           <span className="min-w-0 flex-1">
             <span className="block font-medium">{label}</span>
@@ -337,7 +340,7 @@ function ReviewSection({
               <button
                 type="button"
                 onClick={() => onOpen(item.id)}
-                className="flex w-full items-center gap-3 rounded-lg py-3 text-left hover:bg-muted focus-visible:outline-ring"
+                className={paymentRowClass}
               >
                 <Merchant row={{ id: item.id, payee }} />
                 <span className="min-w-0 flex-1">
@@ -418,7 +421,7 @@ function PaymentGroup({
               <li key={row.key}>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-3 rounded-lg py-3 text-left hover:bg-muted focus-visible:outline-ring"
+                  className={paymentRowClass}
                   onClick={() => onOpen(row.id)}
                 >
                   <Merchant row={row} />
