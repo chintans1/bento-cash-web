@@ -15,14 +15,21 @@ export type LunchMoneyOAuthProfile = z.infer<typeof profileSchema>;
 export function lunchMoneyOAuthIssuer(): string {
   return (
     process.env.LUNCH_MONEY_OAUTH_ISSUER?.replace(/\/$/, "") ||
-    "https://api.lunchmoney.dev"
+    "https://api.lunchmoney.app"
+  );
+}
+
+export function lunchMoneyApiBaseUrl(): string {
+  return (
+    process.env.LUNCH_MONEY_API_BASE_URL?.replace(/\/$/, "") ||
+    "https://api.lunchmoney.dev/v2"
   );
 }
 
 export async function getLunchMoneyProfile(
   accessToken: string
 ): Promise<LunchMoneyOAuthProfile> {
-  const response = await fetch(`${lunchMoneyOAuthIssuer()}/v2/me`, {
+  const response = await fetch(`${lunchMoneyApiBaseUrl()}/me`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
   });

@@ -19,7 +19,7 @@ vi.mock("@/lib/server/connections", () => ({
   replaceOAuthCredential: mocks.replaceOAuthCredential,
 }));
 vi.mock("@/lib/server/lunch-money-oauth", () => ({
-  lunchMoneyOAuthIssuer: () => "https://api-alpha.lunchmoney.dev",
+  lunchMoneyApiBaseUrl: () => "https://api.example.test/v2",
   refreshLunchMoneyTokens: mocks.refreshLunchMoneyTokens,
 }));
 
@@ -81,7 +81,7 @@ describe("Lunch Money client resolution", () => {
     });
     expect(mocks.createOAuthClient).toHaveBeenCalledWith(
       "access-token",
-      "https://api-alpha.lunchmoney.dev"
+      "https://api.example.test/v2"
     );
   });
 

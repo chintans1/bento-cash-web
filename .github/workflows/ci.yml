@@ -16,7 +16,6 @@ jobs:
       BETTER_AUTH_SECRET: ci-only-better-auth-secret-at-least-32-characters
       LUNCH_MONEY_CLIENT_ID: ci-lunch-money-client-id
       LUNCH_MONEY_CLIENT_SECRET: ci-lunch-money-client-secret
-      LUNCH_MONEY_OAUTH_ISSUER: https://api-alpha.lunchmoney.dev
       BENTO_CREDENTIAL_ENCRYPTION_KEY: ci-only-credential-key
 
     steps:

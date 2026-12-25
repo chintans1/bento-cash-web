@@ -40,7 +40,13 @@ export default defineConfig(({ mode }) => {
         BETTER_AUTH_SECRET: bindings.secret(),
         LUNCH_MONEY_CLIENT_ID: bindings.secret(),
         LUNCH_MONEY_CLIENT_SECRET: bindings.secret(),
-        LUNCH_MONEY_OAUTH_ISSUER: bindings.secret(),
+        LUNCH_MONEY_OAUTH_ISSUER: bindings.text(
+          process.env.LUNCH_MONEY_OAUTH_ISSUER || "https://api.lunchmoney.app"
+        ),
+        LUNCH_MONEY_API_BASE_URL: bindings.text(
+          process.env.LUNCH_MONEY_API_BASE_URL ||
+            "https://api.lunchmoney.dev/v2"
+        ),
         BENTO_CREDENTIAL_ENCRYPTION_KEY: bindings.secret(),
         BENTO_DB: bindings.durableObject({
           worker: databaseWorker,
