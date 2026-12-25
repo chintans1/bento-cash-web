@@ -15,11 +15,16 @@ const colors = [
   "#a474cd",
   "#d97756",
 ];
-function limit(rows: Flow[], max: number, label: string) {
+function limit(rows: Flow[], max: number, label: string): Flow[] {
   if (rows.length <= max) return rows;
   return [
     ...rows.slice(0, max - 1),
-    { name: label, amount: sum(rows.slice(max - 1)), color: "#8595a9" },
+    {
+      kind: "other",
+      name: label,
+      amount: sum(rows.slice(max - 1)),
+      color: "#8595a9",
+    },
   ];
 }
 
@@ -27,13 +32,13 @@ export function YearFlow({
   left,
   right,
   invested,
-  estimated,
+  payroll,
   currency,
 }: {
   left: Flow[];
   right: Flow[];
   invested: number;
-  estimated: boolean;
+  payroll: Flow[];
   currency: string;
 }) {
   const [all, setAll] = useState(false);
@@ -45,14 +50,15 @@ export function YearFlow({
       amount: (pay?.amount ?? 0) + invested,
       color: blue,
     });
-  const savings = right.filter((r) => r.kind === "surplus");
-  if (invested)
-    savings.push({
-      name: estimated ? "Est. investments" : "Payroll investments",
-      amount: invested,
-      color: green,
-    });
-  const expenses = right.filter((r) => r.kind !== "surplus");
+  const savings = [
+    ...right.filter((r) => r.kind === "surplus" || r.kind === "transfer"),
+    ...payroll,
+  ];
+  const expenses = right.filter(
+    (r) => r.kind !== "surplus" && r.kind !== "transfer"
+  );
+  const credits = left.filter((r) => r.kind === "refund");
+  const money = (n: number) => formatCurrency(n / 100, currency, true);
   const sources = all ? incomes : limit(incomes, 5, "Other sources");
   const spent = all ? expenses : limit(expenses, 6, "Other spending");
   const sections = [
@@ -63,7 +69,7 @@ export function YearFlow({
       items: savings,
     },
     {
-      name: left.some((r) => r.kind === "refund") ? "Before refunds" : "Spent",
+      name: credits.length ? "Spending" : "Spent",
       color: amber,
       amount: sum(spent),
       items: spent.map((r, i) => ({
@@ -78,6 +84,7 @@ export function YearFlow({
   const props = {
     sources,
     sections,
+    expand: () => setAll(true),
     currency,
     extra: left.some((r) => r.kind === "gap" || r.kind === "refund"),
   };
@@ -92,12 +99,34 @@ export function YearFlow({
       {(expenses.length > 6 || incomes.length > 5) && (
         <Button
           size="sm"
-          variant="ghost"
-          className="self-center"
+          variant="outline"
+          aria-expanded={all}
           onClick={() => setAll(!all)}
         >
-          {all ? "Show less" : "All sources and categories"}
+          {all
+            ? "Collapse breakdown"
+            : expenses.length > 6
+              ? `Show ${expenses.length - 5} more expenses · ${money(sum(expenses.slice(5)))}`
+              : "Show all sources"}
         </Button>
+      )}
+      {credits.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer">
+            Spending {money(sum(expenses))} − excess refunds{" "}
+            {money(sum(credits))} = {money(sum(expenses) - sum(credits))} net
+          </summary>
+          <p className="my-2 text-muted-foreground">
+            Refunds reduce each category’s spending. Only the amount above its
+            purchases appears on the left.
+          </p>
+          {credits.map((c, i) => (
+            <div key={i} className="flex justify-between">
+              <span>{c.name}</span>
+              {money(c.amount)}
+            </div>
+          ))}
+        </details>
       )}
     </>
   );
@@ -110,12 +139,14 @@ function Diagram({
   sections,
   currency,
   extra,
+  expand,
   compact = false,
 }: {
   sources: Flow[];
   sections: Section[];
   currency: string;
   extra: boolean;
+  expand: () => void;
   compact?: boolean;
 }) {
   const id = useId();
@@ -167,7 +198,20 @@ function Diagram({
     const max = compact ? 18 : 23;
     const percent = ((100 * r.amount) / total).toFixed(1) + "%";
     nodes.push(
-      <g key={nodes.length}>
+      <g
+        key={nodes.length}
+        className={r.kind === "other" ? "cursor-pointer underline" : undefined}
+        onClick={r.kind === "other" ? expand : undefined}
+      >
+        {r.kind === "other" && (
+          <rect
+            x={x === end ? end - 175 : 0}
+            y={y + h / 2 - 22}
+            width={185}
+            height={44}
+            fill="transparent"
+          />
+        )}
         <title>
           {r.name} · {formatCurrency(r.amount / 100, currency, true)} ·{" "}
           {percent}
@@ -188,6 +232,7 @@ function Diagram({
             fill="currentColor"
             fontSize={compact ? 13 : 15}
           >
+            {r.kind === "other" ? "+ " : ""}
             {r.name.length > max ? r.name.slice(0, max - 1) + "…" : r.name}
             <tspan
               x={tx}
