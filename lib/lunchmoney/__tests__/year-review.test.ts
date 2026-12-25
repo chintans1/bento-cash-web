@@ -89,3 +89,21 @@ it("balances shortfalls and net refunds in every one-off view", () => {
   }
   expect(summarizeYear(data, "Hide", new Set([1, 2])).spent).toBe(12000);
 });
+it("keeps the category and its parent together without changing cash flow", () => {
+  const data = year([
+    tx(1, 40),
+    tx(2, -10),
+    tx(3, 20, 2, { category_id: null }),
+  ]);
+  const result = summarizeYear(
+    data,
+    "Separate",
+    new Set(),
+    new Map([[2, "Everyday"]])
+  );
+  expect(result.right).toMatchObject([
+    { name: "Food", group: "Everyday", amount: 3000 },
+    { name: "Uncategorized", group: "Ungrouped", amount: 2000 },
+  ]);
+  expect(result.spent).toBe(5000);
+});

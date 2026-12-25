@@ -121,7 +121,7 @@ function Review({
   currency: string;
 }) {
   const [mode, setMode] = useState<Mode>("Separate");
-  const [group, setGroup] = useState<"Category" | "Group">("Category");
+  const [group, setGroup] = useState<"Category" | "Group">("Group");
   const [overrides, setOverrides] = useState(new Set<number>());
   const summary = useMemo(
     () =>
@@ -129,7 +129,7 @@ function Review({
         data,
         mode,
         overrides,
-        group === "Group" ? groups : undefined
+        group === "Group" && groups.size ? groups : undefined
       ),
     [data, mode, overrides, group, groups]
   );
@@ -159,33 +159,11 @@ function Review({
     <>
       <Card>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4 @2xl/main:grid-cols-4">
-            <ReportMetric
-              label="Cash income"
-              value={money(data.income)}
-              color="var(--color-cyan-600)"
-            />
-            <ReportMetric
-              label="Payroll investments"
-              value={money(data.invested)}
-              color="var(--investment-deferred)"
-            />
-            <ReportMetric
-              label={adjusted ? "Adjusted spending" : "Net spending"}
-              value={money(spent)}
-            />
-            <ReportMetric
-              label={adjusted ? "Adjusted balance" : "Net cash flow"}
-              value={money(balance)}
-              tone={balance < 0 ? "negative" : "positive"}
-            />
-          </div>
           {received > 0 && (
-            <div className="grid items-center gap-4 border-t pt-4 @2xl/main:grid-cols-2">
+            <div className="grid items-center gap-4 border-b pb-4 @2xl/main:grid-cols-2">
               <div>
-                <p className="font-heading text-xl font-semibold tabular-nums">
-                  {money(Math.abs(kept))}{" "}
-                  {kept < 0 ? "shortfall" : "left after spending"}
+                <p className="font-heading text-2xl font-semibold tabular-nums">
+                  {money(Math.abs(kept))} {kept < 0 ? "shortfall" : "retained"}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {adjusted ? "Excluding one-offs · " : ""}
@@ -236,20 +214,27 @@ function Review({
               )}
             </div>
           )}
-          {data.conflicts.length > 0 && (
-            <p role="status" className="text-sm">
-              Pay stubs didn’t match deposits in{" "}
-              {data.conflicts.map(formatMonthKey).join(", ")}. Cash income uses
-              the ledger for those months. Recorded payroll investments are
-              still included.
-            </p>
-          )}
-          {data.stubOnly > 0 && (
-            <p>
-              Includes {money(data.stubOnly)} in net pay from stubs without
-              matching payroll deposits.
-            </p>
-          )}
+          <div className="grid grid-cols-2 gap-4 @2xl/main:grid-cols-4">
+            <ReportMetric
+              label="Cash income"
+              value={money(data.income)}
+              color="var(--color-cyan-600)"
+            />
+            <ReportMetric
+              label="Payroll investments"
+              value={money(data.invested)}
+              color="var(--investment-deferred)"
+            />
+            <ReportMetric
+              label={adjusted ? "Adjusted spending" : "Net spending"}
+              value={money(spent)}
+            />
+            <ReportMetric
+              label={adjusted ? "Adjusted balance" : "Net cash flow"}
+              value={money(balance)}
+              tone={balance < 0 ? "negative" : "positive"}
+            />
+          </div>
         </CardContent>
       </Card>
       <Card>
@@ -262,8 +247,8 @@ function Review({
               <SegmentedControl
                 label="Spending by"
                 options={[
-                  { value: "Category", label: "Category" },
-                  { value: "Group", label: "Group" },
+                  { value: "Category", label: "Category only" },
+                  { value: "Group", label: "Group + category" },
                 ]}
                 value={group}
                 onChange={setGroup}
@@ -271,9 +256,21 @@ function Review({
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>
-              One-offs · {count} · {money(oneOff)}
-            </span>
+            <Purchases
+              label={
+                count
+                  ? `One-offs · ${count} · ${money(oneOff)}`
+                  : "Choose one-offs"
+              }
+              data={data}
+              money={money}
+              overrides={overrides}
+              toggle={(id) => {
+                const next = new Set(overrides);
+                if (!next.delete(id)) next.add(id);
+                setOverrides(next);
+              }}
+            />
             <SegmentedControl
               label="One-off spending"
               options={(["Separate", "Include", "Hide"] as const).map(
@@ -283,16 +280,6 @@ function Review({
               onChange={setMode}
             />
           </div>
-          <Purchases
-            data={data}
-            money={money}
-            overrides={overrides}
-            toggle={(id) => {
-              const next = new Set(overrides);
-              if (!next.delete(id)) next.add(id);
-              setOverrides(next);
-            }}
-          />
           {adjusted && (
             <p>
               Excludes {money(oneOff)}. Actual net cash flow was{" "}
@@ -309,14 +296,28 @@ function Review({
           ) : (
             <p>No net flows to display.</p>
           )}
+          {data.conflicts.length > 0 && (
+            <p role="status" className="text-sm">
+              Pay stubs didn’t match deposits in{" "}
+              {data.conflicts.map(formatMonthKey).join(", ")}. Cash income uses
+              the ledger for those months. Recorded payroll investments are
+              still included.
+            </p>
+          )}
+          {data.stubOnly > 0 && (
+            <p>
+              Includes {money(data.stubOnly)} in net pay from stubs without
+              matching payroll deposits.
+            </p>
+          )}
           <details className="text-muted-foreground">
             <summary className="cursor-pointer">How the totals work</summary>
             <p className="mt-2">
-              Flow percentages use total cash sources, including shortfalls and
-              net refunds. Posted transactions use your primary currency and
-              exclude categories omitted from totals. Refunds offset spending. A
-              shortfall means spending exceeded cash income. Payroll investments
-              come from{" "}
+              Flow percentages use cash sources plus direct payroll investments,
+              shortfalls and net refunds. Posted transactions use your primary
+              currency and exclude categories omitted from totals. Refunds
+              offset spending. A shortfall means spending exceeded cash income.
+              Payroll investments come from{" "}
               <Link className="underline" href="/budget">
                 recorded paychecks
               </Link>{" "}
@@ -373,6 +374,7 @@ function Review({
 }
 
 function Purchases({
+  label,
   data,
   money,
   overrides,
@@ -381,6 +383,7 @@ function Purchases({
   data: ReturnType<typeof prepareYear>;
   money: (n: number) => string;
   overrides: Set<number>;
+  label: string;
   toggle: (id: number) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -398,10 +401,8 @@ function Purchases({
     [data, query]
   );
   return (
-    <details className="border-b pb-3">
-      <summary className="cursor-pointer text-sm font-medium">
-        Choose one-offs
-      </summary>
+    <details className="open:w-full">
+      <summary className="cursor-pointer text-sm font-medium">{label}</summary>
       <p className="my-2 text-xs text-muted-foreground">
         One-off and One-time tags are preselected. Changes apply only while
         viewing this year. Select related refunds too.

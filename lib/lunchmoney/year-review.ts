@@ -6,7 +6,12 @@ import type { Transaction } from "./client";
 import { isReportableTransaction } from "./report-comparisons";
 
 export type Mode = "Separate" | "Include" | "Hide";
-export type Flow = { name: string; amount: number; color: string };
+export type Flow = {
+  name: string;
+  amount: number;
+  color: string;
+  group?: string;
+};
 const cents = (n: number) => Math.round(n * 100);
 const palette = [
   "var(--chart-3)",
@@ -122,7 +127,7 @@ export function summarizeYear(
   overrides: Set<number>,
   groups?: Map<number, string>
 ) {
-  const totals = new Map<string, number>();
+  const totals = new Map<number, { name: string; amount: number }>();
   const monthly = data.monthly.map((m) => ({ ...m, spent: 0 }));
   let oneOff = 0,
     count = 0,
@@ -137,8 +142,10 @@ export function summarizeYear(
     spent += amount;
     monthly[index].spent += amount;
     if (marked && mode === "Separate") continue;
-    const label = groups?.get(tx.category_id ?? UNCATEGORIZED_ID) ?? name;
-    totals.set(label, (totals.get(label) ?? 0) + amount);
+    const id = tx.category_id ?? UNCATEGORIZED_ID;
+    const entry = totals.get(id) ?? { name, amount: 0 };
+    entry.amount += amount;
+    totals.set(id, entry);
   }
   const balance = data.income - spent;
   const left: Flow[] = [],
@@ -157,8 +164,19 @@ export function summarizeYear(
     else add(right, name, n, color);
   }
   if (mode === "Separate") expense("One-offs", oneOff, "#d56842");
-  sorted(totals).forEach(([name, n], i) =>
-    expense(name, n, palette[i % palette.length])
-  );
+  const colors = new Map<string, string>();
+  for (const [id, { name, amount }] of Array.from(totals).sort(
+    (a, b) => b[1].amount - a[1].amount
+  )) {
+    const group = groups && (groups.get(id) ?? "Ungrouped");
+    const key = group ?? name;
+    if (amount <= 0) {
+      expense(name, amount, "");
+      continue;
+    }
+    if (!colors.has(key))
+      colors.set(key, palette[colors.size % palette.length]);
+    right.push({ name, amount, group, color: colors.get(key)! });
+  }
   return { left, right, spent, balance, oneOff, count, monthly };
 }
