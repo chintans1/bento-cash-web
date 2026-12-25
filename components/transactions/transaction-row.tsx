@@ -88,10 +88,9 @@ export const TransactionRow = memo(function TransactionRow({
       data-tx-row
       data-tx-id={tx.id}
       className={cn(
-        "group/row interactive-row interactive-row-padded cursor-pointer has-[:focus-visible]:before:bg-muted/60",
+        "group/row interactive-row cursor-pointer transition-colors has-[:focus-visible]:bg-muted/60",
         tx.is_pending && !structurallyLocked && "opacity-70 hover:opacity-100",
-        selected &&
-          "before:bg-muted hover:before:bg-muted has-[:focus-visible]:before:bg-muted"
+        selected && "bg-muted hover:bg-muted has-[:focus-visible]:bg-muted"
       )}
       onClick={(event) => {
         const target = event.target;
@@ -103,7 +102,7 @@ export const TransactionRow = memo(function TransactionRow({
     >
       <div
         className={cn(
-          "grid items-center gap-x-1 py-2 @xl/ledger:gap-x-2",
+          "grid items-center gap-x-1 px-2 py-1 @xl/ledger:gap-x-2",
           TRANSACTION_GRID_COLUMNS
         )}
       >

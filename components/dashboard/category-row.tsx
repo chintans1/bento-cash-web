@@ -52,7 +52,7 @@ export function CategoryRow({
   return (
     <li>
       <button
-        className="interactive-row grid w-full grid-cols-category items-center gap-2 rounded-xl py-2 text-left"
+        className="interactive-row grid w-full grid-cols-category items-center gap-2 px-(--card-spacing) py-2 text-left"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
       >
@@ -95,7 +95,7 @@ export function CategoryRow({
               <Link
                 prefetch={false}
                 href={`${transactionsHref}&transaction=${tx.id}`}
-                className="interactive-row flex min-h-9 items-center justify-between gap-2 rounded py-2 text-xs focus-visible:ring-2 focus-visible:ring-ring"
+                className="interactive-row flex min-h-9 items-center justify-between gap-2 py-1 pr-(--card-spacing) text-xs focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="truncate text-muted-foreground">
                   {tx.payee}

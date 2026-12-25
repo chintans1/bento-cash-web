@@ -35,7 +35,8 @@ export function UpcomingBillsCard({
           <SkeletonRows
             label="Loading upcoming bills"
             count={3}
-            rowClassName="h-13"
+            className="space-y-1"
+            rowClassName="h-12"
           />
         ) : error ? (
           <p className="text-sm text-muted-foreground">
@@ -46,13 +47,13 @@ export function UpcomingBillsCard({
             No upcoming bills this month.
           </p>
         ) : (
-          <ul className="flex flex-col gap-0">
+          <ul className="card-list">
             {bills.map((bill) => (
               <li key={`${bill.id}:${bill.date}`}>
                 <Link
                   prefetch={false}
                   href={`/recurring?month=${bill.date.slice(0, 7)}&date=${bill.date}`}
-                  className="interactive-row flex items-center gap-3 rounded-xl py-2 focus-visible:ring-2 focus-visible:ring-ring"
+                  className="interactive-row flex w-full items-center gap-3 px-(--card-spacing) py-2 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span
                     className="flex size-8 shrink-0 items-center justify-center rounded-full bg-item-tint text-xs font-semibold text-item-ink"
