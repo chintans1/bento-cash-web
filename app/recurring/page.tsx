@@ -135,7 +135,7 @@ function Merchant({ row }: { row: Pick<Row, "id" | "payee"> }) {
 }
 
 const paymentRowClass =
-  "interactive-row flex w-full items-center gap-3 rounded-lg py-3 text-left focus-visible:outline-ring";
+  "card-list-row flex w-full items-center gap-3 text-left focus-visible:-outline-offset-2 focus-visible:outline-ring";
 
 function MerchantStack({ rows }: { rows: Row[] }) {
   return (
@@ -220,9 +220,9 @@ function DayPayments({
       <PopoverContent
         side="top"
         sideOffset={6}
-        className="max-h-(--available-height) max-w-(--available-width) gap-1 overflow-y-auto p-3"
+        className="max-h-(--available-height) max-w-(--available-width) gap-1 overflow-y-auto py-3"
       >
-        <PopoverTitle className="flex justify-between gap-2 border-b px-1 pb-2 text-sm font-semibold">
+        <PopoverTitle className="mx-3 flex justify-between gap-2 border-b pb-2 text-sm font-semibold">
           <span>{title}</span>
           <span>{total}</span>
         </PopoverTitle>
@@ -230,7 +230,7 @@ function DayPayments({
           <button
             key={row.key}
             type="button"
-            className="interactive-row flex min-h-11 w-full items-center gap-2 rounded-xl py-2 text-left"
+            className="interactive-row flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left"
             onClick={() => {
               setOpen(false);
               schedule?.openPayment(row.id);
@@ -313,7 +313,7 @@ function ReviewSection({
   if (!items.length) return null;
   return (
     <details className="group/review">
-      <summary className="interactive-row flex cursor-pointer list-none items-center gap-2 rounded-sm py-3 font-medium focus-visible:outline-ring">
+      <summary className="interactive-row -mx-(--card-spacing) flex cursor-pointer list-none items-center gap-2 px-(--card-spacing) py-3 font-medium focus-visible:outline-ring">
         {title}
         <span className="mr-auto text-muted-foreground">({items.length})</span>
         <ChevronDown className="size-4 text-muted-foreground group-open/review:rotate-180" />
@@ -331,7 +331,7 @@ function ReviewSection({
       {!matches.length && (
         <p className="py-3 text-muted-foreground">No matching payments.</p>
       )}
-      <ul className="divide-y">
+      <ul className="card-list">
         {matches.slice(0, limit).map((item) => {
           const c = item.transaction_criteria;
           const payee = recurringItemName(item);
@@ -402,7 +402,7 @@ function PaymentGroup({
         </span>
       </header>
       <CardContent>
-        <ul className="divide-y divide-border/60">
+        <ul className="card-list">
           {days.slice(0, limit).map((day) => {
             const row = day[0];
             if (day.length > 1)

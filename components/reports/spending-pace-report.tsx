@@ -222,7 +222,7 @@ export function SpendingPaceReport({
                   <li
                     key={row.categoryId}
                     className={cn(
-                      "relative rounded-lg py-2 text-xs",
+                      "relative py-2 text-xs",
                       (row.amount !== 0 || prior) && "interactive-row"
                     )}
                   >

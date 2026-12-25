@@ -38,14 +38,15 @@ export function TopMerchantsCard({
           <SkeletonRows
             label="Loading merchants"
             count={8}
-            rowClassName="h-15"
+            className="space-y-3"
+            rowClassName="h-11"
           />
         ) : merchantTotals.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No flexible spending found.
           </p>
         ) : (
-          <ul className="flex flex-col gap-0">
+          <ul className="card-list">
             {merchantTotals.map((m) => {
               const color = categoryColor(m.payee);
               return (
@@ -53,7 +54,7 @@ export function TopMerchantsCard({
                   <Link
                     prefetch={false}
                     href={`${transactionsHref}&payee=${encodeURIComponent(m.payee === "Unknown" ? "" : m.payee)}`}
-                    className="interactive-row flex items-center gap-3 rounded-xl py-2 focus-visible:ring-2 focus-visible:ring-ring"
+                    className="interactive-row flex w-full items-center gap-3 px-(--card-spacing) py-1.5 focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span
                       className="flex size-8 shrink-0 items-center justify-center rounded-full bg-item-tint text-xs font-semibold text-item-ink"

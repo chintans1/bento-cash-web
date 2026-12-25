@@ -42,14 +42,15 @@ export function RecentTransactionsCard({
           <SkeletonRows
             label="Loading transactions"
             count={6}
-            rowClassName="h-13"
+            className="space-y-1"
+            rowClassName="h-12"
           />
         ) : transactions.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No transactions this month.
           </p>
         ) : (
-          <ul className="flex flex-col gap-0">
+          <ul className="card-list">
             {transactions.map((tx) => {
               const amount = parseFloat(tx.amount);
               const isCredit = amount < 0;
@@ -66,7 +67,7 @@ export function RecentTransactionsCard({
                   <Link
                     prefetch={false}
                     href={`${transactionsHref}&transaction=${tx.id}`}
-                    className="interactive-row flex items-center gap-3 rounded-xl py-2 focus-visible:ring-2 focus-visible:ring-ring"
+                    className="interactive-row flex w-full items-center gap-3 px-(--card-spacing) py-2 focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span
                       className="flex size-8 shrink-0 items-center justify-center rounded-full bg-item-tint"

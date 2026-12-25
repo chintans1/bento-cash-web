@@ -6,7 +6,7 @@ export function TransactionListLoading() {
     <SkeletonRows
       label="Loading transactions"
       count={12}
-      rowClassName="h-16 @xl/ledger:h-15"
+      rowClassName="h-14 @xl/ledger:h-11"
       icon={false}
     />
   );
