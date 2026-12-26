@@ -1,3 +1,4 @@
+import { is401k, limitDeferrals } from "./deferrals";
 import { z } from "zod";
 import type { RecurringItem } from "@/lib/lunchmoney/client";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
@@ -110,6 +111,19 @@ export function calculatePaycheck(
           },
         ]
   );
+  const deferrals = deductions.filter(
+    (line) => line.type.endsWith("-investment") && is401k(line.label)
+  );
+  if (deferrals.length) {
+    const capped = limitDeferrals(
+      year,
+      deferrals.map((line) => Math.round(line.perCheck * 100)),
+      priorChecks
+    );
+    capped?.allowed.forEach((amount, i) => {
+      deferrals[i].perCheck = amount / 100;
+    });
+  }
   if (plan.usWithholding) {
     // Taxable noncash benefits affect withholding without increasing cash pay.
     let federalWages =
@@ -189,10 +203,15 @@ export function projectPayroll(
     ...line,
     monthly: 0,
   }));
+  const varies =
+    plan.usWithholding ||
+    deductions.some(
+      (line) => line.type.endsWith("-investment") && is401k(line.label)
+    );
   let takeHome = 0;
   for (let index = 0; index < checks; index++) {
     const check =
-      index === 0 || !plan.usWithholding
+      index === 0 || !varies
         ? paycheck
         : calculatePaycheck(plan, year, priorChecks + index, useYearToDate);
     takeHome += check.takeHome ?? 0;

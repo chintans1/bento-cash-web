@@ -1,10 +1,13 @@
+import { is401k, limitDeferrals } from "@/lib/budget/deferrals";
 import { accountKey } from "@/lib/accounts/normalize";
-import { paycheckNet, type SalaryPlan } from "@/lib/budget/schema";
 import {
-  inferSalaryCategories,
-  paychecksInMonth,
-  calculatePaycheck,
-} from "@/lib/budget/payroll";
+  checksPerYear,
+  deductionPerCheck,
+  round,
+  paycheckNet,
+  type SalaryPlan,
+} from "@/lib/budget/schema";
+import { inferSalaryCategories, paychecksInMonth } from "@/lib/budget/payroll";
 import { classifyCashFlowTransaction } from "./analytics";
 import { UNCATEGORIZED_ID, type CategoryInfo } from "./categories";
 import type { Transaction } from "./client";
@@ -35,9 +38,10 @@ export function prepareYear(
   categories: Map<number, CategoryInfo>,
   plan: SalaryPlan,
   tags: { id: number; name: string }[],
-  cashAccounts: ReadonlySet<string> = new Set()
+  cashAccounts: ReadonlySet<string> = new Set(),
+  currency = "USD"
 ) {
-  const payroll =
+  const payCategory =
     plan.paycheckCategoryId ??
     inferSalaryCategories(categories).paycheckCategoryId;
   const special = new Set(
@@ -73,11 +77,13 @@ export function prepareYear(
   const mid = Math.floor(samples.length / 2);
   const weights = new Map<string, number>();
   if (plan.annualSalary > 0) {
-    for (const line of calculatePaycheck(plan, year).deductions) {
-      if (line.type.endsWith("-investment") && line.perCheck > 0)
+    const gross = round(plan.annualSalary / checksPerYear[plan.schedule]);
+    for (const line of plan.deductions) {
+      const perCheck = deductionPerCheck(line, gross);
+      if (line.type.endsWith("-investment") && perCheck > 0)
         weights.set(
           line.label,
-          (weights.get(line.label) ?? 0) + cents(line.perCheck)
+          (weights.get(line.label) ?? 0) + cents(perCheck)
         );
     }
   }
@@ -138,12 +144,12 @@ export function prepareYear(
       const id = tx.category_id ?? UNCATEGORIZED_ID;
       const amount = cents(tx.to_base);
       if (kind === "income") {
-        if (id === payroll) {
+        if (id === payCategory) {
           paydays.add(tx.date);
           deposits -= amount;
         }
         receive(
-          id === payroll
+          id === payCategory
             ? "Paychecks"
             : tx.payee?.trim() || categories.get(id)?.name || "Other income",
           -amount
@@ -181,9 +187,34 @@ export function prepareYear(
     income += received;
     return { key, received, transferred };
   });
+  // Stubs record a combined amount. Cap the inferred 401(k) share only,
+  // never reducing the total below what the user actually recorded.
+  const projected = missing * perCheck;
+  const payroll = splitPayroll(invested + projected, weights);
+  const deferrals = payroll.filter((row) => is401k(row.name));
+  const capped =
+    currency.toUpperCase() === "USD"
+      ? limitDeferrals(
+          year,
+          deferrals.map((row) => row.amount)
+        )
+      : null;
+  if (capped) {
+    capped.allowed.forEach((amount, i) => {
+      deferrals[i].amount = amount;
+    });
+    if (capped.excess > projected)
+      payroll.push({
+        name: "Unallocated payroll",
+        amount: capped.excess - projected,
+        color: "var(--investment-other)",
+      });
+  }
   return {
+    payroll: payroll.filter((row) => row.amount > 0),
+    deferralLimit: capped?.limit,
     estimate: {
-      amount: missing * perCheck,
+      amount: Math.max(0, projected - (capped?.excess ?? 0)),
       missing,
       perCheck,
       samples: samples.length,
@@ -256,7 +287,7 @@ export function summarizeYear(
   for (const [name, n] of sorted(data.transfers))
     add(right, name, n, "var(--investment-brokerage)", "transfer");
   function expense(name: string, n: number, color: string) {
-    if (n < 0) add(left, name + " · net refund", -n, "#699f90", "refund");
+    if (n < 0) add(left, name + " (net refund)", -n, "#699f90", "refund");
     else add(right, name, n, color, "oneOff");
   }
   if (mode === "Separate") expense("One-offs", oneOff, "#d56842");

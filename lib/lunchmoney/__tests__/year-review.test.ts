@@ -273,3 +273,74 @@ it("keeps every category attached to its group and preserves standalone amounts"
   ]);
   expect(rows[0].amount).toBe(100);
 });
+
+it("caps the combined 401k share after extrapolating a stub, without cutting stock purchases", () => {
+  const months = Array.from({ length: 12 }, (_, i) => [
+    tx(i + 1, -5000, 1, {
+      date: "2026-" + String(i + 1).padStart(2, "0") + "-01",
+    }),
+  ]);
+  const data = prepareYear(
+    months,
+    "2026-12-31",
+    categories,
+    {
+      ...EMPTY_SALARY_PLAN,
+      annualSalary: 120000,
+      schedule: "monthly",
+      paychecks: [{ ...check, gross: 8100, pretax: 3100, investments: 3100 }],
+      deductions: [
+        {
+          label: "401k",
+          type: "pretax-investment",
+          unit: "percent",
+          amount: 20,
+        },
+        {
+          label: "Roth 401(k)",
+          type: "posttax-investment",
+          unit: "percent",
+          amount: 10,
+        },
+        {
+          label: "Shares",
+          type: "posttax-investment",
+          unit: "fixed",
+          amount: 100,
+        },
+      ],
+    },
+    []
+  );
+  expect(data.invested).toBe(310000);
+  expect(data.estimate.amount).toBe(2260000);
+  expect(data.payroll.map((r) => r.amount)).toEqual([1633333, 816667, 120000]);
+  expect(data.income).toBe(6000000);
+});
+it("preserves recorded totals even when they exceed the standard estimate limit", () => {
+  const data = prepareYear(
+    [[]],
+    "2026-01-31",
+    categories,
+    {
+      ...EMPTY_SALARY_PLAN,
+      annualSalary: 300000,
+      schedule: "monthly",
+      paychecks: [
+        { ...check, gross: 30000, pretax: 25000, investments: 25000 },
+      ],
+      deductions: [
+        {
+          label: "401k",
+          type: "pretax-investment",
+          unit: "percent",
+          amount: 10,
+        },
+      ],
+    },
+    []
+  );
+  expect(data.invested).toBe(2500000);
+  expect(data.estimate.amount).toBe(0);
+  expect(data.payroll.map((r) => r.amount)).toEqual([2450000, 50000]);
+});
