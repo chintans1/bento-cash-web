@@ -278,17 +278,20 @@ export function summarizeYear(
 }
 
 export function combineGroups(rows: Flow[]) {
-  const groups = new Map<string, Flow>();
-  const result: Flow[] = [];
+  type Branch = Flow & { items: Flow[] };
+  const groups = new Map<string, Branch>();
+  const result: Branch[] = [];
   for (const r of rows) {
     if (!r.group || r.group === "Ungrouped") {
-      result.push(r);
+      result.push({ ...r, items: [r] });
       continue;
     }
     const group = groups.get(r.group);
-    if (group) group.amount += r.amount;
-    else {
-      const row = { ...r, name: r.group };
+    if (group) {
+      group.amount += r.amount;
+      group.items.push(r);
+    } else {
+      const row = { ...r, name: r.group, items: [r] };
       groups.set(r.group, row);
       result.push(row);
     }
