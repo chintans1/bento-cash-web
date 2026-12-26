@@ -1,7 +1,12 @@
 import { expect, it } from "vitest";
 import { EMPTY_SALARY_PLAN } from "@/lib/budget/schema";
 import type { Transaction } from "../client";
-import { prepareYear, summarizeYear, splitPayroll } from "../year-review";
+import {
+  combineGroups,
+  prepareYear,
+  summarizeYear,
+  splitPayroll,
+} from "../year-review";
 const categories = new Map([
   [1, { name: "Paycheck", is_income: true, exclude_from_totals: false }],
   [2, { name: "Food", is_income: false, exclude_from_totals: false }],
@@ -253,4 +258,18 @@ it("only credits the portion of refunds above category spending", () => {
   );
   expect(r.spent).toBe(3500);
   expect(r.left.find((x) => x.kind === "refund")?.amount).toBe(1500);
+});
+
+it("keeps every category attached to its group and preserves standalone amounts", () => {
+  const rows = [
+    { name: "Rent", group: "Home", amount: 100, color: "gold" },
+    { name: "Food", group: "Ungrouped", amount: 50, color: "red" },
+    { name: "Power", group: "Home", amount: 20, color: "gold" },
+  ];
+  const groups = combineGroups(rows);
+  expect(groups).toMatchObject([
+    { name: "Home", amount: 120, items: [rows[0], rows[2]] },
+    { name: "Food", amount: 50, items: [rows[1]] },
+  ]);
+  expect(rows[0].amount).toBe(100);
 });

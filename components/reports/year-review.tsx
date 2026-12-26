@@ -18,7 +18,6 @@ import {
 import {
   prepareYear,
   summarizeYear,
-  combineGroups,
   splitPayroll,
   type Mode,
 } from "@/lib/lunchmoney/year-review";
@@ -142,8 +141,8 @@ function Review({
   const [mode, setMode] = useState<Mode>("Separate");
   const [overrides, setOverrides] = useState(new Set<number>());
   const [estimate, setEstimate] = useState(true);
-  const [grouped, setGrouped] = useState(false);
-  const { left, right, spent, balance, count, oneOff, monthly } = useMemo(
+  const [grouped, setGrouped] = useState(true);
+  const { left, right, spent, count, oneOff, monthly } = useMemo(
     () => summarizeYear(data, mode, overrides, groups),
     [data, mode, overrides, groups]
   );
@@ -170,8 +169,8 @@ function Review({
   const month =
     monthly.find((m) => m.key === selected) ??
     (best.received > best.spent + best.transferred ? best : peak);
-  const rows = grouped ? combineGroups(right) : right;
-  const largest = rows.find((r) => !r.kind);
+
+  const largest = right.find((r) => !r.kind);
   if (!income && !data.transferred && !data.purchases.length)
     return (
       <Card>
@@ -180,34 +179,68 @@ function Review({
     );
   return (
     <>
+      <dl className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-4">
+        {[
+          { label: "Income", value: money(income), tone: "text-positive" },
+          {
+            label: adjusted ? "Adjusted spending" : "Spending",
+            value: money(spent),
+            tone: "text-negative",
+          },
+          {
+            label: adjusted ? "Adjusted savings" : "Savings",
+            value: money(saved),
+          },
+          { label: "Savings rate", value: rate ?? "—" },
+        ].map(({ label, value, tone }) => (
+          <div
+            key={label}
+            className="flex min-w-0 flex-col-reverse items-center gap-1 rounded-xl bg-card px-2 py-4 ring-1 ring-border @2xl/main:py-5"
+          >
+            <dt className="text-xs font-medium text-muted-foreground">
+              {label}
+            </dt>
+            <dd
+              className={`font-heading text-lg font-semibold wrap-anywhere tabular-nums @4xl/main:text-2xl ${tone ?? ""}`}
+            >
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
       <Card>
         <CardContent className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-heading text-2xl font-semibold tracking-tight @2xl/main:text-3xl">
-                {adjusted ? "Without one-offs, " : ""}
-                {saved < 0 ? (
-                  <>{money(-saved)} over income</>
-                ) : rate ? (
-                  <>
-                    {estimated ? "≈ " : ""}
-                    {rate} saved
-                  </>
-                ) : (
-                  <>Cash flow</>
-                )}
-              </h3>
-              <div className="mt-1 text-sm text-muted-foreground tabular-nums">
-                {money(income)} in ·{" "}
-                {spent < 0
-                  ? money(-spent) + " net refunds"
-                  : money(spent) + " spent"}
-              </div>
-            </div>
+            <h3 className="font-heading text-lg font-semibold">Cash flow</h3>
             <div className="flex flex-wrap items-center gap-2">
+              {groups.size > 0 && (
+                <SegmentedControl
+                  label="Spending by"
+                  options={[
+                    {
+                      value: "groups",
+                      label: (
+                        <>
+                          Groups
+                          <span className="hidden @3xl/main:inline">
+                            {" "}
+                            + categories
+                          </span>
+                        </>
+                      ),
+                    },
+                    { value: "categories", label: "Categories" },
+                  ]}
+                  value={grouped ? "groups" : "categories"}
+                  onChange={(v) => setGrouped(v === "groups")}
+                />
+              )}
               <Sheet>
                 <SheetTrigger render={<Button variant="outline" size="sm" />}>
                   Investments
+                  {estimated && (
+                    <span className="text-xs text-muted-foreground">Est.</span>
+                  )}
                 </SheetTrigger>
                 <SheetContent className="overflow-y-auto">
                   <SheetHeader>
@@ -231,8 +264,7 @@ function Review({
                         payroll.length > 0 &&
                         data.weights.size > 0 && (
                           <p className="text-xs text-muted-foreground">
-                            Estimated split using your salary plan’s deduction
-                            names and proportions. Stubs only provide the total.
+                            Estimated split by salary deduction.
                           </p>
                         )}
                     </div>
@@ -251,32 +283,24 @@ function Review({
                           Include estimates
                           <strong className="ml-auto">{money(amount)}</strong>
                         </label>
-                        <p>
+                        <p className="text-xs text-muted-foreground">
                           {missing} {missing === 1 ? "payday" : "paydays"} ×{" "}
-                          {money(perCheck)}.{" "}
-                          {samples
-                            ? `Based on ${samples === 1 ? "one recorded paycheck" : "the median of " + samples + " recorded paychecks"} this year.`
-                            : "Based on your current salary and investment deductions."}{" "}
-                          Actual contributions may differ.
+                          {money(perCheck)} ·{" "}
+                          {samples === 1
+                            ? "1 pay stub"
+                            : samples
+                              ? `Median of ${samples} stubs`
+                              : "Salary plan"}
                         </p>
                       </>
-                    ) : (
-                      <p>
-                        No estimates added. Estimates require posted paydays and
-                        a recorded contribution or salary deduction.
-                      </p>
-                    )}
+                    ) : null}
                     {data.stubOnly > 0 && (
-                      <p>
-                        {money(data.stubOnly)} in net pay came from stubs in
-                        months without deposits.
-                      </p>
+                      <p>{money(data.stubOnly)} from stubs without deposits.</p>
                     )}
                     {data.conflicts.length > 0 && (
                       <p>
-                        Deposits and stubs differ in{" "}
-                        {data.conflicts.map(formatMonthKey).join(", ")}. Cash
-                        income uses deposits.
+                        Using deposits where stubs differ ·{" "}
+                        {data.conflicts.map(formatMonthKey).join(", ")}
                       </p>
                     )}
                     <div className="space-y-2 border-t pt-4">
@@ -288,11 +312,9 @@ function Review({
                         </div>
                       ))}
                       <p className="text-sm text-muted-foreground">
-                        Tag the outgoing transfer{" "}
+                        Tag outgoing transfers{" "}
                         <strong>Investment: Roth IRA</strong> or{" "}
-                        <strong>Investment: Brokerage</strong>. Use one tag per
-                        transfer. These move cash into savings without adding
-                        income.
+                        <strong>Investment: Brokerage</strong>.
                       </p>
                       <Link className="block underline" href="/transactions">
                         View transactions
@@ -306,7 +328,7 @@ function Review({
               </Sheet>
               <Sheet>
                 <SheetTrigger render={<Button variant="outline" size="sm" />}>
-                  One-offs{count ? ` · ${count}` : ""}
+                  One-offs{adjusted ? " · Hidden" : count ? ` · ${count}` : ""}
                 </SheetTrigger>
                 <SheetContent className="overflow-y-auto data-[side=right]:w-full">
                   <SheetHeader>
@@ -334,55 +356,33 @@ function Review({
               </Sheet>
             </div>
           </div>
-          {estimate && invested > 0 && (estimated || data.weights.size > 0) && (
-            <p className="text-xs text-muted-foreground">
-              {estimated && (
-                <>
-                  Includes {money(amount)} estimated from{" "}
-                  {samples === 1
-                    ? "one pay stub"
-                    : samples
-                      ? samples + " pay stubs"
-                      : "your salary plan"}
-                  .{" "}
-                </>
-              )}
-              {data.weights.size > 0 &&
-                samples > 0 &&
-                "Payroll split based on your salary plan."}
-            </p>
-          )}
-          {adjusted && (
-            <p className="text-sm">
-              {money(oneOff)} hidden · Actual spending {money(spent + oneOff)}
-            </p>
-          )}
           {left.length || invested ? (
             <YearFlow
               left={left}
-              right={rows}
+              right={right}
+              grouped={grouped && groups.size > 0}
               invested={invested}
               payroll={payroll}
               currency={currency}
             />
           ) : null}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-            {groups.size > 0 && (
-              <SegmentedControl
-                label="Spending by"
-                options={[
-                  { value: "categories", label: "Categories" },
-                  { value: "groups", label: "Groups" },
-                ]}
-                value={grouped ? "groups" : "categories"}
-                onChange={(v) => setGrouped(v === "groups")}
-              />
-            )}
-            <span className="text-sm tabular-nums">
-              {money(balance)} net cash · {money(invested + data.transferred)}{" "}
-              invested
-            </span>
-          </div>
+          {(estimated ||
+            adjusted ||
+            (estimate && invested > 0 && data.weights.size > 0)) && (
+            <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+              {estimated ? (
+                <span>{money(amount)} estimated payroll contributions</span>
+              ) : estimate && invested > 0 && data.weights.size > 0 ? (
+                <span>Estimated payroll split</span>
+              ) : null}
+              {adjusted && (
+                <span>
+                  {money(oneOff)} excluded · {money(spent + oneOff)} actual
+                  spending
+                </span>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
       <Card>
@@ -492,7 +492,7 @@ function Purchases({
   return (
     <div className="px-6 pb-6">
       <p className="my-2 text-xs text-muted-foreground">
-        Tagged one-offs are selected. Edits last until you leave this year.
+        Selections reset when you leave this year.
       </p>
       <input
         className="mb-2 w-full rounded-md border px-3 py-2"
