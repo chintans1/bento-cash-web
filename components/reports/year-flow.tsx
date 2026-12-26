@@ -244,8 +244,7 @@ function Diagram({
           />
         )}
         <title>
-          {r.name} · {formatCurrency(r.amount / 100, currency, true)} ·{" "}
-          {percent}
+          {r.name} {formatCurrency(r.amount / 100, currency, true)} ({percent})
         </title>
         <rect
           x={x}

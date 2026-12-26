@@ -59,9 +59,10 @@ export function YearReview({ scope }: { scope: string | null }) {
         categoryMap,
         plan,
         tags,
-        new Set(accounts.filter((a) => a.type === "cash").map((a) => a.id))
+        new Set(accounts.filter((a) => a.type === "cash").map((a) => a.id)),
+        primaryCurrency
       ),
-    [months, through, categoryMap, plan, tags, accounts]
+    [months, through, categoryMap, plan, tags, accounts, primaryCurrency]
   );
   const groups = useMemo(() => {
     const map = new Map<number, string>();
@@ -78,7 +79,8 @@ export function YearReview({ scope }: { scope: string | null }) {
             {year} in review
           </h2>
           <p className="text-xs text-muted-foreground">
-            Jan 1 – {formatShortDate(through)} · {primaryCurrency.toUpperCase()}
+            Jan 1 – {formatShortDate(through)}{" "}
+            <span className="ml-2">{primaryCurrency.toUpperCase()}</span>
           </p>
         </div>
         <div className="flex gap-1">
@@ -150,7 +152,7 @@ function Review({
   const { amount, missing, perCheck, samples } = data.estimate;
   const estimated = estimate && amount > 0;
   const invested = data.invested + (estimated ? amount : 0);
-  const payroll = splitPayroll(invested, estimate ? data.weights : new Map());
+  const payroll = estimate ? data.payroll : splitPayroll(invested, new Map());
   const income = data.income + invested;
   const saved = income - spent;
   const adjusted = mode === "Hide" && count > 0;
@@ -245,7 +247,10 @@ function Review({
                 <SheetContent className="overflow-y-auto">
                   <SheetHeader>
                     <SheetTitle>
-                      Investments · {money(invested + data.transferred)}
+                      Investments{" "}
+                      <span className="ml-2 tabular-nums">
+                        {money(invested + data.transferred)}
+                      </span>
                     </SheetTitle>
                   </SheetHeader>
                   <div className="space-y-5 px-6 pb-6">
@@ -272,7 +277,7 @@ function Review({
                       <span>Recorded</span>
                       <strong>{money(data.invested)}</strong>
                     </div>
-                    {amount > 0 ? (
+                    {amount > 0 || data.deferralLimit ? (
                       <>
                         <label className="flex items-center gap-2">
                           <input
@@ -283,15 +288,25 @@ function Review({
                           Include estimates
                           <strong className="ml-auto">{money(amount)}</strong>
                         </label>
-                        <p className="text-xs text-muted-foreground">
-                          {missing} {missing === 1 ? "payday" : "paydays"} ×{" "}
-                          {money(perCheck)} ·{" "}
-                          {samples === 1
-                            ? "1 pay stub"
-                            : samples
-                              ? `Median of ${samples} stubs`
-                              : "Salary plan"}
-                        </p>
+                        {estimate && data.deferralLimit ? (
+                          <p className="text-xs text-muted-foreground">
+                            Traditional and Roth 401(k) estimates share the{" "}
+                            {money(data.deferralLimit)} standard limit for{" "}
+                            {data.monthly[0].key.slice(0, 4)}.
+                          </p>
+                        ) : (
+                          estimate && (
+                            <p className="text-xs text-muted-foreground">
+                              {missing} {missing === 1 ? "payday" : "paydays"} ×{" "}
+                              {money(perCheck)}{" "}
+                              {samples === 1
+                                ? "from one stub"
+                                : samples
+                                  ? `based on the median of ${samples} stubs`
+                                  : "from your salary plan"}
+                            </p>
+                          )
+                        )}
                       </>
                     ) : null}
                     {data.stubOnly > 0 && (
@@ -299,7 +314,7 @@ function Review({
                     )}
                     {data.conflicts.length > 0 && (
                       <p>
-                        Using deposits where stubs differ ·{" "}
+                        Using deposits for{" "}
                         {data.conflicts.map(formatMonthKey).join(", ")}
                       </p>
                     )}
@@ -328,11 +343,14 @@ function Review({
               </Sheet>
               <Sheet>
                 <SheetTrigger render={<Button variant="outline" size="sm" />}>
-                  One-offs{adjusted ? " · Hidden" : count ? ` · ${count}` : ""}
+                  One-offs{adjusted ? " hidden" : count ? ` (${count})` : ""}
                 </SheetTrigger>
                 <SheetContent className="overflow-y-auto data-[side=right]:w-full">
                   <SheetHeader>
-                    <SheetTitle>One-offs · {money(oneOff)}</SheetTitle>
+                    <SheetTitle>
+                      One-offs{" "}
+                      <span className="ml-2 tabular-nums">{money(oneOff)}</span>
+                    </SheetTitle>
                     <SegmentedControl
                       label="One-off spending"
                       options={(["Separate", "Include", "Hide"] as const).map(
@@ -377,7 +395,7 @@ function Review({
               ) : null}
               {adjusted && (
                 <span>
-                  {money(oneOff)} excluded · {money(spent + oneOff)} actual
+                  {money(oneOff)} excluded from {money(spent + oneOff)} in
                   spending
                 </span>
               )}
@@ -395,7 +413,7 @@ function Review({
               href={`/transactions?month=${month.key}`}
               className="text-sm underline underline-offset-4"
             >
-              {formatMonthKey(month.key)} ·{" "}
+              <span className="mr-2">{formatMonthKey(month.key)}</span>
               {money(month.received - month.spent - month.transferred)} ↗
             </Link>
           </div>
@@ -405,7 +423,7 @@ function Review({
               return (
                 <button
                   key={m.key}
-                  title={formatMonthKey(m.key) + " · " + money(net)}
+                  title={formatMonthKey(m.key) + " " + money(net)}
                   aria-label={formatMonthKey(m.key) + " " + money(net)}
                   aria-pressed={m === month}
                   onClick={() => setSelected(m.key)}
@@ -520,7 +538,7 @@ function Purchases({
             <span className="min-w-0 flex-1 truncate">
               {tx.payee || name}
               <span className="block text-xs text-muted-foreground">
-                {formatShortDate(tx.date)} · {name}
+                {formatShortDate(tx.date)} <span className="ml-2">{name}</span>
               </span>
             </span>
             {money(amount)}
