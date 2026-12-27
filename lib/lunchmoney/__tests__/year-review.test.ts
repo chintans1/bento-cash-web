@@ -361,3 +361,48 @@ it("preserves recorded totals even when they exceed the standard estimate limit"
   expect(data.estimate.amount).toBe(0);
   expect(data.payroll.map((r) => r.amount)).toEqual([2450000, 50000]);
 });
+
+it("groups income by category ID and keeps payees available in each breakdown", () => {
+  const income = new Map(categories);
+  income.set(4, {
+    name: "Interest",
+    is_income: true,
+    exclude_from_totals: false,
+  });
+  income.set(5, {
+    name: "Dividends",
+    is_income: true,
+    exclude_from_totals: false,
+  });
+  const data = prepareYear(
+    [
+      [
+        tx(1, -12, 4, { payee: "First Bank" }),
+        tx(2, -9, 4, { payee: "Second Bank" }),
+        tx(3, -10, 5, { payee: "First Bank" }),
+        tx(4, -8, 2, { category_id: null, payee: "Gift" }),
+        tx(5, -6, 2, { category_id: null, payee: "Rebate" }),
+      ],
+    ],
+    "2026-01-31",
+    income,
+    EMPTY_SALARY_PLAN,
+    []
+  );
+  expect(data.income).toBe(4500);
+  expect(summarizeYear(data, "Separate", new Set()).left).toMatchObject([
+    { name: "Interest", amount: 2100, transactions: [{ id: 1 }, { id: 2 }] },
+    {
+      name: "Uncategorized",
+      amount: 1400,
+      transactions: [{ id: 4 }, { id: 5 }],
+    },
+    { name: "Dividends", amount: 1000, transactions: [{ id: 3 }] },
+  ]);
+});
+it("uses the payroll category name even when only pay stubs are available", () => {
+  const result = summarizeYear(year([], [check]), "Separate", new Set());
+  expect(result.left).toMatchObject([
+    { name: "Paycheck", kind: "pay", amount: 10000, transactions: [] },
+  ]);
+});
