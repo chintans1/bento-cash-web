@@ -1,7 +1,7 @@
 import { useViewParams } from "@/hooks/use-view-params";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
 import { useBudgetPlan } from "@/hooks/use-budget-plan";
@@ -30,6 +30,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { openFlowExport } from "./flow-export";
+import { buildBranches } from "./flow-layout";
 import { YearFlow } from "./year-flow";
 
 export function YearReview({ scope }: { scope: string | null }) {
@@ -130,6 +132,7 @@ export function YearReview({ scope }: { scope: string | null }) {
         <Skeleton className="h-96" aria-label="Loading year" />
       ) : (
         <Review
+          through={through}
           key={year}
           data={data}
           groups={groups}
@@ -141,10 +144,12 @@ export function YearReview({ scope }: { scope: string | null }) {
 }
 
 function Review({
+  through,
   data,
   groups,
   currency,
 }: {
+  through: string;
   data: ReturnType<typeof prepareYear>;
   groups: Map<number, string>;
   currency: string;
@@ -163,10 +168,32 @@ function Review({
   const estimated = estimate && amount > 0;
   const invested = data.invested + (estimated ? amount : 0);
   const payroll = estimate ? data.payroll : splitPayroll(invested, new Map());
+  const model = {
+    left,
+    right,
+    invested,
+    payroll,
+    grouped: grouped && groups.size > 0,
+  };
+  const [blocked, setBlocked] = useState(false);
   const income = data.income + invested;
   const saved = income - spent;
   const adjusted = mode === "Hide" && count > 0;
   const rate = income > 0 ? ((saved / income) * 100).toFixed(1) + "%" : null;
+  function exportChart() {
+    const { sources, sections } = buildBranches(model, true);
+    const notes = [
+      estimated
+        ? money(amount) + " estimated payroll contributions"
+        : estimate && invested > 0 && data.weights.size > 0
+          ? "Estimated payroll split"
+          : null,
+      adjusted && money(oneOff) + " in one-offs excluded",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    setBlocked(!openFlowExport(sources, sections, currency, through, notes));
+  }
   const peak = monthly.reduce((a, b) => (a.spent >= b.spent ? a : b));
   const best = monthly.reduce((a, b) =>
     a.received - a.spent - a.transferred >= b.received - b.spent - b.transferred
@@ -248,7 +275,7 @@ function Review({
                 }
               />
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Sheet>
                 <SheetTrigger render={<Button variant="outline" size="sm" />}>
                   Investments
@@ -384,21 +411,34 @@ function Review({
                   />
                 </SheetContent>
               </Sheet>
+              {(left.length > 0 || invested > 0) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label="Open full chart in a new tab to export"
+                  onClick={exportChart}
+                >
+                  <ExternalLink aria-hidden />
+                  Export
+                </Button>
+              )}
             </div>
           </div>
+          {blocked && (
+            <p role="alert" className="text-sm text-negative">
+              Allow pop-ups to open the full chart.
+            </p>
+          )}
           {left.length || invested ? (
             <YearFlow
+              model={model}
+              estimated={estimated ? amount : 0}
               cash={{
                 income: data.income,
                 spent,
                 transferred: data.transferred,
               }}
               stubOnly={data.stubOnly}
-              left={left}
-              right={right}
-              grouped={grouped && groups.size > 0}
-              invested={invested}
-              payroll={payroll}
               currency={currency}
             />
           ) : null}
