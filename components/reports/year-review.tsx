@@ -165,34 +165,152 @@ function Review({
   );
   const money = (n: number) => formatCurrency(n / 100, currency, true);
   const { amount, missing, perCheck, samples } = data.estimate;
+  const hasGross =
+    data.gross.taxes.length > 0 ||
+    data.gross.benefits.length > 0 ||
+    data.gross.employerMatch.amount > 0;
+  const showGross = hasGross && params.get("basis") !== "net";
   const estimated = estimate && amount > 0;
   const invested = data.invested + (estimated ? amount : 0);
   const payroll = estimate ? data.payroll : splitPayroll(invested, new Map());
+  const taxes = showGross
+    ? estimate
+      ? data.gross.taxes
+      : data.gross.recordedTaxes
+    : [];
+  const benefits = showGross
+    ? estimate
+      ? data.gross.benefits
+      : data.gross.recordedBenefits
+    : [];
+  const employerMatch =
+    showGross && estimate ? data.gross.employerMatch.amount : 0;
+  const taxTotal = taxes.reduce((n, r) => n + r.amount, 0);
+  const benefitTotal = benefits.reduce((n, r) => n + r.amount, 0);
+  const sheetTaxes = estimate ? data.gross.taxes : data.gross.recordedTaxes;
+  const sheetBenefits = estimate
+    ? data.gross.benefits
+    : data.gross.recordedBenefits;
+  const sheetTaxTotal = sheetTaxes.reduce((n, r) => n + r.amount, 0);
+  const sheetBenefitTotal = sheetBenefits.reduce((n, r) => n + r.amount, 0);
+  const sheetMatch = estimate ? data.gross.employerMatch.amount : 0;
+  const recordedTaxTotal = data.gross.recordedTaxes.reduce(
+    (n, r) => n + r.amount,
+    0
+  );
+  const recordedBenefitTotal = data.gross.recordedBenefits.reduce(
+    (n, r) => n + r.amount,
+    0
+  );
+  const hasAnyEstimate =
+    amount > 0 ||
+    data.gross.estimatedTaxTotal > 0 ||
+    data.gross.estimatedBenefitTotal > 0 ||
+    data.gross.employerMatch.amount > 0;
+  const estimatedGrossDeductions =
+    (showGross
+      ? data.gross.estimatedTaxTotal +
+        data.gross.estimatedBenefitTotal +
+        data.gross.employerMatch.amount
+      : 0) + amount;
+  const hasActiveEstimate = estimate && estimatedGrossDeductions > 0;
   const model = {
     left,
     right,
     invested,
     payroll,
+    taxes,
+    benefits,
+    employerMatch,
     grouped: grouped && groups.size > 0,
   };
   const [blocked, setBlocked] = useState(false);
-  const income = data.income + invested;
-  const saved = income - spent;
+  const income =
+    data.income + invested + taxTotal + benefitTotal + employerMatch;
+  const saved = data.income - spent + invested + employerMatch;
   const adjusted = mode === "Hide" && count > 0;
   const rate = income > 0 ? ((saved / income) * 100).toFixed(1) + "%" : null;
+  const taxRate =
+    income > 0 && taxTotal > 0
+      ? ((taxTotal / income) * 100).toFixed(1) + "%"
+      : null;
+  const kpis = showGross
+    ? [
+        {
+          label: "Gross income",
+          value: money(income),
+          tone: "text-positive",
+          exportTone: "var(--positive)",
+        },
+        {
+          label: taxRate ? `Taxes (${taxRate})` : "Taxes",
+          value: money(taxTotal),
+          tone: "text-muted-foreground",
+          exportTone: "var(--investment-other)",
+        },
+        {
+          label: adjusted ? "Adjusted spending" : "Spending",
+          value: money(spent),
+          tone: "text-series-1",
+          exportTone: "var(--series-1)",
+        },
+        {
+          label: adjusted ? "Adjusted savings" : "Savings",
+          value: money(saved),
+          tone: saved < 0 ? "text-negative" : undefined,
+          exportTone: saved < 0 ? "var(--negative)" : undefined,
+        },
+        { label: "Savings rate", value: rate ?? "—" },
+      ]
+    : [
+        {
+          label: "Income",
+          value: money(income),
+          tone: "text-positive",
+          exportTone: "var(--positive)",
+        },
+        {
+          label: adjusted ? "Adjusted spending" : "Spending",
+          value: money(spent),
+          tone: "text-series-1",
+          exportTone: "var(--series-1)",
+        },
+        {
+          label: adjusted ? "Adjusted savings" : "Savings",
+          value: money(saved),
+          tone: saved < 0 ? "text-negative" : undefined,
+          exportTone: saved < 0 ? "var(--negative)" : undefined,
+        },
+        { label: "Savings rate", value: rate ?? "—" },
+      ];
   function exportChart() {
     const { sources, sections } = buildBranches(model, true);
     const notes = [
-      estimated
-        ? money(amount) + " estimated payroll contributions"
-        : estimate && invested > 0 && data.weights.size > 0
-          ? "Estimated payroll split"
-          : null,
+      showGross && hasActiveEstimate
+        ? "Includes estimated payroll deductions and match"
+        : estimated
+          ? money(amount) + " estimated payroll contributions"
+          : estimate && invested > 0 && data.weights.size > 0
+            ? "Estimated payroll split"
+            : null,
       adjusted && money(oneOff) + " in one-offs excluded",
     ]
       .filter(Boolean)
       .join(" · ");
-    setBlocked(!openFlowExport(sources, sections, currency, through, notes));
+    setBlocked(
+      !openFlowExport(
+        sources,
+        sections,
+        currency,
+        through,
+        notes,
+        kpis.map(({ label, value, exportTone }) => ({
+          label,
+          value,
+          tone: exportTone,
+        }))
+      )
+    );
   }
   const peak = monthly.reduce((a, b) => (a.spent >= b.spent ? a : b));
   const best = monthly.reduce((a, b) =>
@@ -218,20 +336,14 @@ function Review({
     );
   return (
     <>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @2xl/main:grid-cols-4">
-        {[
-          { label: "Income", value: money(income), tone: "text-positive" },
-          {
-            label: adjusted ? "Adjusted spending" : "Spending",
-            value: money(spent),
-            tone: "text-series-1",
-          },
-          {
-            label: adjusted ? "Adjusted savings" : "Savings",
-            value: money(saved),
-          },
-          { label: "Savings rate", value: rate ?? "—" },
-        ].map(({ label, value, tone }) => (
+      <dl
+        className={
+          showGross
+            ? "grid grid-cols-2 gap-x-4 gap-y-3 @2xl/main:grid-cols-5"
+            : "grid grid-cols-2 gap-x-4 gap-y-3 @2xl/main:grid-cols-4"
+        }
+      >
+        {kpis.map(({ label, value, tone }) => (
           <div key={label} className="flex min-w-0 flex-col gap-1">
             <dt className="text-xs font-medium text-muted-foreground">
               {label}
@@ -251,6 +363,19 @@ function Review({
               Cash flow
             </h3>
 
+            {hasGross && (
+              <SegmentedControl
+                label="Income basis"
+                options={[
+                  { value: "gross", label: "Gross" },
+                  { value: "net", label: "Take-home" },
+                ]}
+                value={showGross ? "gross" : "net"}
+                onChange={(v) =>
+                  replace({ basis: v === "gross" ? null : "net" })
+                }
+              />
+            )}
             {groups.size > 0 && (
               <SegmentedControl
                 label="Spending by"
@@ -278,23 +403,30 @@ function Review({
             <div className="flex flex-wrap items-center gap-2">
               <Sheet>
                 <SheetTrigger render={<Button variant="outline" size="sm" />}>
-                  Investments
-                  {estimated && (
+                  {hasGross ? "Payroll" : "Investments"}
+                  {hasActiveEstimate && (
                     <span className="text-xs text-muted-foreground">Est.</span>
                   )}
                 </SheetTrigger>
                 <SheetContent className="overflow-y-auto">
                   <SheetHeader>
                     <SheetTitle>
-                      Investments{" "}
+                      {hasGross ? "Payroll & investments" : "Investments"}{" "}
                       <span className="ml-2 tabular-nums">
-                        {money(invested + data.transferred)}
+                        {money(
+                          invested +
+                            sheetMatch +
+                            data.transferred +
+                            (hasGross ? sheetTaxTotal + sheetBenefitTotal : 0)
+                        )}
                       </span>
                     </SheetTitle>
                   </SheetHeader>
                   <div className="space-y-5 px-6 pb-6">
                     <div className="space-y-2">
-                      <h4 className="font-semibold">From paychecks</h4>
+                      <h4 className="font-semibold">
+                        Investments from paychecks
+                      </h4>
                       {payroll.map((row) => (
                         <div
                           key={row.name}
@@ -304,6 +436,12 @@ function Review({
                           <strong>{money(row.amount)}</strong>
                         </div>
                       ))}
+                      {sheetMatch > 0 && (
+                        <div className="flex justify-between gap-2">
+                          <span>Employer match</span>
+                          <strong>{money(sheetMatch)}</strong>
+                        </div>
+                      )}
                       {estimate &&
                         payroll.length > 0 &&
                         data.weights.size > 0 && (
@@ -312,11 +450,60 @@ function Review({
                           </p>
                         )}
                     </div>
-                    <div className="flex justify-between">
-                      <span>Recorded</span>
-                      <strong>{money(data.invested)}</strong>
+                    {hasGross && (
+                      <div className="space-y-3 border-t pt-4">
+                        {sheetTaxes.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex justify-between gap-2">
+                              <h4 className="font-semibold">Taxes</h4>
+                              <strong>{money(sheetTaxTotal)}</strong>
+                            </div>
+                            {sheetTaxes.map((row) => (
+                              <div
+                                key={row.name}
+                                className="flex justify-between gap-2 text-sm text-muted-foreground"
+                              >
+                                <span>{row.name}</span>
+                                <span className="tabular-nums">
+                                  {money(row.amount)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {sheetBenefits.length > 0 && (
+                          <div className="space-y-2">
+                            <div className="flex justify-between gap-2">
+                              <h4 className="font-semibold">Benefits</h4>
+                              <strong>{money(sheetBenefitTotal)}</strong>
+                            </div>
+                            {sheetBenefits.map((row) => (
+                              <div
+                                key={row.name}
+                                className="flex justify-between gap-2 text-sm text-muted-foreground"
+                              >
+                                <span>{row.name}</span>
+                                <span className="tabular-nums">
+                                  {money(row.amount)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div className="flex justify-between border-t pt-4">
+                      <span>Recorded from stubs</span>
+                      <strong>
+                        {money(
+                          data.invested +
+                            (hasGross
+                              ? recordedTaxTotal + recordedBenefitTotal
+                              : 0)
+                        )}
+                      </strong>
                     </div>
-                    {amount > 0 || data.deferralLimit ? (
+                    {hasAnyEstimate || data.deferralLimit ? (
                       <>
                         <label className="flex items-center gap-2">
                           <input
@@ -325,7 +512,16 @@ function Review({
                             onChange={(e) => setEstimate(e.target.checked)}
                           />
                           Include estimates
-                          <strong className="ml-auto">{money(amount)}</strong>
+                          <strong className="ml-auto">
+                            {money(
+                              amount +
+                                (hasGross
+                                  ? data.gross.estimatedTaxTotal +
+                                    data.gross.estimatedBenefitTotal +
+                                    data.gross.employerMatch.amount
+                                  : 0)
+                            )}
+                          </strong>
                         </label>
                         {estimate && data.deferralLimit ? (
                           <p className="text-xs text-muted-foreground">
@@ -334,17 +530,31 @@ function Review({
                             {data.monthly[0].key.slice(0, 4)}.
                           </p>
                         ) : (
-                          estimate && (
+                          estimate &&
+                          missing > 0 && (
                             <p className="text-xs text-muted-foreground">
-                              {missing} {missing === 1 ? "payday" : "paydays"} ×{" "}
-                              {money(perCheck)}{" "}
+                              {missing} {missing === 1 ? "payday" : "paydays"}{" "}
                               {samples === 1
-                                ? "from one stub"
+                                ? "estimated from one stub"
                                 : samples
-                                  ? `based on the median of ${samples} stubs`
-                                  : "from your salary plan"}
+                                  ? `estimated from the median of ${samples} stubs`
+                                  : "estimated from your salary plan"}
+                              {perCheck > 0
+                                ? ` (${money(perCheck)}/payday invested)`
+                                : ""}
                             </p>
                           )
+                        )}
+                        {estimate && data.gross.employerMatch.amount > 0 && (
+                          <p className="text-xs text-muted-foreground">
+                            Employer match:{" "}
+                            {money(data.gross.employerMatch.perCheck)} ×{" "}
+                            {data.gross.employerMatch.checks}{" "}
+                            {data.gross.employerMatch.checks === 1
+                              ? "payday"
+                              : "paydays"}
+                            .
+                          </p>
                         )}
                       </>
                     ) : null}
@@ -411,7 +621,11 @@ function Review({
                   />
                 </SheetContent>
               </Sheet>
-              {(left.length > 0 || invested > 0) && (
+              {(left.length > 0 ||
+                invested > 0 ||
+                taxTotal > 0 ||
+                benefitTotal > 0 ||
+                employerMatch > 0) && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -429,7 +643,11 @@ function Review({
               Allow pop-ups to open the full chart.
             </p>
           )}
-          {left.length || invested ? (
+          {left.length ||
+          invested ||
+          taxTotal ||
+          benefitTotal ||
+          employerMatch ? (
             <YearFlow
               model={model}
               estimated={estimated ? amount : 0}
@@ -439,14 +657,29 @@ function Review({
                 transferred: data.transferred,
               }}
               stubOnly={data.stubOnly}
+              payroll={
+                showGross
+                  ? {
+                      taxes: taxTotal,
+                      benefits: benefitTotal,
+                      matchPerCheck: data.gross.employerMatch.perCheck,
+                      matchChecks: data.gross.employerMatch.checks,
+                    }
+                  : undefined
+              }
               currency={currency}
             />
           ) : null}
-          {(estimated ||
+          {(hasActiveEstimate ||
             adjusted ||
             (estimate && invested > 0 && data.weights.size > 0)) && (
             <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-              {estimated ? (
+              {showGross && hasActiveEstimate ? (
+                <span>
+                  Includes estimated payroll deductions
+                  {employerMatch > 0 ? " and employer match" : ""}
+                </span>
+              ) : estimated ? (
                 <span>{money(amount)} estimated payroll contributions</span>
               ) : estimate && invested > 0 && data.weights.size > 0 ? (
                 <span>Estimated payroll split</span>
