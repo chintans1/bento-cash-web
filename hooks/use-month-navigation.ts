@@ -28,6 +28,8 @@ export function useMonthNavigation(allowFuture = false) {
   const navigate = useCallback(
     (next: { year: number; month: number }) => {
       const params = new URLSearchParams(searchParams.toString());
+      if (pathname === "/transactions") params.delete("pages");
+      if (pathname === "/recurring") params.delete("date");
       params.set("month", monthKeyOf(next.year, next.month));
       startTransition(() =>
         router.push(`${pathname}?${params}`, { scroll: false })

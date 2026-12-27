@@ -12,7 +12,8 @@ import {
   computeInvestable,
   type InvestableState,
 } from "@/lib/accounts/investable";
-import { groupAccounts, type AccountGrouping } from "@/lib/accounts/groups";
+import { useViewParams } from "@/hooks/use-view-params";
+import { groupAccounts } from "@/lib/accounts/groups";
 import { InvestableCashCard } from "@/components/accounts/investable-cash-card";
 import { AccountSection } from "@/components/accounts/account-section";
 import { AccountRow } from "@/components/accounts/account-row";
@@ -72,7 +73,9 @@ export default function AccountsPage() {
   const { months: floorMonths } = useInvestableMonths();
   const history = useTransactionHistory(SPEND_LOOKBACK_MONTHS, dataScopeKey);
   const netWorthHistory = useBalanceHistory(dataScopeKey);
-  const [grouping, setGrouping] = useState<AccountGrouping>("type");
+  const { params, replace } = useViewParams();
+  const grouping =
+    params.get("group") === "institution" ? "institution" : "type";
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -205,7 +208,9 @@ export default function AccountsPage() {
                     { value: "institution", label: "By institution" },
                   ]}
                   value={grouping}
-                  onChange={setGrouping}
+                  onChange={(value) =>
+                    replace({ group: value === "institution" ? value : null })
+                  }
                 />
                 <SearchField
                   label="Search accounts"

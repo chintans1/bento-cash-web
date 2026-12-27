@@ -1,7 +1,8 @@
 "use client";
 
 import { formatFullMonthKey } from "@/lib/date-utils";
-import { useId, useMemo, useState } from "react";
+import { useViewParams } from "@/hooks/use-view-params";
+import { useId, useMemo } from "react";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, XAxis, YAxis } from "recharts";
 import type { NormalizedAccount } from "@/lib/accounts/normalize";
@@ -67,6 +68,17 @@ export const HISTORY_RANGES = [
   { value: 12, label: "1Y" },
   { value: 0, label: "All" },
 ];
+
+export function useHistoryRange() {
+  const { params, replace } = useViewParams();
+  const range =
+    HISTORY_RANGES.find((item) => String(item.value) === params.get("history"))
+      ?.value ?? 12;
+  function setRange(value: number) {
+    replace({ history: value === 12 ? null : String(value) });
+  }
+  return { range, setRange };
+}
 
 const CHART_CONFIG = {};
 
@@ -198,8 +210,10 @@ export function NetWorthPerformanceCard({
   compact?: boolean;
 }) {
   const monthLabel = compact ? compactMonthLabel : formatFullMonthKey;
-  const [group, setGroup] = useState<AccountGroup>("all");
-  const [localRange, setRange] = useState(12);
+  const { params, replace } = useViewParams();
+  const group =
+    GROUPS.find((item) => item.value === params.get("balance"))?.value ?? "all";
+  const { range: localRange, setRange } = useHistoryRange();
   const range = reportRange ?? localRange;
 
   const chart = useMemo(() => {
@@ -240,7 +254,9 @@ export function NetWorthPerformanceCard({
         <Select
           items={GROUPS}
           value={group}
-          onValueChange={(value) => value && setGroup(value)}
+          onValueChange={(value) =>
+            value && replace({ balance: value === "all" ? null : value })
+          }
         >
           <SelectTrigger
             aria-label="Account group"

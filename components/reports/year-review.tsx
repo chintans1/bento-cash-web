@@ -1,3 +1,4 @@
+import { useViewParams } from "@/hooks/use-view-params";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -34,7 +35,15 @@ import { YearFlow } from "./year-flow";
 export function YearReview({ scope }: { scope: string | null }) {
   const today = new Date();
   const current = today.getFullYear();
-  const [year, setYear] = useState(current);
+  const { params, replace } = useViewParams();
+  const requested = Number(params.get("year"));
+  const year =
+    Number.isInteger(requested) && requested >= 1900 && requested <= current
+      ? requested
+      : current;
+  function setYear(value: number) {
+    replace({ year: value === current ? null : String(value) });
+  }
   const [attempt, setAttempt] = useState(0);
   const count = year === current ? today.getMonth() + 1 : 12;
   const through =

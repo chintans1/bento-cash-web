@@ -28,7 +28,7 @@ import {
 } from "@/components/transactions/transaction-toolbar";
 import { usePayeeSuggestions } from "@/hooks/use-payee-suggestions";
 import { formatCurrency, formatShortDate } from "@/lib/format";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useViewParams } from "@/hooks/use-view-params";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
 import { useMonthTransactions } from "@/hooks/use-month-transactions";
@@ -105,8 +105,7 @@ function TransactionsPage() {
     loading: appLoading,
     error: appError,
   } = useAppData();
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const { params: searchParams, replace } = useViewParams();
   const {
     year: selectedYear,
     month: selectedMonth,
@@ -167,28 +166,32 @@ function TransactionsPage() {
     accountParam && /^(cash|(manual|plaid)-\d+)$/.test(accountParam)
       ? accountParam
       : null;
-  const [sortKey, setSortKey] = useState<SortKey>("date");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
-  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("all");
+  const sort = searchParams.get("sort");
+  const sortKey: SortKey =
+    sort === "amount" || sort === "payee" ? sort : "date";
+  const sortDir: SortDir = searchParams.get("order") === "asc" ? "asc" : "desc";
+  const review = searchParams.get("review");
+  const reviewFilter: ReviewFilter =
+    review === "pending" || review === "unreviewed" || review === "attention"
+      ? review
+      : "all";
   const monthKey = JSON.stringify([dataScopeKey, selectedYear, selectedMonth]);
-  const listScope = JSON.stringify([
-    monthKey,
-    query,
-    filterCatId,
-    filterAccountId,
-    payeeParam,
-    directionParam,
-    throughDate,
-    reviewFilter,
-    sortKey,
-    sortDir,
-  ]);
-  const [listPage, setListPage] = useState({
-    scope: listScope,
-    limit: TRANSACTIONS_PER_PAGE,
-  });
-  const visibleLimit =
-    listPage.scope === listScope ? listPage.limit : TRANSACTIONS_PER_PAGE;
+  const requestedPages = Number(searchParams.get("pages"));
+  const pages =
+    Number.isSafeInteger(requestedPages) &&
+    requestedPages > 0 &&
+    requestedPages <= Math.ceil(transactions.length / TRANSACTIONS_PER_PAGE)
+      ? requestedPages
+      : 1;
+  const visibleLimit = pages * TRANSACTIONS_PER_PAGE;
+
+  function changeList(changes: Record<string, string | null>) {
+    replace({ ...changes, pages: null });
+  }
+  function changeQuery(value: string) {
+    setQuery(value);
+    if (searchParams.has("pages")) changeList({});
+  }
   const [selection, setSelection] = useState<{
     month: string;
     ids: Set<number>;
@@ -196,7 +199,7 @@ function TransactionsPage() {
   const selectedIds =
     selection.month === monthKey ? selection.ids : NO_SELECTION;
   const [bulkEditMonth, setBulkEditMonth] = useState<string>();
-  const requestedTransaction = useDashboardSelection("transaction");
+  const requestedTransaction = useDashboardSelection();
   const [editing, setEditing] = useState<{
     month: string;
     id: number;
@@ -415,12 +418,15 @@ function TransactionsPage() {
     [hasFilters, filtered, categoryMap]
   );
 
+  function changeSort(key: SortKey, dir: SortDir) {
+    changeList({
+      sort: key === "date" ? null : key,
+      order: dir === "asc" ? dir : null,
+    });
+  }
+
   function toggleSort(key: SortKey) {
-    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    else {
-      setSortKey(key);
-      setSortDir("desc");
-    }
+    changeSort(key, sortKey === key && sortDir === "desc" ? "asc" : "desc");
   }
 
   const handleCategoryChange = useCallback(
@@ -478,29 +484,12 @@ function TransactionsPage() {
     [update]
   );
 
-  function setListFilters(
-    filters: Partial<Record<"category" | "account", string | null>>
-  ) {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const [key, value] of Object.entries(filters)) {
-      if (value === null) params.delete(key);
-      else params.set(key, value);
-    }
-    router.replace(params.size ? `/transactions?${params}` : "/transactions", {
-      scroll: false,
-    });
-  }
-
   function setCategoryFilter(id: number | null) {
-    setListFilters({ category: id?.toString() ?? null });
+    changeList({ category: id?.toString() ?? null });
   }
 
   function clearReportFilter() {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("payee");
-    params.delete("direction");
-    params.delete("through");
-    router.replace(`/transactions?${params}`, { scroll: false });
+    changeList({ payee: null, direction: null, through: null });
   }
 
   const handleOpen = useCallback(
@@ -597,12 +586,14 @@ function TransactionsPage() {
               if (directionParam === "pending-spending")
                 return clearReportFilter();
               setQuery("");
-              setReviewFilter("all");
-              const params = new URLSearchParams(searchParams.toString());
-              for (const key of ["payee", "account", "through", "category"])
-                params.delete(key);
-              params.set("direction", "pending-spending");
-              router.replace(`/transactions?${params}`, { scroll: false });
+              changeList({
+                review: null,
+                payee: null,
+                account: null,
+                through: null,
+                category: null,
+                direction: "pending-spending",
+              });
             }}
             selectedCategoryId={filterCatId}
             onCategorySelect={(id) => {
@@ -611,8 +602,7 @@ function TransactionsPage() {
                 return;
               }
               setQuery("");
-              setReviewFilter("all");
-              setCategoryFilter(id);
+              changeList({ review: null, category: String(id) });
             }}
           />
         </PageSidebar>
@@ -626,21 +616,20 @@ function TransactionsPage() {
             totalCount={transactions.length}
             counts={counts}
             reviewFilter={reviewFilter}
-            onReviewFilterChange={setReviewFilter}
+            onReviewFilterChange={(value) =>
+              changeList({ review: value === "all" ? null : value })
+            }
             query={query}
-            onQueryChange={setQuery}
+            onQueryChange={changeQuery}
             categoryId={filterCatId}
             accountId={filterAccountId}
             categories={filterCategories}
             accounts={accountOptions}
             onCategoryChange={setCategoryFilter}
-            onAccountChange={(id) => setListFilters({ account: id })}
+            onAccountChange={(id) => changeList({ account: id })}
             sortKey={sortKey}
             sortDir={sortDir}
-            onSortChange={(key, dir) => {
-              setSortKey(key);
-              setSortDir(dir);
-            }}
+            onSortChange={changeSort}
           />
 
           {(payeeParam !== null ||
@@ -722,6 +711,11 @@ function TransactionsPage() {
             </button>
             <button
               className="hidden min-h-8 pl-10 text-left hover:text-foreground @xl/ledger:block"
+              aria-label={
+                sortKey === "payee"
+                  ? `Sort by description, currently ${sortDir === "asc" ? "ascending" : "descending"}`
+                  : "Sort by description"
+              }
               onClick={() => toggleSort("payee")}
             >
               Description{" "}
@@ -731,12 +725,22 @@ function TransactionsPage() {
             <span className="hidden pl-2 @xl/ledger:block">Category</span>
             <button
               className="hidden min-h-8 text-center hover:text-foreground @xl/ledger:block"
+              aria-label={
+                sortKey === "date"
+                  ? `Sort by date, currently ${sortDir === "asc" ? "ascending" : "descending"}`
+                  : "Sort by date"
+              }
               onClick={() => toggleSort("date")}
             >
               Date <SortIcon active={sortKey === "date"} dir={sortDir} />
             </button>
             <button
               className="hidden min-h-8 text-right hover:text-foreground @xl/ledger:block"
+              aria-label={
+                sortKey === "amount"
+                  ? `Sort by amount, currently ${sortDir === "asc" ? "ascending" : "descending"}`
+                  : "Sort by amount"
+              }
               onClick={() => toggleSort("amount")}
             >
               Amount <SortIcon active={sortKey === "amount"} dir={sortDir} />
@@ -755,29 +759,28 @@ function TransactionsPage() {
                 {transactions.length === 0
                   ? "No transactions this month"
                   : reviewFilter === "unreviewed" && counts.unreviewed === 0
-                    ? "You’re all caught up"
+                    ? "No transactions need review"
                     : "No matching transactions"}
               </p>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {transactions.length === 0
-                  ? "Choose another month to review your activity."
-                  : reviewFilter === "unreviewed" && counts.unreviewed === 0
-                    ? "Every eligible transaction this month has been reviewed."
-                    : "Try a different search or clear your filters."}
-              </p>
+              {transactions.length === 0 && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Choose another month to review your activity.
+                </p>
+              )}
               {hasFilters && (
                 <Button
                   variant="outline"
                   className="mt-4 h-10"
                   onClick={() => {
                     setQuery("");
-                    setReviewFilter("all");
-                    router.replace(
-                      `/transactions?month=${selectedYear}-${String(selectedMonth).padStart(2, "0")}`,
-                      {
-                        scroll: false,
-                      }
-                    );
+                    changeList({
+                      review: null,
+                      category: null,
+                      account: null,
+                      payee: null,
+                      direction: null,
+                      through: null,
+                    });
                   }}
                 >
                   Clear filters
@@ -847,10 +850,7 @@ function TransactionsPage() {
                         id: filtered[visibleLimit].id,
                         target: "details",
                       };
-                      setListPage({
-                        scope: listScope,
-                        limit: visibleLimit + TRANSACTIONS_PER_PAGE,
-                      });
+                      replace({ pages: String(pages + 1) });
                     }}
                   >
                     Show more

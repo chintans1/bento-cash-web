@@ -3,7 +3,7 @@
 import { YearReview } from "@/components/reports/year-review";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useViewParams } from "@/hooks/use-view-params";
 import { ArrowUpRight } from "lucide-react";
 import { MonthSelector } from "@/components/month-selector";
 import { NetWorthPerformanceCard } from "@/components/accounts/net-worth-performance-card";
@@ -126,7 +126,7 @@ function MonthlyDetails({
   const money = (value: number) => formatCurrency(value, currency, true);
   return (
     <div className="overflow-x-auto">
-      <ul className="divide-y sm:hidden">
+      <ul className="divide-y @2xl/main:hidden">
         {months.toReversed().map((m) => (
           <li key={m.key}>
             <Link
@@ -155,7 +155,7 @@ function MonthlyDetails({
           </li>
         ))}
       </ul>
-      <table className="hidden w-full text-left whitespace-nowrap tabular-nums sm:table">
+      <table className="hidden w-full text-left whitespace-nowrap tabular-nums @2xl/main:table">
         <thead className="text-muted-foreground">
           <tr>
             <th scope="col" className="py-2 pr-3 font-medium">
@@ -174,7 +174,18 @@ function MonthlyDetails({
         </thead>
         <tbody className="divide-y divide-border border-t border-border">
           {months.toReversed().map((month) => (
-            <tr key={month.key}>
+            <tr
+              key={month.key}
+              className="cursor-pointer focus-within:bg-muted/50 hover:bg-muted/50"
+              onClick={(event) => {
+                if (
+                  (event.target as Element).closest("a") ||
+                  window.getSelection()?.isCollapsed === false
+                )
+                  return;
+                event.currentTarget.querySelector("a")?.click();
+              }}
+            >
               <th scope="row" className="py-3 pr-3 font-medium">
                 <Link
                   href={`/transactions?month=${month.key}`}
@@ -248,8 +259,7 @@ export default function ReportsPage() {
 function ReportsWorkspace({ scope }: { scope: string | null }) {
   const { categoryMap, catGroups, primaryCurrency, loading, error } =
     useAppData();
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  const { params: searchParams, replace } = useViewParams();
   const active: Report =
     searchParams.get("report") === "pace"
       ? "pace"
@@ -272,16 +282,14 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
     key: "report" | "range" | "group" | "baseline",
     value: string
   ) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (
-      key === "report" &&
+    replace({
+      ...(key === "report" &&
       value !== "net-worth" &&
-      params.get("range") === "all"
-    ) {
-      params.delete("range");
-    }
-    params.set(key, value);
-    router.replace(`/reports?${params}`, { scroll: false });
+      searchParams.get("range") === "all"
+        ? { range: null }
+        : {}),
+      [key]: value,
+    });
   }
   const paceActive = active === "pace";
   const planActive = active === "plan";
@@ -303,9 +311,19 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
     annual || planActive || wealthActive ? null : scope,
     attempt
   );
-  const [budgetPeriod, setBudgetPeriod] = useState(() =>
-    prevMonthOf(year, month)
-  );
+  const planMonth = searchParams.get("planMonth");
+  const budgetPeriod =
+    planMonth &&
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(planMonth) &&
+    planMonth <= monthKeyOf(year, month)
+      ? {
+          year: Number(planMonth.slice(0, 4)),
+          month: Number(planMonth.slice(5)),
+        }
+      : prevMonthOf(year, month);
+  function setBudgetPeriod(next: { year: number; month: number }) {
+    replace({ planMonth: monthKeyOf(next.year, next.month) });
+  }
   const currentMonth = useMonthTransactions(
     year,
     month,

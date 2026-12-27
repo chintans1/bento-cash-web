@@ -17,6 +17,8 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
     // A connection switch remounts page-level data hooks. No prior account's
     // transient state can remain visible while the next account loads.
     <main
+      id="main-content"
+      tabIndex={-1}
       key={dataScopeKey ?? "signed-out"}
       className={cn(
         "@container/main min-w-0 flex-1",

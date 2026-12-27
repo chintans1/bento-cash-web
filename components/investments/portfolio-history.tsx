@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useViewParams } from "@/hooks/use-view-params";
+import { useMemo } from "react";
 import {
   ChangeValue,
   HISTORY_RANGES,
@@ -46,7 +47,8 @@ export function PortfolioHistory({
   error: string | null;
   primaryCurrency: string;
 }) {
-  const [selection, setSelection] = useState("stacked");
+  const { params, replace } = useViewParams();
+  const selection = params.get("balance") ?? "stacked";
   const selected = groups.find((g) => g.id === selection);
   const bucket = INVESTMENT_GROUPS.find((g) => g.id === selected?.id);
   const group = bucket?.id ?? "investments";
@@ -104,7 +106,9 @@ export function PortfolioHistory({
           <Select
             items={options}
             value={stacked ? "stacked" : group}
-            onValueChange={(v) => v && setSelection(v)}
+            onValueChange={(v) =>
+              v && replace({ balance: v === "stacked" ? null : v })
+            }
           >
             <SelectTrigger
               size="sm"

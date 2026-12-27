@@ -43,7 +43,7 @@ export function SearchField({
         }}
         className={cn(
           compactFieldStyles,
-          "pr-8 pl-8 text-xs md:text-xs [&::-webkit-search-cancel-button]:appearance-none"
+          "pr-8 pl-8 text-base md:text-xs [&::-webkit-search-cancel-button]:appearance-none"
         )}
       />
       {value ? (

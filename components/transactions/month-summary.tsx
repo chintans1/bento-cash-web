@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { cn } from "@/lib/utils";
+import { useId, useMemo, useState } from "react";
 import { formatCurrency } from "@/lib/format";
 import { ChevronDown, Clock3 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -126,6 +127,19 @@ export function MonthSummary({
     [transactions, categoryMap]
   );
   const net = income - spend;
+  const detailsId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [visible, setVisible] = useState(false);
+
+  // Let the container query decide when the comparison needs prior-month data.
+  function loadWhenVisible(element: HTMLDivElement | null) {
+    if (!element || visible) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setVisible(true);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }
 
   const breakdown = (
     <>
@@ -197,34 +211,46 @@ export function MonthSummary({
                     </button>
                   </div>
                 )}
-                <SpendingComparison
-                  key={comparisonKey}
-                  year={year}
-                  month={month}
-                  transactions={transactions}
-                  categoryMap={categoryMap}
-                  primaryCurrency={primaryCurrency}
-                  monthlySpend={spend}
-                  spendingCategories={spendingCategories}
-                  selectedCategoryId={selectedCategoryId}
-                  onCategorySelect={onCategorySelect}
-                />
               </>
             }
           />
-          <div className="hidden pb-3 @page-sidebar/main:block">
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            onClick={() => setExpanded(!expanded)}
+            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg text-left text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @page-sidebar/main:hidden"
+          >
+            Income and spending breakdown
+            <ChevronDown
+              aria-hidden
+              className={cn("size-4", expanded && "rotate-180")}
+            />
+          </button>
+          <div
+            id={detailsId}
+            ref={loadWhenVisible}
+            className={cn(
+              "pb-3",
+              !expanded && "hidden @page-sidebar/main:block"
+            )}
+          >
+            {visible && (
+              <SpendingComparison
+                key={comparisonKey}
+                year={year}
+                month={month}
+                transactions={transactions}
+                categoryMap={categoryMap}
+                primaryCurrency={primaryCurrency}
+                monthlySpend={spend}
+                spendingCategories={spendingCategories}
+                selectedCategoryId={selectedCategoryId}
+                onCategorySelect={onCategorySelect}
+              />
+            )}
             {breakdown}
           </div>
-          <details className="group/breakdown @page-sidebar/main:hidden">
-            <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-xs font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-              Income and spending breakdown
-              <ChevronDown
-                aria-hidden="true"
-                className="size-4 transition-transform group-open/breakdown:rotate-180"
-              />
-            </summary>
-            {breakdown}
-          </details>
         </>
       )}
     </SummaryCard>
