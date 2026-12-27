@@ -248,6 +248,8 @@ it("moves only tagged cash debits into savings, including excluded transfers", (
     { kind: "surplus", amount: 37000 },
     { kind: "transfer", name: "Roth IRA", amount: 13000 },
   ]);
+  expect(result.left[0].transactions?.map((t) => t.id)).toEqual([1]);
+  expect(result.right[1].transactions?.map((t) => t.id)).toEqual([2, 4]);
   expect(result.monthly[0].transferred).toBe(13000);
 });
 it("only credits the portion of refunds above category spending", () => {
@@ -257,7 +259,22 @@ it("only credits the portion of refunds above category spending", () => {
     new Set()
   );
   expect(r.spent).toBe(3500);
-  expect(r.left.find((x) => x.kind === "refund")?.amount).toBe(1500);
+  expect(r.left.find((x) => x.kind === "refund")).toMatchObject({
+    amount: 1500,
+    transactions: [{ id: 2 }, { id: 1 }],
+  });
+});
+it("keeps drill-down rows in sync with one-off overrides", () => {
+  const data = year([tx(1, 40, 2, { tag_ids: [8] }), tx(2, 25), tx(3, -10)]);
+  const separate = summarizeYear(data, "Separate", new Set());
+  expect(separate.right).toMatchObject([
+    { kind: "oneOff", transactions: [{ id: 1 }] },
+    { name: "Food", transactions: [{ id: 2 }, { id: 3 }] },
+  ]);
+  const hidden = summarizeYear(data, "Hide", new Set([1, 2]));
+  expect(hidden.right).toMatchObject([
+    { name: "Food", transactions: [{ id: 1 }, { id: 3 }] },
+  ]);
 });
 
 it("keeps every category attached to its group and preserves standalone amounts", () => {

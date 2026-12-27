@@ -367,14 +367,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pointer-press:active {
-    scale: 1;
-  }
   .popup-transition {
     transform: none !important;
   }
+  /* A numeric scale on active ancestors displaces fixed sheets during a press. */
   :active {
-    scale: 1 !important;
+    scale: none !important;
   }
   [data-slot="sheet-content"] {
     translate: none !important;
@@ -388,7 +386,7 @@ html[data-input-modality="keyboard"] *::after {
   animation-duration: 0ms !important;
 }
 html[data-input-modality="keyboard"] :active {
-  scale: 1 !important;
+  scale: none !important;
 }
 
 @media (prefers-reduced-motion: no-preference) {

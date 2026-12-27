@@ -8,6 +8,7 @@ import {
   type SalaryPlan,
 } from "@/lib/budget/schema";
 import { inferSalaryCategories, paychecksInMonth } from "@/lib/budget/payroll";
+import { categoryColor } from "./category-colors";
 import { classifyCashFlowTransaction } from "./analytics";
 import { UNCATEGORIZED_ID, type CategoryInfo } from "./categories";
 import type { Transaction } from "./client";
@@ -19,18 +20,20 @@ export type Flow = {
   amount: number;
   color: string;
   group?: string;
-  kind?: "pay" | "surplus" | "gap" | "refund" | "oneOff" | "transfer" | "other";
+  transactions?: Transaction[];
+  kind?: "pay" | "surplus" | "gap" | "refund" | "oneOff" | "transfer";
 };
 const cents = (n: number) => Math.round(n * 100);
-const palette = [
-  "var(--chart-3)",
-  "#9980da",
-  "#e27486",
-  "#509ccc",
-  "#b19a48",
-  "#519f97",
-  "#b476ae",
-];
+
+function collect(
+  index: Map<string, Transaction[]>,
+  name: string,
+  tx: Transaction
+) {
+  const rows = index.get(name);
+  if (rows) rows.push(tx);
+  else index.set(name, [tx]);
+}
 
 export function prepareYear(
   months: Transaction[][],
@@ -54,6 +57,8 @@ export function prepareYear(
     const name = /^investment:\s*(.+)$/i.exec(tag.name.trim())?.[1]?.trim();
     if (name) destinations.set(tag.id, name);
   }
+  const transferRows = new Map<string, Transaction[]>();
+  const incomeRows = new Map<string, Transaction[]>();
   const transfers = new Map<string, number>();
   const checks = new Map<
     string,
@@ -111,7 +116,8 @@ export function prepareYear(
     const paydays = new Set<string>();
     let deposits = 0,
       received = 0;
-    function receive(name: string, amount: number) {
+    function receive(name: string, amount: number, tx?: Transaction) {
+      if (tx) collect(incomeRows, name, tx);
       sources.set(name, (sources.get(name) ?? 0) + amount);
       received += amount;
     }
@@ -134,6 +140,7 @@ export function prepareYear(
         if (account && cashAccounts.has(account) && target?.length === 1) {
           const name = destinations.get(target[0])!;
           const debit = cents(tx.to_base);
+          collect(transferRows, name, tx);
           transferred += debit;
           transfers.set(name, (transfers.get(name) ?? 0) + debit);
           continue;
@@ -152,7 +159,8 @@ export function prepareYear(
           id === payCategory
             ? "Paychecks"
             : tx.payee?.trim() || categories.get(id)?.name || "Other income",
-          -amount
+          -amount,
+          tx
         );
       } else
         purchases.push({
@@ -221,6 +229,8 @@ export function prepareYear(
     },
     weights,
     transfers,
+    transferRows,
+    incomeRows,
     transferred: monthly.reduce((sum, m) => sum + m.transferred, 0),
     sources,
     income,
@@ -240,7 +250,11 @@ export function summarizeYear(
   overrides: Set<number>,
   groups?: Map<number, string>
 ) {
-  const totals = new Map<number, { name: string; amount: number }>();
+  const totals = new Map<
+    number,
+    { name: string; amount: number; transactions: Transaction[] }
+  >();
+  const oneOffRows: Transaction[] = [];
   const monthly = data.monthly.map((m) => ({ ...m, spent: 0 }));
   let oneOff = 0,
     count = 0,
@@ -254,9 +268,13 @@ export function summarizeYear(
     }
     spent += amount;
     monthly[index].spent += amount;
-    if (marked && mode === "Separate") continue;
+    if (marked && mode === "Separate") {
+      oneOffRows.push(tx);
+      continue;
+    }
     const id = tx.category_id ?? UNCATEGORIZED_ID;
-    const entry = totals.get(id) ?? { name, amount: 0 };
+    const entry = totals.get(id) ?? { name, amount: 0, transactions: [] };
+    entry.transactions.push(tx);
     entry.amount += amount;
     totals.set(id, entry);
   }
@@ -268,9 +286,10 @@ export function summarizeYear(
     name: string,
     amount: number,
     color: string,
-    kind?: Flow["kind"]
+    kind?: Flow["kind"],
+    transactions?: Transaction[]
   ) {
-    if (amount > 0) side.push({ name, amount, color, kind });
+    if (amount > 0) side.push({ name, amount, color, kind, transactions });
   }
   const sorted = (map: Map<string, number>) =>
     Array.from(map).sort((a, b) => b[1] - a[1]);
@@ -279,31 +298,42 @@ export function summarizeYear(
       left,
       name,
       n,
-      "var(--color-cyan-600)",
-      name === "Paychecks" ? "pay" : undefined
+      "var(--sidebar-primary)",
+      name === "Paychecks" ? "pay" : undefined,
+      data.incomeRows.get(name)
     );
-  add(right, "Cash surplus", balance, "#39a479", "surplus");
-  add(left, "Cash shortfall", -balance, "#db6570", "gap");
+  add(right, "Cash surplus", balance, "var(--positive)", "surplus");
+  add(left, "Cash shortfall", -balance, "var(--negative)", "gap");
   for (const [name, n] of sorted(data.transfers))
-    add(right, name, n, "var(--investment-brokerage)", "transfer");
-  function expense(name: string, n: number, color: string) {
-    if (n < 0) add(left, name + " (net refund)", -n, "#699f90", "refund");
-    else add(right, name, n, color, "oneOff");
+    add(
+      right,
+      name,
+      n,
+      "var(--investment-brokerage)",
+      "transfer",
+      data.transferRows.get(name)
+    );
+  function refund(name: string, n: number, rows: Transaction[]) {
+    add(left, name + " (net refund)", -n, "var(--positive)", "refund", rows);
   }
-  if (mode === "Separate") expense("One-offs", oneOff, "#d56842");
-  const colors = new Map<string, string>();
-  for (const [id, { name, amount }] of Array.from(totals).sort(
+  if (mode === "Separate") {
+    if (oneOff < 0) refund("One-offs", oneOff, oneOffRows);
+    else
+      add(right, "One-offs", oneOff, "var(--series-1)", "oneOff", oneOffRows);
+  }
+  for (const [id, { name, amount, transactions }] of Array.from(totals).sort(
     (a, b) => b[1].amount - a[1].amount
   )) {
     const group = groups && (groups.get(id) ?? "Ungrouped");
-    const key = group ?? name;
-    if (amount <= 0) {
-      expense(name, amount, "");
-      continue;
-    }
-    if (!colors.has(key))
-      colors.set(key, palette[colors.size % palette.length]);
-    right.push({ name, amount, group, color: colors.get(key)! });
+    if (amount < 0) refund(name, amount, transactions);
+    if (amount > 0)
+      right.push({
+        name,
+        amount,
+        group,
+        transactions,
+        color: categoryColor(name),
+      });
   }
   return { left, right, spent, balance, oneOff, count, monthly };
 }
