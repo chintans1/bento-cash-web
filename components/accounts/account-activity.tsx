@@ -1,6 +1,10 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import {
+  ActivitySummary,
+  activitySign,
+  activityRowClass,
+} from "@/components/transactions/activity-summary";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SkeletonRows } from "@/components/ui/skeleton";
@@ -11,7 +15,7 @@ import {
 } from "@/lib/accounts/normalize";
 import { formatCurrency } from "@/lib/format";
 import { getAccountActivity, type Transaction } from "@/lib/lunchmoney/client";
-import { cn } from "@/lib/utils";
+
 import { detailDate, DetailFields, Metadata } from "./account-detail-fields";
 
 function metadataText(data: unknown, key: string): string | null {
@@ -35,8 +39,7 @@ function ActivityRow({
 }) {
   const payee = tx.payee || "Unknown payee";
   const amount = Number(tx.amount);
-  const isCredit = amount < 0;
-  const sign = isCredit ? "+" : amount > 0 ? "−" : "";
+  const sign = activitySign(amount);
   const metadata = tx.plaid_metadata;
   const merchant = metadataText(metadata, "merchant_name");
   const paymentChannel = metadataText(metadata, "payment_channel");
@@ -50,32 +53,15 @@ function ActivityRow({
   return (
     <li className="border-b border-border/60 last:border-0">
       <details className="group/transaction">
-        <summary className="flex cursor-pointer list-none items-start gap-2.5 rounded-md py-panel-row text-left focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-          <div className="min-w-0 flex-1">
-            <span className="block font-medium wrap-break-word">{payee}</span>
-            <span className="mt-0.5 block text-xs text-muted-foreground">
-              {detailDate(tx.date)}, {category ?? "Uncategorized"}
-            </span>
-          </div>
-          <div className="shrink-0 text-right">
-            <span
-              className={cn(
-                "block font-medium tabular-nums",
-                isCredit && !tx.is_pending && "text-positive"
-              )}
-            >
-              {sign}
-              {formatCurrency(Math.abs(amount), tx.currency, true)}
-            </span>
-            {(tx.is_pending || tx.status === "delete_pending") && (
-              <span className="mt-0.5 block text-xs text-warning-foreground">
-                {tx.is_pending ? "Pending" : status}
-              </span>
-            )}
-          </div>
-          <ChevronRight
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground group-open/transaction:rotate-90"
+        <summary className={activityRowClass}>
+          <ActivitySummary
+            payee={payee}
+            date={detailDate(tx.date)}
+            category={category ?? "Uncategorized"}
+            amount={amount}
+            currency={tx.currency}
+            pending={tx.is_pending}
+            warning={tx.status === "delete_pending" ? status : undefined}
           />
         </summary>
         <div className="mb-2 space-y-3 rounded-lg bg-muted/50 p-3">
