@@ -58,7 +58,6 @@ export function prepareYear(
     if (name) destinations.set(tag.id, name);
   }
   const transferRows = new Map<string, Transaction[]>();
-  const incomeRows = new Map<string, Transaction[]>();
   const transfers = new Map<string, number>();
   const checks = new Map<
     string,
@@ -98,7 +97,11 @@ export function prepareYear(
       )
     : Array.from(weights.values()).reduce((a, b) => a + b, 0);
   let missing = 0;
-  const sources = new Map<string, number>();
+  // Null is reserved for pay stubs without a configured payroll category.
+  const sources = new Map<
+    number | null,
+    Flow & { transactions: Transaction[] }
+  >();
   const purchases: {
     tx: Transaction;
     name: string;
@@ -116,9 +119,22 @@ export function prepareYear(
     const paydays = new Set<string>();
     let deposits = 0,
       received = 0;
-    function receive(name: string, amount: number, tx?: Transaction) {
-      if (tx) collect(incomeRows, name, tx);
-      sources.set(name, (sources.get(name) ?? 0) + amount);
+    function receive(id: number | null, amount: number, tx?: Transaction) {
+      let source = sources.get(id);
+      if (!source) {
+        const payroll = id === payCategory;
+        const name = id === null ? undefined : categories.get(id)?.name;
+        source = {
+          name: name || (payroll ? "Paychecks" : "Uncategorized"),
+          amount: 0,
+          kind: payroll ? "pay" : undefined,
+          color: "var(--sidebar-primary)",
+          transactions: [],
+        };
+        sources.set(id, source);
+      }
+      source.amount += amount;
+      if (tx) source.transactions.push(tx);
       received += amount;
     }
     for (const tx of rows) {
@@ -155,13 +171,7 @@ export function prepareYear(
           paydays.add(tx.date);
           deposits -= amount;
         }
-        receive(
-          id === payCategory
-            ? "Paychecks"
-            : tx.payee?.trim() || categories.get(id)?.name || "Other income",
-          -amount,
-          tx
-        );
+        receive(id, -amount, tx);
       } else
         purchases.push({
           tx,
@@ -176,7 +186,7 @@ export function prepareYear(
       // Deductions bypass the bank even when only some stubs are recorded.
       invested += check.invested;
       if (!received && check.net) {
-        receive("Paychecks", check.net);
+        receive(payCategory, check.net);
         stubOnly += check.net;
       } else if (deposits !== check.net) conflicts.push(key);
     }
@@ -230,9 +240,8 @@ export function prepareYear(
     weights,
     transfers,
     transferRows,
-    incomeRows,
     transferred: monthly.reduce((sum, m) => sum + m.transferred, 0),
-    sources,
+    sources: Array.from(sources.values()).sort((a, b) => b.amount - a.amount),
     income,
     invested,
     monthly,
@@ -279,7 +288,7 @@ export function summarizeYear(
     totals.set(id, entry);
   }
   const balance = data.income - spent - data.transferred;
-  const left: Flow[] = [],
+  const left: Flow[] = data.sources.filter((source) => source.amount > 0),
     right: Flow[] = [];
   function add(
     side: Flow[],
@@ -291,20 +300,11 @@ export function summarizeYear(
   ) {
     if (amount > 0) side.push({ name, amount, color, kind, transactions });
   }
-  const sorted = (map: Map<string, number>) =>
-    Array.from(map).sort((a, b) => b[1] - a[1]);
-  for (const [name, n] of sorted(data.sources))
-    add(
-      left,
-      name,
-      n,
-      "var(--sidebar-primary)",
-      name === "Paychecks" ? "pay" : undefined,
-      data.incomeRows.get(name)
-    );
   add(right, "Cash surplus", balance, "var(--positive)", "surplus");
   add(left, "Cash shortfall", -balance, "var(--negative)", "gap");
-  for (const [name, n] of sorted(data.transfers))
+  for (const [name, n] of Array.from(data.transfers).sort(
+    (a, b) => b[1] - a[1]
+  ))
     add(
       right,
       name,

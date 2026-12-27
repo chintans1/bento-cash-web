@@ -59,3 +59,22 @@ it.each([true, false])(
     }
   }
 );
+
+it("keeps the selected salary category when adding direct investments", () => {
+  const { sources } = buildBranches(
+    {
+      ...model,
+      left: [
+        {
+          name: "Employment income",
+          kind: "pay",
+          amount: 50000,
+          color: "var(--positive)",
+        },
+      ],
+      invested: 10000,
+    },
+    true
+  );
+  expect(sources).toMatchObject([{ name: "Employment income", amount: 60000 }]);
+});

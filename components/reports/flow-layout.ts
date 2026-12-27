@@ -38,7 +38,7 @@ export function buildBranches(
   if (pay || invested)
     incomes.unshift({
       ...pay,
-      name: "Paychecks",
+      name: pay?.name ?? "Paychecks",
       kind: "pay",
       amount: (pay?.amount ?? 0) + invested,
       color: incomeColor,
