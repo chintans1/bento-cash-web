@@ -238,7 +238,7 @@ function HomePage() {
         flow them into a single grid leaves gaps whenever a card is missing
         (no budgets configured, no recurring items).
       */}
-      <div className="grid grid-cols-1 items-start gap-page-gap @4xl/main:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-page-gap @max-4xl/main:reading-flow-grid-rows @4xl/main:grid-cols-3">
         <div className="flex flex-col gap-page-gap @4xl/main:col-span-2">
           <SpendingTrendCard
             transactions={transactions}
@@ -273,7 +273,8 @@ function HomePage() {
           />
         </div>
 
-        <div className="flex flex-col gap-page-gap">
+        {/* In the single-column layout, bills join the main grid above spending. */}
+        <div className="contents @4xl/main:flex @4xl/main:flex-col @4xl/main:gap-page-gap">
           {(monthlyBudget || payrollIncome?.expected != null) && (
             <BudgetProgressCard
               budget={monthlyBudget}
@@ -287,6 +288,7 @@ function HomePage() {
 
           {isCurrentMonth && (
             <UpcomingBillsCard
+              className="@max-4xl/main:order-first"
               bills={upcomingBills}
               loading={loading || recurringItemsLoading}
               error={Boolean(error || recurringItemsError)}

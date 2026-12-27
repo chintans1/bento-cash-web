@@ -274,6 +274,10 @@
     --card-spacing: var(--spacing-panel-compact);
   }
 }
+/* Keep keyboard navigation in visual order when cards move between rows. */
+@utility reading-flow-grid-rows {
+  reading-flow: grid-rows;
+}
 @utility grid-cols-page-sidebar {
   grid-template-columns: minmax(0, 1fr) calc(var(--spacing) * 90);
 }
