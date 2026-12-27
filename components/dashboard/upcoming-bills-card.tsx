@@ -6,24 +6,28 @@ import type { scheduledBills } from "@/lib/budget/scheduled-bills";
 import { SkeletonRows } from "@/components/ui/skeleton";
 
 export function UpcomingBillsCard({
+  className,
   bills,
   primaryCurrency,
   loading,
   error,
 }: {
+  className?: string;
   bills: ReturnType<typeof scheduledBills>;
   primaryCurrency: string;
   loading: boolean;
   error: boolean;
 }) {
+  if (!loading && !error && bills.length === 0) return null;
+
   const total = bills.reduce((sum, bill) => sum + bill.amount, 0);
 
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <div className="flex items-baseline justify-between gap-2">
           <CardTitle className="text-lg">Upcoming bills</CardTitle>
-          {!loading && !error && bills.length > 0 && (
+          {!loading && !error && (
             <span className="font-mono text-xs text-muted-foreground tabular-nums">
               {formatCurrency(total, primaryCurrency, true)} due
             </span>
@@ -41,10 +45,6 @@ export function UpcomingBillsCard({
         ) : error ? (
           <p className="text-sm text-muted-foreground">
             Couldn’t load upcoming bills.
-          </p>
-        ) : bills.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No upcoming bills this month.
           </p>
         ) : (
           <ul className="card-list">
