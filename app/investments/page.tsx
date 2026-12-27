@@ -14,6 +14,7 @@ import { partitionInvestments } from "@/lib/accounts/investments";
 import { groupAccounts } from "@/lib/accounts/groups";
 import { AccountDetailSheet } from "@/components/accounts/account-detail-sheet";
 import { AccountSection } from "@/components/accounts/account-section";
+import { useHistoryRange } from "@/components/accounts/net-worth-performance-card";
 import { PortfolioHistory } from "@/components/investments/portfolio-history";
 import { ConnectionPrompt } from "@/components/connection-prompt";
 import { PageHeader } from "@/components/ui/page-header";
@@ -32,7 +33,7 @@ export default function InvestmentsPage() {
     () => partitionInvestments(accounts),
     [accounts]
   );
-  const [range, setRange] = useState(12);
+  const { range, setRange } = useHistoryRange();
   const [open, setOpen] = useState(false);
   const { history, error: historyError } = useBalanceHistory(
     portfolio.length || open ? dataScopeKey : null

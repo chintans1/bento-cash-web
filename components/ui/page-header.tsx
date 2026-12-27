@@ -16,7 +16,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "mb-page-gap flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center",
+        "mb-page-gap flex flex-wrap items-center justify-between gap-x-3 gap-y-1",
         className
       )}
     >
@@ -27,7 +27,7 @@ export function PageHeader({
         )}
       </div>
       {actions && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {actions}
         </div>
       )}

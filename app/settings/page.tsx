@@ -120,16 +120,16 @@ export default function SettingsPage() {
                     </div>
                   </div>
 
-                  <dl className="divide-y divide-border rounded-xl bg-muted px-4 text-sm">
+                  <dl className="divide-y divide-border text-sm">
                     <div className="flex min-h-11 items-center justify-between gap-4 py-2">
                       <dt className="shrink-0 text-muted-foreground">Email</dt>
-                      <dd className="truncate font-medium">
+                      <dd className="text-right font-medium wrap-anywhere">
                         {lunchMoneyUser.email}
                       </dd>
                     </div>
                     <div className="flex min-h-11 items-center justify-between gap-4 py-2">
                       <dt className="text-muted-foreground">Currency</dt>
-                      <dd className="font-mono font-medium uppercase tabular-nums">
+                      <dd className="font-medium uppercase">
                         {lunchMoneyUser.primary_currency}
                       </dd>
                     </div>
@@ -148,13 +148,13 @@ export default function SettingsPage() {
               <CardTitle className="text-lg">Cash reserve</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-3 rounded-xl bg-muted p-3">
+              <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <label htmlFor="savings-months" className="block font-medium">
                     Emergency fund
                   </label>
                   <p className="mt-1 text-xs text-pretty text-muted-foreground">
-                    Based on average monthly expenses
+                    Based on average monthly spending
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -162,6 +162,7 @@ export default function SettingsPage() {
                     id="savings-months"
                     aria-describedby="savings-months-help"
                     aria-invalid={!floorValid}
+                    aria-errormessage={!floorValid ? "months-error" : undefined}
                     onBlur={() => setFloorMonthsInput(null)}
                     type="number"
                     min={1}
@@ -171,17 +172,24 @@ export default function SettingsPage() {
                     onChange={(event) =>
                       handleFloorMonthsChange(event.target.value)
                     }
-                    className="h-10 w-14 appearance-none px-2 py-0 text-center font-mono text-base leading-none tabular-nums [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
+                    className="h-10 w-14 appearance-none px-2 py-0 text-center text-base leading-none tabular-nums [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
                   />
                   <span className="text-sm text-muted-foreground">months</span>
                 </div>
               </div>
               <p
+                id="months-error"
+                role="alert"
+                className="text-sm text-destructive empty:hidden"
+              >
+                {!floorValid && "Enter a whole number from 1 to 24."}
+              </p>
+              <p
                 id="savings-months-help"
                 className="text-sm leading-relaxed text-pretty text-muted-foreground"
               >
-                Checking keeps an extra month for cash flow. Choose 1–24 whole
-                months. Changes save automatically.
+                Choose 1–24 months. Checking includes one extra month. Changes
+                save automatically.
               </p>
             </CardContent>
           </Card>
@@ -191,7 +199,7 @@ export default function SettingsPage() {
           {!isDemo && (
             <Card id="connections" className="scroll-mt-28">
               <CardHeader>
-                <CardTitle className="text-xl">Lunch Money budgets</CardTitle>
+                <CardTitle className="text-lg">Lunch Money budgets</CardTitle>
                 <CardAction>
                   <Button size="sm" onClick={addBudget} disabled={adding}>
                     <Plus data-icon="inline-start" />
@@ -253,7 +261,7 @@ export default function SettingsPage() {
                   );
                 })}
                 <p className="mt-2 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
-                  Bento Cash encrypts your saved Lunch Money tokens.
+                  Your Lunch Money credentials are encrypted.
                 </p>
               </CardContent>
             </Card>

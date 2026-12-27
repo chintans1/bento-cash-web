@@ -29,8 +29,8 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
   } = useAuth();
   const [open, setOpen] = useState(false);
 
-  const displayName = isDemo ? "Demo workspace" : user?.name || user?.email;
-  const email = isDemo ? "Sample data" : user?.email;
+  const displayName = isDemo ? "Demo menu" : user?.name || user?.email;
+  const email = user?.email;
 
   if (!displayName) return null;
 
@@ -58,7 +58,7 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
             aria-label={
               isDemo ? "Open demo menu" : `Open account menu for ${displayName}`
             }
-            className="h-14 w-full justify-start gap-2.5 rounded-xl px-2 text-muted-foreground group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 hover:text-foreground aria-expanded:text-foreground"
+            className="h-11 w-full justify-start gap-2.5 rounded-xl px-2 text-muted-foreground group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0 hover:text-foreground aria-expanded:text-foreground"
           />
         }
       >
@@ -67,14 +67,6 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
         </span>
         <span className="flex min-w-0 flex-1 flex-col items-start text-left group-data-[collapsible=icon]:hidden">
           <span className="w-full truncate">{displayName}</span>
-          <span
-            className="w-full truncate text-xs font-normal text-muted-foreground"
-            title={isDemo ? "Sample budget" : activeConnection?.label}
-          >
-            {isDemo
-              ? "Sample budget"
-              : (activeConnection?.label ?? "No budget connected")}
-          </span>
         </span>
         <ChevronsUpDown className="size-3.5 group-data-[collapsible=icon]:hidden" />
       </PopoverTrigger>
@@ -85,15 +77,21 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
         sideOffset={8}
         className="w-72 gap-1 p-1.5 text-muted-foreground"
       >
-        <div className="flex items-center gap-3 px-3 py-2.5">
-          <div className={avatarClassName}>
-            {displayName.slice(0, 1).toUpperCase()}
+        {!isDemo && (
+          <div className="flex items-center gap-3 px-3 py-2.5">
+            <div className={avatarClassName}>
+              {displayName.slice(0, 1).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate font-medium">{displayName}</p>
+              {email !== displayName && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {email}
+                </p>
+              )}
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="truncate font-medium">{displayName}</p>
-            <p className="truncate text-xs text-muted-foreground">{email}</p>
-          </div>
-        </div>
+        )}
 
         {!isDemo && connections.length > 0 && (
           <>
@@ -126,7 +124,7 @@ export function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
           </>
         )}
 
-        <div className="mx-1.5 my-1 h-px bg-border" />
+        {!isDemo && <div className="mx-1.5 my-1 h-px bg-border" />}
         <ThemeToggle variant="menu" />
         <button
           type="button"

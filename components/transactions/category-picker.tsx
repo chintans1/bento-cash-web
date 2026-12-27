@@ -215,7 +215,9 @@ export function CategoryPicker({
         )}
         <span
           className={cn(
-            "truncate",
+            appearance === "cell"
+              ? "wrap-anywhere @xl/ledger:truncate"
+              : "truncate",
             isUncategorized
               ? "font-medium text-negative"
               : isPlaceholder

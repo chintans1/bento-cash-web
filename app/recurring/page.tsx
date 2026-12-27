@@ -8,7 +8,6 @@ import {
   Suspense,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { ChevronRight, ChevronDown } from "lucide-react";
@@ -68,7 +67,7 @@ import { ErrorState } from "@/components/ui/state-card";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
-import { useDashboardSelection } from "@/hooks/use-dashboard-selection";
+import { useViewParams } from "@/hooks/use-view-params";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
 import {
   type RecurringItem,
@@ -488,36 +487,16 @@ function Calendar() {
     data: CalendarData | null;
   }>();
   const [detail, setDetail] = useState<number>();
-  const requestedDate = useDashboardSelection("date");
-  const [filter, setFilter] = useState<string | undefined>(() =>
+  const { params, replace } = useViewParams();
+  const requestedDate = params.get("date");
+  const selected =
     requestedDate?.startsWith(period + "-") &&
     isMatch(requestedDate, "yyyy-MM-dd")
       ? requestedDate
-      : undefined
-  );
-  const [dueFirst, setDueFirst] = useState(true);
-  const sheet = useRef<HTMLDivElement>(null);
-  const previous = useRef(period);
-  useEffect(() => {
-    const before = previous.current;
-    previous.current = period;
-    if (
-      before === period ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    const flip = sheet.current?.animate(
-      [
-        {
-          transform: `perspective(900px) rotateX(${period > before ? -72 : 72}deg)`,
-          opacity: 0.25,
-        },
-        { transform: "perspective(900px) rotateX(0deg)", opacity: 1 },
-      ],
-      { duration: 320, easing: "cubic-bezier(0.2,0,0,1)" }
-    );
-    return () => flip?.cancel();
-  }, [period]);
+      : undefined;
+  const dueFirst = params.get("order") !== "last";
+  const view =
+    expenseGroups.find((group) => group === params.get("group")) ?? "All";
   useEffect(() => {
     let active = true;
     const [y, m] = (future ? current : period).split("-").map(Number);
@@ -547,7 +526,7 @@ function Calendar() {
     };
   }, [period, year, month, attempt, current, today, future]);
   const all = result?.period === period ? result.data : undefined;
-  const [view, setView] = useState<ExpenseGroup | "All">("All");
+
   const settings = useConnectionSetting("recurring_groups", "{}");
   const overrides = useMemo(() => readGroups(settings.value), [settings.value]);
   const autoGroup = useMemo(() => {
@@ -578,7 +557,7 @@ function Calendar() {
     () => (data ? { ...data, today, openPayment: setDetail } : undefined),
     [data, today]
   );
-  const selected = filter?.startsWith(period) ? filter : undefined;
+
   const groups = useMemo(
     () =>
       splitPaymentRows(
@@ -612,7 +591,6 @@ function Calendar() {
   const busy = loading || data === undefined;
   const failed = error || data === null;
   function navigate(action: () => void) {
-    setFilter(undefined);
     setDetail(undefined);
     action();
   }
@@ -642,8 +620,7 @@ function Calendar() {
             }))}
             value={view}
             onChange={(value) => {
-              setView(value);
-              setFilter(undefined);
+              replace({ group: value === "All" ? null : value, date: null });
             }}
           />
           <PageSidebar
@@ -682,37 +659,35 @@ function Calendar() {
                 />
               )}
               <div className="mt-panel border-t pt-panel">
-                <div ref={sheet} className="origin-top">
-                  <DateGrid
-                    fixedWeeks
-                    mode="single"
-                    hideNavigation
-                    disableNavigation
-                    month={first}
-                    weekStartsOn={1}
-                    className="w-full bg-transparent p-0"
-                    classNames={{
-                      root: "w-full",
-                      month_caption: "hidden",
-                      week: "flex w-full",
-                      day: "group/day flex flex-1 items-center justify-center p-0",
-                      day_button:
-                        "h-12 aspect-auto rounded-xl text-sm disabled:opacity-100 [&>span]:opacity-100",
-                      disabled: "",
-                      outside: "text-muted-foreground/50",
-                      today: "rounded-xl bg-muted font-bold",
-                    }}
-                    formatters={{ formatWeekdayName: (d) => format(d, "EEE") }}
-                    components={{ DayButton: BillDay }}
-                    disabled={(d) => !data?.days.has(format(d, "yyyy-MM-dd"))}
-                    selected={
-                      selected ? new Date(selected + "T12:00:00") : undefined
-                    }
-                    onSelect={(d) => {
-                      setFilter(d ? format(d, "yyyy-MM-dd") : undefined);
-                    }}
-                  />
-                </div>
+                <DateGrid
+                  fixedWeeks
+                  mode="single"
+                  hideNavigation
+                  disableNavigation
+                  month={first}
+                  weekStartsOn={1}
+                  className="w-full bg-transparent p-0"
+                  classNames={{
+                    root: "w-full",
+                    month_caption: "hidden",
+                    week: "flex w-full",
+                    day: "group/day flex flex-1 items-center justify-center p-0",
+                    day_button:
+                      "h-12 aspect-auto rounded-xl text-sm disabled:opacity-100 [&>span]:opacity-100",
+                    disabled: "",
+                    outside: "text-muted-foreground/50",
+                    today: "rounded-xl bg-muted font-bold",
+                  }}
+                  formatters={{ formatWeekdayName: (d) => format(d, "EEE") }}
+                  components={{ DayButton: BillDay }}
+                  disabled={(d) => !data?.days.has(format(d, "yyyy-MM-dd"))}
+                  selected={
+                    selected ? new Date(selected + "T12:00:00") : undefined
+                  }
+                  onSelect={(d) => {
+                    replace({ date: d ? format(d, "yyyy-MM-dd") : null });
+                  }}
+                />
               </div>
               <ActiveCosts today={today} includes={includes} />
             </SummaryCard>
@@ -749,7 +724,7 @@ function Calendar() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setFilter(undefined)}
+                      onClick={() => replace({ date: null })}
                     >
                       All dates
                     </Button>
@@ -759,7 +734,10 @@ function Calendar() {
                       <Select
                         value={dueFirst ? "first" : "last"}
                         onValueChange={(value) => {
-                          if (value) setDueFirst(value === "first");
+                          if (value)
+                            replace({
+                              order: value === "first" ? null : "last",
+                            });
                         }}
                       >
                         <SelectTrigger
@@ -848,7 +826,7 @@ function Calendar() {
               if (value) updated[item.id] = value;
               else delete updated[item.id];
               settings.setValue(JSON.stringify(updated));
-              setFilter(undefined);
+              replace({ date: null });
             }}
             category={categoryMap.get(data.categories.get(item.id) ?? -1)?.name}
             icon={

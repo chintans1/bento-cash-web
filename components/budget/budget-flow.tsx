@@ -137,6 +137,8 @@ function PayrollBudgetSync({
 }
 
 export function BudgetFlow({
+  onlyUnplanned,
+  onUnplannedChange,
   flow,
   currency,
   cashSavingsTarget,
@@ -161,6 +163,8 @@ export function BudgetFlow({
   review,
   budgetEditor,
 }: {
+  onlyUnplanned: boolean;
+  onUnplannedChange: (value: boolean) => void;
   flow: Flow;
   currency: string;
   cashSavingsTarget: number;
@@ -227,7 +231,6 @@ export function BudgetFlow({
       forecast: forecast ? (estimates?.get(category.id) ?? null) : undefined,
     };
   }
-  const [onlyUnplanned, setOnlyUnplanned] = useState(false);
   const filterUnplanned =
     onlyUnplanned &&
     flow.unplannedIds.size > 0 &&
@@ -758,7 +761,7 @@ export function BudgetFlow({
                       ]}
                       value={filterUnplanned ? "unplanned" : "all"}
                       onChange={(value) => {
-                        setOnlyUnplanned(value === "unplanned");
+                        onUnplannedChange(value === "unplanned");
                         setVisibleCount(pageSize);
                       }}
                     />

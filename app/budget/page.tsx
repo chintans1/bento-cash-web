@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/state-card";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
+import { useViewParams } from "@/hooks/use-view-params";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
 import { useMonthTransactions } from "@/hooks/use-month-transactions";
 import { useBudgetSummary } from "@/hooks/use-budget-summary";
@@ -75,6 +76,7 @@ function BudgetWorkspace({
     retry: retryAppData,
   } = useAppData();
   const month = useMonthNavigation();
+  const { params, replace } = useViewParams();
   const { plan, loadError, retry, save } = useBudgetPlan(connectionId, isDemo);
   const [editing, setEditing] = useState(false);
   const [ledgerAttempt, setLedgerAttempt] = useState(0);
@@ -304,6 +306,10 @@ function BudgetWorkspace({
         </Card>
       ) : flow && annual ? (
         <BudgetFlow
+          onlyUnplanned={params.get("categories") === "unplanned"}
+          onUnplannedChange={(value) =>
+            replace({ categories: value ? "unplanned" : null })
+          }
           key={monthKey}
           flow={flow}
           plan={plan}

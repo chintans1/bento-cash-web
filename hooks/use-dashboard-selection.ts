@@ -3,7 +3,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 // Dashboard links set an initial selection. Keep it out of subsequent month
 // navigation and reloads once the destination has taken over that state.
-export function useDashboardSelection(key: "transaction" | "date") {
+export function useDashboardSelection() {
+  const key = "transaction";
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -16,7 +17,7 @@ export function useDashboardSelection(key: "transaction" | "date") {
     router.replace(next.size ? `${pathname}?${next}` : pathname, {
       scroll: false,
     });
-  }, [key, params, pathname, router, selection]);
+  }, [params, pathname, router, selection]);
 
   return selection;
 }

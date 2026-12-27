@@ -17,7 +17,7 @@ function MobileHeader() {
   const { openMobile, toggleSidebar } = useSidebar();
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-background px-4 md:hidden">
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-4 md:hidden">
       <Button
         variant="ghost"
         size="icon-lg"
@@ -28,7 +28,7 @@ function MobileHeader() {
       >
         <Menu className="size-5" />
       </Button>
-      <Link href="/" className="flex-1 font-heading text-xl font-bold">
+      <Link href="/" className="flex-1 font-brand text-xl font-bold">
         Bento Cash
       </Link>
     </header>
@@ -74,7 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         >
           {showPublicBrandLink && (
-            <Link href="/" className="font-heading text-2xl font-bold">
+            <Link href="/" className="font-brand text-2xl font-bold">
               Bento Cash
             </Link>
           )}
@@ -82,7 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
         <AuthError />
         <SessionGate>{children}</SessionGate>
-        <Footer />
+        {!showPublicBrandLink && <Footer />}
       </div>
     );
   }
@@ -90,6 +90,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <TooltipProvider>
       <SidebarProvider open enableKeyboardShortcut={false}>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3"
+        >
+          Skip to content
+        </a>
         <AppSidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <MobileHeader />

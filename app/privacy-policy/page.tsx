@@ -7,9 +7,9 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <article className="mx-auto max-w-3xl space-y-8 px-5 py-12 text-sm leading-7 sm:py-16">
+    <article className="mx-auto max-w-3xl space-y-6 px-5 py-6 text-sm leading-7 sm:py-10">
       <header className="space-y-2">
-        <h1 className="font-heading text-4xl font-bold">Privacy policy</h1>
+        <h1 className="font-heading text-3xl font-semibold">Privacy policy</h1>
         <p className="text-muted-foreground">Last updated December 22, 2026</p>
       </header>
 
@@ -19,7 +19,7 @@ export default function PrivacyPolicyPage() {
       </p>
 
       <section className="space-y-2">
-        <h2 className="font-heading text-2xl font-semibold">Data we use</h2>
+        <h2 className="font-heading text-xl font-semibold">Data we use</h2>
         <p>
           We receive your sign-in name and email, and the Lunch Money budget
           data needed to show your finances and perform actions you request.
@@ -31,7 +31,7 @@ export default function PrivacyPolicyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-heading text-2xl font-semibold">How we use it</h2>
+        <h2 className="font-heading text-xl font-semibold">How we use it</h2>
         <p>
           We use this data to run Bento Cash. Some features update or delete
           Lunch Money data when you use them. Cloudflare hosts the app and
@@ -41,7 +41,7 @@ export default function PrivacyPolicyPage() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-heading text-2xl font-semibold">Your choices</h2>
+        <h2 className="font-heading text-xl font-semibold">Your choices</h2>
         <p>
           Removing a budget in Settings deletes its saved credentials
           immediately. We keep the disconnected budget details, payroll data and

@@ -8,5 +8,5 @@ export const primaryIdentityProvider = {
   id: "lunch_money",
   name: "Lunch Money",
   explanation:
-    "Your Bento Cash account is created on first sign-in. Choose a budget on Lunch Money to get started.",
+    "Choose a budget in Lunch Money. Your first sign-in creates your Bento Cash account.",
 } as const;

@@ -168,6 +168,7 @@ export function AppSidebar() {
       <SidebarFooter className="gap-3 pb-3">
         {isDemo && (
           <Button
+            variant="outline"
             className="h-10 w-full group-data-[collapsible=icon]:size-10 group-data-[collapsible=icon]:p-0"
             aria-label="Connect Lunch Money"
             title="Connect Lunch Money"

@@ -47,6 +47,8 @@ describe("BudgetFlow add category", () => {
     const emptyFlow = salaryCashFlow(plan, 2026, 12, [], categoryMap);
     const html = renderToStaticMarkup(
       <BudgetFlow
+        onlyUnplanned={false}
+        onUnplannedChange={() => {}}
         flow={emptyFlow}
         currency="usd"
         cashSavingsTarget={1_000}
@@ -112,6 +114,8 @@ describe("BudgetFlow add category", () => {
     );
     const html = renderToStaticMarkup(
       <BudgetFlow
+        onlyUnplanned={false}
+        onUnplannedChange={() => {}}
         flow={flow}
         currency="usd"
         cashSavingsTarget={1_000}

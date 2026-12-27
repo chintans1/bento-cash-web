@@ -43,7 +43,7 @@ export function AccountRow({
 
   return (
     <li className="group/account card-list-row cursor-pointer">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 @xl/main:gap-4">
         <div className="min-w-0 flex-1 space-y-0.5">
           <button
             type="button"
@@ -54,38 +54,40 @@ export function AccountRow({
               isInactive && !status.tone && "text-muted-foreground"
             )}
           >
-            <span className="block truncate">{account.name}</span>
+            <span className="block wrap-anywhere">{account.name}</span>
           </button>
-          <div className="flex h-5 items-center gap-1.5">
+          <div className="flex min-h-5 flex-wrap items-center gap-1.5">
             {isInactive && (
               <AccountStatusBadge
                 status={account.status}
                 className="max-w-full shrink-0 whitespace-nowrap"
               />
             )}
-            <p className="truncate text-xs text-muted-foreground">{detail}</p>
+            <p className="text-xs wrap-anywhere text-muted-foreground">
+              {detail}
+            </p>
           </div>
         </div>
-        <div className="max-w-3/5 min-w-0 space-y-0.5 text-right">
+        <div className="max-w-1/2 min-w-0 space-y-0.5 text-right">
           {account.balanceValid ? (
-            <div className="flex items-baseline justify-end gap-2">
-              <span className="truncate text-sm leading-5 font-medium tabular-nums">
+            <div className="flex flex-wrap items-baseline justify-end gap-x-2">
+              <span className="text-sm leading-5 font-medium wrap-anywhere tabular-nums">
                 {showNative
                   ? formatCurrency(account.balance, account.currency, true)
                   : formatCurrency(account.toBase, primaryCurrency, true)}
               </span>
               {showNative && (
-                <span className="truncate text-xs text-muted-foreground tabular-nums">
+                <span className="text-xs wrap-anywhere text-muted-foreground tabular-nums">
                   {formatCurrency(account.toBase, primaryCurrency, true)}
                 </span>
               )}
             </div>
           ) : (
-            <p className="truncate text-sm leading-5 text-muted-foreground">
+            <p className="text-sm leading-5 wrap-anywhere text-muted-foreground">
               Balance unavailable
             </p>
           )}
-          <p className="truncate text-xs leading-5 text-muted-foreground tabular-nums">
+          <p className="text-xs leading-5 wrap-anywhere text-muted-foreground tabular-nums">
             {account.type === "credit" &&
               usage &&
               `${Math.round(usage.percentUsed)}% used, `}

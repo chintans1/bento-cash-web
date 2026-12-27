@@ -97,6 +97,7 @@ export const TransactionRow = memo(function TransactionRow({
         if (!(target instanceof Element)) return;
         if (!event.currentTarget.contains(target)) return;
         if (target.closest("button, input, textarea, select, a")) return;
+        if (window.getSelection()?.isCollapsed === false) return;
         onOpen(tx.id);
       }}
     >
@@ -238,14 +239,14 @@ export const TransactionRow = memo(function TransactionRow({
           {accountName && (
             <span
               title={accountName}
-              className="min-w-0 flex-3 truncate pl-1.5 text-xs text-muted-foreground @xl/ledger:hidden"
+              className="min-w-0 flex-2 pl-1.5 text-xs wrap-anywhere text-muted-foreground @xl/ledger:hidden"
             >
               {accountName}
             </span>
           )}
-          <div className="min-w-0 flex-2 @xl/ledger:col-start-3 @xl/ledger:row-start-1">
+          <div className="min-w-0 flex-3 @xl/ledger:col-start-3 @xl/ledger:row-start-1">
             {structurallyLocked ? (
-              <span className="block truncate px-2 text-xs text-foreground">
+              <span className="block px-2 text-xs wrap-anywhere text-foreground @xl/ledger:truncate">
                 {categoryName}
               </span>
             ) : (
