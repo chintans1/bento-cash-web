@@ -6,7 +6,7 @@ export function PageTitle({ className, ...props }: ComponentProps<"h1">) {
     <h1
       {...props}
       className={cn(
-        "font-heading text-2xl font-semibold tracking-tight @xl/main:text-3xl",
+        "font-heading text-xl font-semibold tracking-tight @[22rem]/main:text-2xl @xl/main:text-3xl",
         className
       )}
     />
