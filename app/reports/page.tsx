@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { MonthSelector } from "@/components/month-selector";
@@ -48,6 +48,8 @@ import {
 } from "@/lib/lunchmoney/report-comparisons";
 import {
   buildMonthlyReports,
+  yearToDatePeriods,
+  reportMonths,
   type MonthlyReport,
 } from "@/lib/lunchmoney/reports";
 import { cn } from "@/lib/utils";
@@ -63,11 +65,22 @@ const reports = [
 type Report = (typeof reports)[number]["value"] | "pace";
 
 const ranges = [
-  { value: 1, label: "1 month" },
-  { value: 3, label: "3 months" },
-  { value: 6, label: "6 months" },
-  { value: 12, label: "12 months" },
-];
+  ...[1, 3, 6, 12].map((value) => {
+    const label = value === 1 ? "1 month" : `${value} months`;
+    return {
+      value,
+      ariaLabel: label,
+      label: (
+        <>
+          <span className="sm:hidden">{value}M</span>
+          <span className="hidden sm:inline">{label}</span>
+        </>
+      ),
+    };
+  }),
+  { value: "ytd", label: "YTD" },
+] as const;
+type ReportRange = (typeof ranges)[number]["value"];
 
 const paceRanges = [
   { value: 1, label: "Last month" },
@@ -75,6 +88,23 @@ const paceRanges = [
   { value: 6, label: "6 months" },
   { value: 12, label: "12 months" },
 ];
+
+function useYearToDate(
+  enabled: boolean,
+  year: number,
+  month: number,
+  day: number
+) {
+  return useMemo(
+    () => (enabled ? yearToDatePeriods(year, month, day) : null),
+    [enabled, year, month, day]
+  );
+}
+
+function ytdLabel(through: string) {
+  const end = new Date(through + "T00:00:00");
+  return `Jan 1 – ${end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+}
 
 function dateRange(periods: ReturnType<typeof lastFullMonths>) {
   const names = periods.map(({ year, month }) =>
@@ -241,9 +271,16 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
   const today = new Date();
   const year = today.getFullYear();
   const month = today.getMonth() + 1;
-  const count = paceActive ? paceRange : range * 2;
+  const ytd = useYearToDate(
+    range === "ytd" && !paceActive,
+    year,
+    month,
+    today.getDate()
+  );
+  const size = range === "ytd" ? month : range;
+  const count = paceActive ? paceRange : size * 2;
   const history = useTransactionHistory(
-    count,
+    ytd?.periods ?? count,
     planActive || wealthActive ? null : scope,
     attempt
   );
@@ -255,21 +292,33 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
     month,
     paceActive ? scope : null
   );
-  const periods = lastFullMonths(count);
-  const periodLabel = dateRange(periods.slice(-range));
-  const previousLabel = dateRange(periods.slice(0, range));
+  const periods = ytd?.periods ?? lastFullMonths(count);
+  const currentPeriods = periods.slice(-size);
+  const previousPeriods = periods.slice(0, size);
+  const periodLabel = ytd
+    ? ytdLabel(ytd.currentThrough)
+    : dateRange(currentPeriods);
+  const previousLabel = ytd
+    ? ytdLabel(ytd.previousThrough)
+    : dateRange(previousPeriods);
   const data = (() => {
     if (!history.months || paceActive || planActive || wealthActive)
       return null;
-    const months = history.months.slice(-range);
-    const previous = history.months.slice(0, range);
+    const months = reportMonths(
+      history.months,
+      size,
+      size,
+      ytd?.currentThrough
+    );
+    const previous = reportMonths(
+      history.months,
+      0,
+      size,
+      ytd?.previousThrough
+    );
     return {
-      current: buildMonthlyReports(months, periods.slice(-range), categoryMap),
-      previous: buildMonthlyReports(
-        previous,
-        periods.slice(0, range),
-        categoryMap
-      ),
+      current: buildMonthlyReports(months, currentPeriods, categoryMap),
+      previous: buildMonthlyReports(previous, previousPeriods, categoryMap),
       spending:
         active === "income"
           ? []
@@ -454,6 +503,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
             <PeriodReport
               data={data}
               report={active}
+              range={range}
               currency={primaryCurrency}
               key={active + group + range}
               group={group}
@@ -487,6 +537,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
 function PeriodReport({
   data,
   report,
+  range,
   currency,
   group,
   onGroupChange,
@@ -498,6 +549,7 @@ function PeriodReport({
     income: ReturnType<typeof compareIncome>;
   };
   report: Report;
+  range: ReportRange;
   currency: string;
   group: "category" | "merchant";
   onGroupChange: (group: "category" | "merchant") => void;
@@ -642,7 +694,7 @@ function PeriodReport({
           {cash ? (
             <Link
               className="text-sm text-sidebar-primary hover:underline"
-              href={`/reports?report=spending&range=${current.length}`}
+              href={`/reports?report=spending&range=${range}`}
             >
               Explore spending
             </Link>

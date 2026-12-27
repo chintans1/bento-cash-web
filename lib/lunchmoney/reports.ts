@@ -10,6 +10,34 @@ import {
 
 export type ReportPeriod = { year: number; month: number };
 
+/** Prior year first, then this year, with matching calendar cutoffs. */
+export function yearToDatePeriods(year: number, month: number, day: number) {
+  function cutoff(y: number) {
+    const lastDay = Math.min(day, new Date(y, month, 0).getDate());
+    return `${monthKeyOf(y, month)}-${String(lastDay).padStart(2, "0")}`;
+  }
+  return {
+    periods: [year - 1, year].flatMap((y) =>
+      Array.from({ length: month }, (_, i) => ({ year: y, month: i + 1 }))
+    ),
+    currentThrough: cutoff(year),
+    previousThrough: cutoff(year - 1),
+  };
+}
+
+export function reportMonths(
+  history: Transaction[][],
+  start: number,
+  size: number,
+  through?: string
+) {
+  const months = history.slice(start, start + size);
+  if (through) {
+    months[size - 1] = months[size - 1].filter((row) => row.date <= through);
+  }
+  return months;
+}
+
 export type MonthlyReport = {
   key: string;
   label: string;

@@ -15,22 +15,20 @@ type History = {
 
 const PENDING: History = { months: null, error: null };
 
-/**
- * The last `count` complete months of transactions, for the averages the
- * accounts and investments pages run on.
- *
- * Anchored to today rather than a selected month, so the fixed window is served
- * from the request cache instead of refetched per page.
- */
+/** Pass a complete-month count or a memoized list of report months. */
 export function useTransactionHistory(
-  count: number,
+  range: number | readonly { year: number; month: number }[],
   session: string | null,
   attempt = 0
 ): History {
   const [history, setHistory] = useState<(History & { key: string }) | null>(
     null
   );
-  const key = `${session}:${count}:${attempt}`;
+  const windowKey =
+    typeof range === "number"
+      ? range
+      : range.map(({ year, month }) => `${year}-${month}`).join(",");
+  const key = `${session}:${windowKey}:${attempt}`;
 
   useEffect(() => {
     if (!session) return;
@@ -38,7 +36,7 @@ export function useTransactionHistory(
     let cancelled = false;
 
     async function load() {
-      const periods = lastFullMonths(count);
+      const periods = typeof range === "number" ? lastFullMonths(range) : range;
       const months: Transaction[][] = [];
       for (let end = periods.length; end > 0 && !cancelled; end -= 6) {
         const chunk = await Promise.all(
@@ -70,7 +68,7 @@ export function useTransactionHistory(
     return () => {
       cancelled = true;
     };
-  }, [count, key, session]);
+  }, [range, key, session]);
 
   return history?.key === key ? history : PENDING;
 }

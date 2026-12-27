@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../client";
 import type { CategoryInfo } from "../categories";
-import { buildReportData, describeMonthlyChange } from "../reports";
+import {
+  reportMonths,
+  yearToDatePeriods,
+  buildReportData,
+  describeMonthlyChange,
+} from "../reports";
 import { summarizeMonthlyBudget } from "../monthly-budget";
 import {
   compareIncome,
@@ -50,6 +55,36 @@ const periods = [
   { year: 2026, month: 1 },
   { year: 2026, month: 2 },
 ];
+
+describe("year-to-date reports", () => {
+  it("includes January through today in both years and excludes later entries", () => {
+    const { periods, currentThrough, previousThrough } = yearToDatePeriods(
+      2026,
+      1,
+      15
+    );
+    expect(periods).toEqual([
+      { year: 2025, month: 1 },
+      { year: 2026, month: 1 },
+    ]);
+    const history = periods.map(({ year }) =>
+      [15, 16].map((day) => transaction(day, { date: `${year}-01-${day}` }))
+    );
+    expect(reportMonths(history, 0, 1, previousThrough)).toEqual([
+      [history[0][0]],
+    ]);
+    expect(reportMonths(history, 1, 1, currentThrough)).toEqual([
+      [history[1][0]],
+    ]);
+  });
+
+  it("matches leap day to the last day of February", () => {
+    const range = yearToDatePeriods(2024, 2, 29);
+    expect(range.periods.map((p) => p.month)).toEqual([1, 2, 1, 2]);
+    expect(range.previousThrough).toBe("2023-02-28");
+    expect(range.currentThrough).toBe("2024-02-29");
+  });
+});
 
 describe("report comparisons", () => {
   it("keeps merchants from both periods and reconciles reportable spending", () => {
