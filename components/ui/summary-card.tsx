@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useId, useState, type ReactNode, type Ref } from "react";
+import { ChevronDown } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -75,5 +78,48 @@ export function SummaryTotals({
       </dl>
       {footer}
     </div>
+  );
+}
+
+/** Keep supporting detail expanded in the sidebar and optional above a list. */
+export function SummaryDetails({
+  label,
+  children,
+  className,
+  ref,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+  ref?: Ref<HTMLDivElement>;
+}) {
+  const detailsId = useId();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={detailsId}
+        onClick={() => setExpanded(!expanded)}
+        className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg text-left text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @page-sidebar/main:hidden"
+      >
+        {label}
+        <ChevronDown
+          aria-hidden
+          className={cn("size-4", expanded && "rotate-180")}
+        />
+      </button>
+      <div
+        id={detailsId}
+        ref={ref}
+        className={cn(
+          className,
+          !expanded && "hidden @page-sidebar/main:block"
+        )}
+      >
+        {children}
+      </div>
+    </>
   );
 }

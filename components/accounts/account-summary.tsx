@@ -4,6 +4,7 @@ import { CompositionBreakdown } from "@/components/ui/composition-breakdown";
 import {
   SummaryAmount,
   SummaryCard,
+  SummaryDetails,
   SummaryTotals,
 } from "@/components/ui/summary-card";
 import {
@@ -32,17 +33,19 @@ export function AccountSummary({
         second={{ label: "Liabilities", amount: totalLiabilities }}
         primaryCurrency={primaryCurrency}
       />
-      <AccountComposition
-        composition={assetComposition(accounts)}
-        total={totalAssets}
-        primaryCurrency={primaryCurrency}
-      />
-      <AccountComposition
-        composition={liabilityComposition(accounts)}
-        total={totalLiabilities}
-        primaryCurrency={primaryCurrency}
-        isLiability
-      />
+      <SummaryDetails label="Asset and liability breakdown">
+        <AccountComposition
+          composition={assetComposition(accounts)}
+          total={totalAssets}
+          primaryCurrency={primaryCurrency}
+        />
+        <AccountComposition
+          composition={liabilityComposition(accounts)}
+          total={totalLiabilities}
+          primaryCurrency={primaryCurrency}
+          isLiability
+        />
+      </SummaryDetails>
     </SummaryCard>
   );
 }

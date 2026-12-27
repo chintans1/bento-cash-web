@@ -1,12 +1,12 @@
-import { cn } from "@/lib/utils";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { formatCurrency } from "@/lib/format";
-import { ChevronDown, Clock3 } from "lucide-react";
+import { Clock3 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CompositionBreakdown } from "@/components/ui/composition-breakdown";
 import {
   SummaryAmount,
   SummaryCard,
+  SummaryDetails,
   SummaryTotals,
 } from "@/components/ui/summary-card";
 import {
@@ -127,8 +127,6 @@ export function MonthSummary({
     [transactions, categoryMap]
   );
   const net = income - spend;
-  const detailsId = useId();
-  const [expanded, setExpanded] = useState(false);
   const [visible, setVisible] = useState(false);
 
   // Let the container query decide when the comparison needs prior-month data.
@@ -214,26 +212,10 @@ export function MonthSummary({
               </>
             }
           />
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-controls={detailsId}
-            onClick={() => setExpanded(!expanded)}
-            className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg text-left text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring @page-sidebar/main:hidden"
-          >
-            Income and spending breakdown
-            <ChevronDown
-              aria-hidden
-              className={cn("size-4", expanded && "rotate-180")}
-            />
-          </button>
-          <div
-            id={detailsId}
+          <SummaryDetails
+            label="Income and spending breakdown"
             ref={loadWhenVisible}
-            className={cn(
-              "pb-3",
-              !expanded && "hidden @page-sidebar/main:block"
-            )}
+            className="pb-3"
           >
             {visible && (
               <SpendingComparison
@@ -250,7 +232,7 @@ export function MonthSummary({
               />
             )}
             {breakdown}
-          </div>
+          </SummaryDetails>
         </>
       )}
     </SummaryCard>

@@ -177,7 +177,10 @@ export default function AccountsPage() {
               />
             </Card>
           </div>
-          <Skeleton className="h-120 rounded-2xl" />
+          <div className="order-first @page-sidebar/main:order-none">
+            <Skeleton className="mb-panel-row h-6 w-20 rounded" />
+            <Skeleton className="h-52 rounded-2xl @page-sidebar/main:h-120" />
+          </div>
         </PageSidebarLayout>
       ) : error ? (
         <ErrorState
@@ -191,7 +194,7 @@ export default function AccountsPage() {
           description="Connect a bank or add an account manually in Lunch Money."
         />
       ) : (
-        <PageSidebarLayout>
+        <PageSidebarLayout className="@max-page-sidebar/main:reading-flow-grid-rows">
           <section aria-label="Account list" className="min-w-0">
             <h2 className="mb-panel-row flex min-h-6 items-center text-sm font-semibold">
               All accounts{" "}
@@ -340,13 +343,18 @@ export default function AccountsPage() {
               </AccountDisclosure>
             )}
           </section>
-          <PageSidebar aria-label="Account summary">
-            <PageSidebarHeading>Summary</PageSidebarHeading>
-            <div className="space-y-page-gap">
+          <PageSidebar
+            aria-label="Account summary"
+            className="@max-page-sidebar/main:contents"
+          >
+            <div className="@max-page-sidebar/main:order-first">
+              <PageSidebarHeading>Summary</PageSidebarHeading>
               <AccountSummary
                 accounts={accounts}
                 primaryCurrency={primaryCurrency}
               />
+            </div>
+            <div className="space-y-page-gap @page-sidebar/main:mt-page-gap">
               <NetWorthPerformanceCard
                 compact
                 history={netWorthHistory.history}
