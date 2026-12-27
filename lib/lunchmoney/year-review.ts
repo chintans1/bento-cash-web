@@ -7,7 +7,12 @@ import {
   paycheckNet,
   type SalaryPlan,
 } from "@/lib/budget/schema";
-import { inferSalaryCategories, paychecksInMonth } from "@/lib/budget/payroll";
+import {
+  checksBeforeMonth,
+  inferSalaryCategories,
+  paychecksInMonth,
+  projectPayroll,
+} from "@/lib/budget/payroll";
 import { categoryColor } from "./category-colors";
 import { classifyCashFlowTransaction } from "./analytics";
 import { UNCATEGORIZED_ID, type CategoryInfo } from "./categories";
@@ -21,9 +26,70 @@ export type Flow = {
   color: string;
   group?: string;
   transactions?: Transaction[];
-  kind?: "pay" | "surplus" | "gap" | "refund" | "oneOff" | "transfer";
+  kind?:
+    | "pay"
+    | "match"
+    | "surplus"
+    | "gap"
+    | "refund"
+    | "oneOff"
+    | "transfer"
+    | "tax"
+    | "benefit";
 };
 const cents = (n: number) => Math.round(n * 100);
+const TAX_COLOR = "var(--investment-other)";
+const BENEFIT_COLOR = "var(--cat-5)";
+
+function median(values: number[]) {
+  if (!values.length) return 0;
+  const sorted = values.slice().sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return Math.round(
+    (sorted[mid] + sorted[Math.floor((sorted.length - 1) / 2)]) / 2
+  );
+}
+
+function mergeFlows(a: Flow[], b: Flow[]) {
+  const byName = new Map<string, Flow>();
+  for (const row of [...a, ...b]) {
+    if (row.amount <= 0) continue;
+    const existing = byName.get(row.name);
+    if (existing) existing.amount += row.amount;
+    else byName.set(row.name, { ...row });
+  }
+  return Array.from(byName.values()).sort((x, y) => y.amount - x.amount);
+}
+
+function taxFlows(
+  amounts: {
+    federal: number;
+    stateAndLocal: number;
+    socialSecurity: number;
+    medicare: number;
+  },
+  color = TAX_COLOR
+): Flow[] {
+  const rows: Flow[] = [
+    { name: "Federal income tax", amount: amounts.federal, color, kind: "tax" },
+    {
+      name: "State & local tax",
+      amount: amounts.stateAndLocal,
+      color,
+      kind: "tax",
+    },
+    {
+      name: "Social Security",
+      amount: amounts.socialSecurity,
+      color,
+      kind: "tax",
+    },
+    { name: "Medicare", amount: amounts.medicare, color, kind: "tax" },
+  ];
+  return rows
+    .filter((row) => row.amount > 0)
+    .sort((a, b) => b.amount - a.amount);
+}
 
 function collect(
   index: Map<string, Transaction[]>,
@@ -61,25 +127,69 @@ export function prepareYear(
   const transfers = new Map<string, number>();
   const checks = new Map<
     string,
-    { net: number; invested: number; count: number }
+    {
+      net: number;
+      invested: number;
+      federal: number;
+      stateAndLocal: number;
+      socialSecurity: number;
+      medicare: number;
+      benefits: number;
+      count: number;
+    }
   >();
   const samples: number[] = [];
+  const taxSamples: {
+    federal: number;
+    stateAndLocal: number;
+    socialSecurity: number;
+    medicare: number;
+  }[] = [];
+  const benefitSamples: number[] = [];
   const year = Number(through.slice(0, 4));
   for (const check of plan.paychecks ?? []) {
     if (check.date > through || check.date.slice(0, 4) !== through.slice(0, 4))
       continue;
     const key = check.date.slice(0, 7);
-    const sum = checks.get(key) ?? { net: 0, invested: 0, count: 0 };
+    const sum = checks.get(key) ?? {
+      net: 0,
+      invested: 0,
+      federal: 0,
+      stateAndLocal: 0,
+      socialSecurity: 0,
+      medicare: 0,
+      benefits: 0,
+      count: 0,
+    };
+    const inv = cents(check.investments);
+    const fed = cents(check.federal);
+    const state = cents(check.stateAndLocal);
+    const ss = cents(check.socialSecurity);
+    const med = cents(check.medicare);
+    const ben = Math.max(0, cents(check.pretax) + cents(check.posttax) - inv);
     sum.count++;
-    if (paycheckNet(check) > 0) samples.push(cents(check.investments));
+    if (paycheckNet(check) > 0) {
+      samples.push(inv);
+      taxSamples.push({
+        federal: fed,
+        stateAndLocal: state,
+        socialSecurity: ss,
+        medicare: med,
+      });
+      benefitSamples.push(ben);
+    }
     sum.net += cents(paycheckNet(check));
-    sum.invested += cents(check.investments);
+    sum.invested += inv;
+    sum.federal += fed;
+    sum.stateAndLocal += state;
+    sum.socialSecurity += ss;
+    sum.medicare += med;
+    sum.benefits += ben;
     checks.set(key, sum);
   }
   // Estimate employee contributions only. A median reduces the impact of bonuses.
-  samples.sort((a, b) => a - b);
-  const mid = Math.floor(samples.length / 2);
   const weights = new Map<string, number>();
+  const benefitWeights = new Map<string, number>();
   if (plan.annualSalary > 0) {
     const gross = round(plan.annualSalary / checksPerYear[plan.schedule]);
     for (const line of plan.deductions) {
@@ -89,14 +199,30 @@ export function prepareYear(
           line.label,
           (weights.get(line.label) ?? 0) + cents(perCheck)
         );
+      else if (
+        (line.type === "benefit" || line.type === "pretax-benefit") &&
+        perCheck > 0
+      )
+        benefitWeights.set(
+          line.label,
+          (benefitWeights.get(line.label) ?? 0) + cents(perCheck)
+        );
     }
   }
   const perCheck = samples.length
-    ? Math.round(
-        (samples[mid] + samples[Math.floor((samples.length - 1) / 2)]) / 2
-      )
+    ? median(samples)
     : Array.from(weights.values()).reduce((a, b) => a + b, 0);
   let missing = 0;
+  let recordedChecks = 0;
+  const recordedTax = {
+    federal: 0,
+    stateAndLocal: 0,
+    socialSecurity: 0,
+    medicare: 0,
+  };
+  let recordedBenefitsTotal = 0;
+  const planTaxes = new Map<string, number>();
+  const planBenefits = new Map<string, number>();
   // Null is reserved for pay stubs without a configured payroll category.
   const sources = new Map<
     number | null,
@@ -185,6 +311,12 @@ export function prepareYear(
     if (check) {
       // Deductions bypass the bank even when only some stubs are recorded.
       invested += check.invested;
+      recordedTax.federal += check.federal;
+      recordedTax.stateAndLocal += check.stateAndLocal;
+      recordedTax.socialSecurity += check.socialSecurity;
+      recordedTax.medicare += check.medicare;
+      recordedBenefitsTotal += check.benefits;
+      recordedChecks += check.count;
       if (!received && check.net) {
         receive(payCategory, check.net);
         stubOnly += check.net;
@@ -201,6 +333,26 @@ export function prepareYear(
               (check?.count ?? 0)
           )
         : 0;
+    if (uncovered > 0 && plan.annualSalary > 0) {
+      const priorChecks =
+        checksBeforeMonth(plan, year, index + 1) + (check?.count ?? 0);
+      const projectedMonth = projectPayroll(plan, year, uncovered, priorChecks);
+      for (const line of projectedMonth.deductions) {
+        const lineCents = cents(line.monthly);
+        if (lineCents <= 0) continue;
+        if (line.taxKind) {
+          planTaxes.set(
+            line.label,
+            (planTaxes.get(line.label) ?? 0) + lineCents
+          );
+        } else if (line.type === "benefit" || line.type === "pretax-benefit") {
+          planBenefits.set(
+            line.label,
+            (planBenefits.get(line.label) ?? 0) + lineCents
+          );
+        }
+      }
+    }
     missing += uncovered;
     income += received;
     return { key, received, transferred };
@@ -228,6 +380,66 @@ export function prepareYear(
         color: "var(--investment-other)",
       });
   }
+  const recordedTaxes = taxFlows(recordedTax);
+  const estimatedTaxes: Flow[] =
+    missing > 0
+      ? taxSamples.length > 0
+        ? taxFlows({
+            federal: missing * median(taxSamples.map((s) => s.federal)),
+            stateAndLocal:
+              missing * median(taxSamples.map((s) => s.stateAndLocal)),
+            socialSecurity:
+              missing * median(taxSamples.map((s) => s.socialSecurity)),
+            medicare: missing * median(taxSamples.map((s) => s.medicare)),
+          })
+        : Array.from(planTaxes, ([name, amount]) => ({
+            name,
+            amount,
+            color: TAX_COLOR,
+            kind: "tax" as const,
+          }))
+            .filter((row) => row.amount > 0)
+            .sort((a, b) => b.amount - a.amount)
+      : [];
+  const taxes = mergeFlows(recordedTaxes, estimatedTaxes);
+
+  const recordedBenefits = splitPayroll(
+    recordedBenefitsTotal,
+    benefitWeights,
+    "Payroll benefits",
+    BENEFIT_COLOR,
+    "benefit"
+  );
+  const estimatedBenefits: Flow[] =
+    missing > 0
+      ? benefitSamples.length > 0
+        ? splitPayroll(
+            missing * median(benefitSamples),
+            benefitWeights,
+            "Payroll benefits",
+            BENEFIT_COLOR,
+            "benefit"
+          )
+        : Array.from(planBenefits, ([name, amount]) => ({
+            name,
+            amount,
+            color: BENEFIT_COLOR,
+            kind: "benefit" as const,
+          }))
+            .filter((row) => row.amount > 0)
+            .sort((a, b) => b.amount - a.amount)
+      : [];
+  const benefits = mergeFlows(recordedBenefits, estimatedBenefits);
+
+  const matchPerCheck = cents(plan.employerMatchPerPaycheck ?? 0);
+  const coveredChecks = recordedChecks + missing;
+  const employerMatch = {
+    amount: matchPerCheck * coveredChecks,
+    perCheck: matchPerCheck,
+    checks: coveredChecks,
+  };
+  const sumAmounts = (rows: Flow[]) => rows.reduce((n, r) => n + r.amount, 0);
+
   return {
     payroll: payroll.filter((row) => row.amount > 0),
     deferralLimit: capped?.limit,
@@ -236,6 +448,15 @@ export function prepareYear(
       missing,
       perCheck,
       samples: samples.length,
+    },
+    gross: {
+      recordedTaxes,
+      taxes,
+      recordedBenefits,
+      benefits,
+      employerMatch,
+      estimatedTaxTotal: sumAmounts(estimatedTaxes),
+      estimatedBenefitTotal: sumAmounts(estimatedBenefits),
     },
     weights,
     transfers,
@@ -365,16 +586,20 @@ export function combineGroups(rows: Flow[]) {
 // Round cumulative shares so the labeled deductions sum to the exact stub total.
 export function splitPayroll(
   amount: number,
-  weights: Map<string, number>
+  weights: Map<string, number>,
+  fallbackName = "Payroll investments",
+  color = "var(--investment-deferred)",
+  kind?: Flow["kind"]
 ): Flow[] {
   if (!amount) return [];
   const total = Array.from(weights.values()).reduce((a, b) => a + b, 0);
   if (!total)
     return [
       {
-        name: "Payroll investments",
+        name: fallbackName,
         amount,
-        color: "var(--investment-deferred)",
+        color,
+        kind,
       },
     ];
   let cumulative = 0,
@@ -387,7 +612,8 @@ export function splitPayroll(
       result.push({
         name,
         amount: next - assigned,
-        color: "var(--investment-deferred)",
+        color,
+        kind,
       });
     assigned = next;
   }

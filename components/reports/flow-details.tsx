@@ -29,6 +29,7 @@ export function FlowDetails({
   invested,
   estimated,
   stubOnly,
+  payroll,
 }: {
   node: FlowNode;
   currency: string;
@@ -38,6 +39,12 @@ export function FlowDetails({
   invested: number;
   estimated: number;
   stubOnly: number;
+  payroll?: {
+    taxes: number;
+    benefits: number;
+    matchPerCheck: number;
+    matchChecks: number;
+  };
 }) {
   const [open, setOpen] = useState(true);
   const title = useRef<HTMLHeadingElement>(null);
@@ -83,6 +90,16 @@ export function FlowDetails({
   const balance = node.kind === "surplus" || node.kind === "gap";
   const includesPay =
     node.kind === "pay" || parts?.some((row) => row.kind === "pay");
+  const isTax = node.kind === "tax";
+  const isBenefit = node.kind === "benefit";
+  const isMatch = node.kind === "match";
+  const payrollWithheld = [
+    payroll && payroll.taxes > 0 ? `${money(payroll.taxes)} in taxes` : null,
+    payroll && payroll.benefits > 0
+      ? `${money(payroll.benefits)} in benefits`
+      : null,
+    invested > 0 ? `${money(invested)} in payroll investments` : null,
+  ].filter(Boolean);
   return (
     <Sheet
       open={open}
@@ -145,18 +162,25 @@ export function FlowDetails({
               {expanded ? "Show less" : `Show all ${parts.length}`}
             </Button>
           )}
-          {includesPay && (invested > 0 || stubOnly > 0) && (
+          {includesPay && (payrollWithheld.length > 0 || stubOnly > 0) && (
             <p className="text-sm text-muted-foreground">
-              {invested > 0 && (
+              {payroll && (payroll.taxes > 0 || payroll.benefits > 0) ? (
                 <>
-                  This total includes{" "}
-                  {estimated === invested ? "an estimated " : ""}
-                  {money(invested)} invested directly from paychecks. These
-                  contributions don’t appear as separate transactions.{" "}
-                  {estimated > 0 && estimated < invested && (
-                    <>{money(estimated)} is estimated. </>
-                  )}
+                  Gross pay includes {payrollWithheld.join(", ")} withheld
+                  before net deposits.{" "}
                 </>
+              ) : (
+                invested > 0 && (
+                  <>
+                    This total includes{" "}
+                    {estimated === invested ? "an estimated " : ""}
+                    {money(invested)} invested directly from paychecks. These
+                    contributions don’t appear as separate transactions.{" "}
+                    {estimated > 0 && estimated < invested && (
+                      <>{money(estimated)} is estimated. </>
+                    )}
+                  </>
+                )
               )}
               {stubOnly > 0 && (
                 <>
@@ -166,12 +190,39 @@ export function FlowDetails({
               )}
             </p>
           )}
-          {!balance && !parts && !includesPay && !rows.length && (
-            <p className="text-muted-foreground">
-              This contribution comes from payroll. See Investments in the
+          {isMatch && (
+            <p className="text-sm text-muted-foreground">
+              {payroll && payroll.matchPerCheck > 0 && payroll.matchChecks > 0
+                ? `Estimated from your salary plan (${money(payroll.matchPerCheck)} × ${payroll.matchChecks} ${payroll.matchChecks === 1 ? "payday" : "paydays"}). `
+                : ""}
+              Employer contributions don’t appear as bank transactions or count
+              toward employee 401(k) deferral limits.
+            </p>
+          )}
+          {isTax && (
+            <p className="text-sm text-muted-foreground">
+              Withheld from paychecks before net deposit. See Payroll in the
               report for recorded and estimated amounts.
             </p>
           )}
+          {isBenefit && (
+            <p className="text-sm text-muted-foreground">
+              Deducted from paychecks before net deposit. See Payroll in the
+              report for recorded and estimated amounts.
+            </p>
+          )}
+          {!balance &&
+            !parts &&
+            !includesPay &&
+            !isMatch &&
+            !isTax &&
+            !isBenefit &&
+            !rows.length && (
+              <p className="text-muted-foreground">
+                This contribution comes from payroll. See Payroll in the report
+                for recorded and estimated amounts.
+              </p>
+            )}
           {rows.length > 0 && (
             <>
               <h4 ref={list} tabIndex={-1} className="font-medium outline-none">

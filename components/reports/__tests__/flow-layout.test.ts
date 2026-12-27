@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   buildBranches,
+  exportLayout,
   layout,
   rankedParts,
   sum,
@@ -77,4 +78,127 @@ it("keeps the selected salary category when adding direct investments", () => {
     true
   );
   expect(sources).toMatchObject([{ name: "Employment income", amount: 60000 }]);
+});
+
+it.each([true, false])(
+  "uses a wider, shorter export layout with non-overlapping outside labels (grouped %s)",
+  (grouped) => {
+    const { sources, sections } = buildBranches({ ...model, grouped }, true);
+    const result = exportLayout(sources, sections, sum(sources), {
+      sourceWidth: 210,
+      parentWidth: 190,
+      leafWidth: 310,
+    });
+    const leaves = result.points.filter((point) => point.side === "leaf");
+    const inputs = result.points.filter((point) => point.side === "source");
+    expect(result.width).toBeGreaterThan(result.height);
+    expect(result.sourceX).toBe(210);
+    expect(result.hub - (result.sourceX + result.bar)).toBeGreaterThanOrEqual(
+      240
+    );
+    expect(result.split - (result.hub + result.bar)).toBeGreaterThanOrEqual(
+      260
+    );
+    expect(result.end - (result.split + result.bar)).toBeGreaterThanOrEqual(
+      240
+    );
+    expect(inputs.every((point) => point.x === 210)).toBe(true);
+    expect(leaves.map((point) => point.node.name).sort()).toEqual(
+      rows.map((row) => row.name).sort()
+    );
+    let previous = -20;
+    for (const point of leaves) {
+      const center = point.y + point.h / 2;
+      expect(center - previous).toBeGreaterThanOrEqual(result.gap - 0.01);
+      expect(center + result.gap / 2 - 1).toBeLessThanOrEqual(result.height);
+      previous = center;
+    }
+  }
+);
+
+it("balances gross pay, employer match, taxes, and benefits across sources and sections", () => {
+  const taxes = [
+    {
+      name: "Federal income tax",
+      amount: 18000,
+      color: "var(--investment-other)",
+      kind: "tax" as const,
+    },
+    {
+      name: "Social Security",
+      amount: 6200,
+      color: "var(--investment-other)",
+      kind: "tax" as const,
+    },
+  ];
+  const benefits = [
+    {
+      name: "Health insurance",
+      amount: 3000,
+      color: "var(--cat-5)",
+      kind: "benefit" as const,
+    },
+  ];
+  const payroll = [
+    { name: "401(k)", amount: 8000, color: "var(--investment-deferred)" },
+  ];
+  const { sources, sections } = buildBranches(
+    {
+      left: [
+        {
+          name: "Paycheck",
+          kind: "pay",
+          amount: 60000,
+          color: "var(--sidebar-primary)",
+        },
+        { name: "Interest", amount: 2000, color: "var(--sidebar-primary)" },
+      ],
+      right: [
+        {
+          name: "Cash surplus",
+          kind: "surplus",
+          amount: 12000,
+          color: "var(--positive)",
+        },
+        {
+          name: "Rent",
+          group: "Housing",
+          amount: 30000,
+          color: "var(--cat-1)",
+        },
+        {
+          name: "Food",
+          group: "Everyday",
+          amount: 20000,
+          color: "var(--cat-2)",
+        },
+      ],
+      payroll,
+      invested: 8000,
+      taxes,
+      benefits,
+      employerMatch: 4000,
+      grouped: true,
+    },
+    true
+  );
+  expect(sources).toMatchObject([
+    { name: "Paycheck", kind: "pay", amount: 95200 },
+    { name: "Employer match", kind: "match", amount: 4000 },
+    { name: "Interest", amount: 2000 },
+  ]);
+  const leaves = sections.flatMap((section) => section.items);
+  expect(sum(leaves)).toBe(sum(sources));
+  expect(sections.map((section) => section.parent?.name)).toEqual([
+    "Savings",
+    "Taxes",
+    "Benefits",
+    "Housing",
+    "Everyday",
+  ]);
+  expect(sections[0].items).toMatchObject([
+    { name: "Cash surplus", amount: 12000 },
+    { name: "401(k)", amount: 8000 },
+    { name: "Employer match", kind: "match", amount: 4000 },
+  ]);
 });

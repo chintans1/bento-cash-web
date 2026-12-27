@@ -406,3 +406,126 @@ it("uses the payroll category name even when only pay stubs are available", () =
     { name: "Paycheck", kind: "pay", amount: 10000, transactions: [] },
   ]);
 });
+
+it("breaks down recorded taxes, named benefits, and employer match from stubs and plan", () => {
+  const stub = {
+    date: "2026-01-15",
+    gross: 5000,
+    pretax: 600,
+    investments: 400,
+    posttax: 50,
+    federal: 800,
+    stateAndLocal: 250,
+    socialSecurity: 310,
+    medicare: 72.5,
+  };
+  const data = prepareYear(
+    [
+      [tx(1, -2917.5, 1, { date: "2026-01-15" })],
+      [tx(2, -2917.5, 1, { date: "2026-02-15" })],
+    ],
+    "2026-02-28",
+    categories,
+    {
+      ...EMPTY_SALARY_PLAN,
+      annualSalary: 60000,
+      schedule: "monthly",
+      employerMatchPerPaycheck: 200,
+      paychecks: [stub],
+      deductions: [
+        {
+          label: "Health insurance",
+          type: "pretax-benefit",
+          unit: "fixed",
+          amount: 200,
+        },
+        { label: "Dental", type: "benefit", unit: "fixed", amount: 50 },
+        {
+          label: "401(k)",
+          type: "pretax-investment",
+          unit: "fixed",
+          amount: 400,
+        },
+      ],
+    },
+    []
+  );
+  expect(data.gross.recordedTaxes).toMatchObject([
+    { name: "Federal income tax", amount: 80000, kind: "tax" },
+    { name: "Social Security", amount: 31000, kind: "tax" },
+    { name: "State & local tax", amount: 25000, kind: "tax" },
+    { name: "Medicare", amount: 7250, kind: "tax" },
+  ]);
+  // One recorded stub + one uncovered posted payday estimated from stub median.
+  expect(data.gross.taxes).toMatchObject([
+    { name: "Federal income tax", amount: 160000, kind: "tax" },
+    { name: "Social Security", amount: 62000, kind: "tax" },
+    { name: "State & local tax", amount: 50000, kind: "tax" },
+    { name: "Medicare", amount: 14500, kind: "tax" },
+  ]);
+  expect(data.gross.recordedBenefits).toMatchObject([
+    { name: "Health insurance", amount: 20000, kind: "benefit" },
+    { name: "Dental", amount: 5000, kind: "benefit" },
+  ]);
+  expect(data.gross.benefits).toMatchObject([
+    { name: "Health insurance", amount: 40000, kind: "benefit" },
+    { name: "Dental", amount: 10000, kind: "benefit" },
+  ]);
+  expect(data.gross.employerMatch).toEqual({
+    amount: 40000,
+    perCheck: 20000,
+    checks: 2,
+  });
+});
+
+it("projects taxes, benefits, and employer match from the salary plan when no stubs exist", () => {
+  const data = prepareYear(
+    [
+      [
+        tx(1, -3000, 1, { date: "2026-01-15" }),
+        tx(2, -3000, 1, { date: "2026-01-30" }),
+      ],
+    ],
+    "2026-01-31",
+    categories,
+    {
+      ...EMPTY_SALARY_PLAN,
+      annualSalary: 108000,
+      schedule: "semimonthly",
+      employerMatchPerPaycheck: 135,
+      deductions: [
+        {
+          label: "Income tax withholding",
+          type: "tax",
+          unit: "percent",
+          amount: 24,
+        },
+        {
+          label: "Health insurance",
+          type: "benefit",
+          unit: "fixed",
+          amount: 85,
+        },
+        {
+          label: "Workplace retirement",
+          type: "pretax-investment",
+          unit: "percent",
+          amount: 8,
+        },
+      ],
+    },
+    []
+  );
+  expect(data.gross.recordedTaxes).toEqual([]);
+  expect(data.gross.taxes).toMatchObject([
+    { name: "Income tax withholding", amount: 216000, kind: "tax" },
+  ]);
+  expect(data.gross.benefits).toMatchObject([
+    { name: "Health insurance", amount: 17000, kind: "benefit" },
+  ]);
+  expect(data.gross.employerMatch).toEqual({
+    amount: 27000,
+    perCheck: 13500,
+    checks: 2,
+  });
+});

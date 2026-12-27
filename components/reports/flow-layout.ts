@@ -28,24 +28,50 @@ export type FlowModel = {
   payroll: Flow[];
   invested: number;
   grouped: boolean;
+  taxes?: Flow[];
+  benefits?: Flow[];
+  employerMatch?: number;
 };
 export function buildBranches(
-  { left, right, payroll, invested, grouped }: FlowModel,
+  {
+    left,
+    right,
+    payroll,
+    invested,
+    grouped,
+    taxes = [],
+    benefits = [],
+    employerMatch = 0,
+  }: FlowModel,
   all: boolean
 ) {
+  const taxTotal = sum(taxes);
+  const benefitTotal = sum(benefits);
+  const payrollAdd = invested + taxTotal + benefitTotal;
   const pay = left.find((row) => row.kind === "pay");
   const incomes = left.filter((row) => row.kind !== "pay");
-  if (pay || invested)
+  const matchRow: Flow | null =
+    employerMatch > 0
+      ? {
+          name: "Employer match",
+          kind: "match",
+          amount: employerMatch,
+          color: "var(--investment-tax-free)",
+        }
+      : null;
+  if (matchRow) incomes.unshift(matchRow);
+  if (pay || payrollAdd)
     incomes.unshift({
       ...pay,
       name: pay?.name ?? "Paychecks",
       kind: "pay",
-      amount: (pay?.amount ?? 0) + invested,
+      amount: (pay?.amount ?? 0) + payrollAdd,
       color: incomeColor,
     });
   const savings = [
     ...right.filter((r) => r.kind === "surplus" || r.kind === "transfer"),
     ...payroll,
+    ...(matchRow ? [matchRow] : []),
   ];
   const expenses = right.filter(
     (r) => r.kind !== "surplus" && r.kind !== "transfer"
@@ -65,6 +91,24 @@ export function buildBranches(
       ),
       items: savings,
       collapse: !all && savings.length > 1,
+    });
+  if (taxes.length)
+    sections.push({
+      parent: {
+        ...aggregate("Taxes", taxes, "var(--investment-other)"),
+        kind: "tax",
+      },
+      items: taxes,
+      collapse: !all && taxes.length > 1,
+    });
+  if (benefits.length)
+    sections.push({
+      parent: {
+        ...aggregate("Benefits", benefits, "var(--cat-5)"),
+        kind: "benefit",
+      },
+      items: benefits,
+      collapse: !all && benefits.length > 1,
     });
   const direct: FlowNode[] = [];
   let remaining = all ? Infinity : 10;
@@ -120,93 +164,186 @@ export type Point = {
   side: "source" | "parent" | "leaf";
   parent?: Point;
 };
-type Ribbon = { point: Point; path: string };
+export type Ribbon = {
+  point: Point;
+  path: string;
+  fromHub?: boolean;
+};
+export type LayoutOptions = {
+  labelWidth?: number;
+  sourceX?: number;
+  parentWidth?: number;
+  gap?: number;
+  sourceGap?: number;
+  bar?: number;
+};
+
+export function exportLayout(
+  sources: FlowNode[],
+  sections: Section[],
+  total: number,
+  {
+    sourceWidth,
+    parentWidth,
+    leafWidth,
+  }: { sourceWidth: number; parentWidth: number; leafWidth: number }
+) {
+  const leaves = sections.flatMap((s) => s.items);
+  const gap = 26;
+  const sourceGap = sources.length > 10 ? 26 : 42;
+  const estimatedHeight = Math.max(
+    leaves.length * gap,
+    sources.length * sourceGap,
+    320
+  );
+  const minRibbons = 240 + Math.max(260, parentWidth + 44) + 240;
+  const targetWidth = Math.min(
+    2400,
+    Math.max(1440, Math.round(estimatedHeight * 1.35))
+  );
+  const width = Math.max(
+    targetWidth,
+    sourceWidth + leafWidth + minRibbons + 20
+  );
+  return {
+    width,
+    gap,
+    sourceGap,
+    ...layout(sources, sections, width, total, {
+      labelWidth: leafWidth,
+      sourceX: sourceWidth,
+      parentWidth,
+      gap,
+      sourceGap,
+      bar: 10,
+    }),
+  };
+}
+
 export function layout(
   sources: FlowNode[],
   sections: Section[],
   width: number,
   total: number,
-  labelWidth?: number
+  options?: number | LayoutOptions
 ) {
-  const compact = width < 660;
-  const bar = compact ? 6 : 9;
-  const hub = Math.round(width * (compact ? 0.36 : 0.27));
+  const opts: LayoutOptions =
+    typeof options === "number" ? { labelWidth: options } : (options ?? {});
+  const compact = width < 660 && opts.sourceX === undefined;
+  const bar = opts.bar ?? (compact ? 6 : 9);
+  const sourceX = opts.sourceX ?? 0;
   const end =
     width -
-    (labelWidth ??
+    (opts.labelWidth ??
       Math.min(
         compact ? 190 : 220,
         Math.round(width * (compact ? 0.44 : 0.23))
       ));
-  const split = Math.round((hub + end) / 2);
+  let hub: number;
+  let split: number;
+  if (opts.sourceX !== undefined) {
+    const available = Math.max(0, end - sourceX - bar);
+    const leftSpan = Math.round(available * 0.29);
+    hub = sourceX + bar + leftSpan;
+    const midAvailable = Math.max(0, end - hub - bar);
+    const midSpan = Math.max(
+      Math.round(midAvailable * 0.5),
+      Math.min(Math.round(midAvailable * 0.62), (opts.parentWidth ?? 0) + 32)
+    );
+    split = hub + bar + midSpan;
+  } else {
+    hub = Math.round(width * (compact ? 0.36 : 0.27));
+    split = Math.round((hub + end) / 2);
+  }
   const leaves = sections.flatMap((s) => s.items);
+  const gap = opts.gap ?? (compact ? 44 : 38);
+  const sourceGap = opts.sourceGap ?? gap;
+  const rowCount = Math.max(leaves.length, sources.length);
   // Give long exports enough depth to keep narrow flows visible when scaled to fit.
   const depth = compact
     ? 190
-    : Math.max(
-        220,
-        360 - leaves.length * 9,
-        labelWidth ? 14 * Math.max(leaves.length, sources.length) : 0
-      );
+    : opts.labelWidth
+      ? Math.max(
+          240,
+          Math.min(Math.round(rowCount * gap * 0.58), 14 * rowCount)
+        )
+      : Math.max(220, 360 - leaves.length * 9);
   const scale = depth / total;
-  const gap = compact ? 44 : 38;
   const points: Point[] = [],
     ribbons: Ribbon[] = [];
-  function band(x: number, y: number, x2: number, y2: number, point: Point) {
+  function band(
+    x: number,
+    y: number,
+    x2: number,
+    y2: number,
+    point: Point,
+    fromHub = false
+  ) {
     const mid = (x + x2) / 2,
       h = point.h;
     ribbons.push({
       point,
+      fromHub,
       path: `M${x} ${y} C${mid} ${y} ${mid} ${y2} ${x2} ${y2} v${h} C${mid} ${y2 + h} ${mid} ${y + h} ${x} ${y + h}Z`,
     });
   }
   // Space label centers independently of ribbon thickness. Never inflate a small amount.
-  function stack(rows: FlowNode[], side: "source" | "leaf") {
+  function stack(rows: FlowNode[], side: "source" | "leaf", rowGap: number) {
     let bottom = 0,
-      center = -gap / 2;
+      center = -rowGap / 2;
     return rows.map((node) => {
       const h = node.amount * scale;
-      center = Math.max(center + gap, bottom + Math.max(h / 2 + 4, gap / 2));
-      bottom = center + Math.max(h / 2 + 4, gap / 2);
+      center = Math.max(
+        center + rowGap,
+        bottom + Math.max(h / 2 + 4, rowGap / 2)
+      );
+      bottom = center + Math.max(h / 2 + 4, rowGap / 2);
       return {
         node,
-        x: side === "source" ? 0 : end,
+        x: side === "source" ? sourceX : end,
         y: center - h / 2,
         h,
         side,
       };
     });
   }
-  const inputs = stack(sources, "source");
+  const inputs = stack(sources, "source", sourceGap);
   const outputs = stack(
     compact
       ? sections.flatMap((s) => (s.collapse && s.parent ? [s.parent] : s.items))
       : leaves,
-    "leaf"
+    "leaf",
+    gap
   );
-  const extent = (rows: Point[]) => {
+  const extent = (rows: Point[], rowGap: number) => {
     const last = rows.at(-1);
-    return last ? last.y + last.h / 2 + Math.max(gap / 2, last.h / 2 + 4) : 0;
+    return last
+      ? last.y + last.h / 2 + Math.max(rowGap / 2, last.h / 2 + 4)
+      : 0;
   };
-  const height = Math.max(extent(inputs), extent(outputs), depth + 8);
+  const height = Math.max(
+    extent(inputs, sourceGap),
+    extent(outputs, gap),
+    depth + 8
+  );
   const pool = (height - depth) / 2;
   let cursor = pool;
-  const inputOffset = (height - extent(inputs)) / 2;
+  const inputOffset = (height - extent(inputs, sourceGap)) / 2;
   for (const point of inputs) {
     point.y += inputOffset;
     points.push(point);
-    band(bar, point.y, hub, cursor, point);
+    band(sourceX + bar, point.y, hub, cursor, point);
     cursor += point.h;
   }
   cursor = pool;
-  const offset = (height - extent(outputs)) / 2;
+  const offset = (height - extent(outputs, gap)) / 2;
   outputs.forEach((p) => {
     p.y += offset;
   });
   if (compact) {
     for (const point of outputs) {
       points.push(point);
-      band(hub + bar, cursor, end, point.y, point);
+      band(hub + bar, cursor, end, point.y, point, true);
       cursor += point.h;
     }
   } else {
@@ -229,14 +366,14 @@ export function layout(
           side: "parent",
         };
         points.push(parent);
-        band(hub + bar, cursor, split, branch, parent);
+        band(hub + bar, cursor, split, branch, parent, true);
       }
       for (const child of children) {
         const point = { ...child, parent };
         points.push(point);
         if (parent) band(split + bar, branch, end, child.y, point);
         else {
-          band(hub + bar, branch, split, child.y, point);
+          band(hub + bar, branch, split, child.y, point, true);
           band(split, child.y, end, child.y, point);
         }
         branch += child.h;
@@ -244,5 +381,17 @@ export function layout(
       }
     }
   }
-  return { points, ribbons, height, hub, depth, bar, pool, compact, split };
+  return {
+    points,
+    ribbons,
+    height,
+    hub,
+    depth,
+    bar,
+    pool,
+    compact,
+    split,
+    sourceX,
+    end,
+  };
 }

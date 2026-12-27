@@ -22,12 +22,19 @@ export function YearFlow({
   cash,
   stubOnly,
   estimated,
+  payroll,
 }: {
   model: FlowModel;
   estimated: number;
   currency: string;
   cash: { income: number; spent: number; transferred: number };
   stubOnly: number;
+  payroll?: {
+    taxes: number;
+    benefits: number;
+    matchPerCheck: number;
+    matchChecks: number;
+  };
 }) {
   const [all, setAll] = useState(false);
 
@@ -94,6 +101,7 @@ export function YearFlow({
           estimated={estimated}
           cash={cash}
           stubOnly={stubOnly}
+          payroll={payroll}
         />
       )}
     </div>
