@@ -431,6 +431,48 @@ describe("account-group performance", () => {
     ]);
   });
 
+  it("starts YTD at the prior December close and stops at the current month", () => {
+    const history = [
+      manual(1, [
+        ["2025-11", 80],
+        ["2025-12", 100],
+        ["2026-01", 130],
+        ["2026-02", 150],
+      ]),
+    ];
+    const chart = computeNetWorthPerformance(
+      history,
+      groupedAccounts,
+      "all",
+      "ytd",
+      new Date(2026, 0, 15)
+    );
+    expect(chart.points.map((point) => point.month)).toEqual([
+      "2025-12",
+      "2026-01",
+    ]);
+    expect(chart.points[1].change).toBe(30);
+  });
+
+  it("shows two snapshots for a one-month change and the entire history for All", () => {
+    const history = [
+      manual(1, [
+        ["2025-12", 100],
+        ["2026-01", 130],
+        ["2026-02", 150],
+      ]),
+    ];
+    const totals = (range: number | "all") =>
+      computeNetWorthPerformance(
+        history,
+        groupedAccounts,
+        "all",
+        range
+      ).points.map((point) => point.total);
+    expect(totals(1)).toEqual([130, 150]);
+    expect(totals("all")).toEqual([100, 130, 150]);
+  });
+
   it("builds a combined chart with prior-month account changes", () => {
     const history = [
       manual(1, [

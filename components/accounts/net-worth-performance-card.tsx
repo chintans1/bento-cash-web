@@ -188,7 +188,9 @@ export function NetWorthPerformanceCard({
   accounts,
   primaryCurrency,
   compact = false,
+  reportRange,
 }: {
+  reportRange?: number | "ytd" | "all";
   history: BalanceHistoryAccount[] | null;
   error?: string | null;
   accounts: NormalizedAccount[];
@@ -197,7 +199,8 @@ export function NetWorthPerformanceCard({
 }) {
   const monthLabel = compact ? compactMonthLabel : formatFullMonthKey;
   const [group, setGroup] = useState<AccountGroup>("all");
-  const [range, setRange] = useState(12);
+  const [localRange, setRange] = useState(12);
+  const range = reportRange ?? localRange;
 
   const chart = useMemo(() => {
     if (!history) return null;
@@ -224,13 +227,15 @@ export function NetWorthPerformanceCard({
           <CardTitle className={compact ? "text-sm font-semibold" : "text-lg"}>
             {compact ? "Balance history" : "Net worth history"}
           </CardTitle>
-          <SegmentedControl
-            label="History period"
-            options={HISTORY_RANGES}
-            value={range}
-            onChange={setRange}
-            className="grid auto-cols-fr grid-flow-col"
-          />
+          {reportRange === undefined && (
+            <SegmentedControl
+              label="History period"
+              options={HISTORY_RANGES}
+              value={localRange}
+              onChange={setRange}
+              className="grid auto-cols-fr grid-flow-col"
+            />
+          )}
         </div>
         <Select
           items={GROUPS}

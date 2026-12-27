@@ -4,6 +4,7 @@ import {
   type NetWorth,
   type NormalizedAccount,
 } from "@/lib/accounts/normalize";
+import { monthKeyOf } from "@/lib/date-utils";
 import type { BalanceHistoryAccount } from "./client";
 import { getAccountGroup } from "@/lib/accounts/groups";
 import {
@@ -339,14 +340,11 @@ export function computeNetWorthPerformance(
   history: BalanceHistoryAccount[],
   accounts: NormalizedAccount[],
   group: AccountGroup,
-  months: number
+  range: number | "all" | "ytd",
+  today = new Date()
 ): NetWorthPerformance {
-  return performanceForSources(
-    historyForAccountGroup(history, accounts, group),
-    accounts,
-    group,
-    months
-  );
+  const filtered = historyForAccountGroup(history, accounts, group);
+  return performanceForSources(filtered, accounts, group, range, today);
 }
 
 export type PortfolioPoint = NetWorthPerformancePoint & {
@@ -436,11 +434,24 @@ function performanceForSources(
   history: BalanceHistoryAccount[],
   accounts: NormalizedAccount[],
   group: AccountGroup,
-  months: number
+  range: number | "all" | "ytd",
+  today: Date
 ): NetWorthPerformance {
   const combined = computeNetWorthHistory(history, accounts);
-  const visible = months ? combined.slice(-months) : combined;
-  const firstVisible = combined.length - visible.length;
+  let firstVisible = 0;
+  let end = combined.length;
+  if (range === "ytd") {
+    // December's closing balance is the opening balance for the year.
+    const opening = monthKeyOf(today.getFullYear() - 1, 12);
+    const current = monthKeyOf(today.getFullYear(), today.getMonth() + 1);
+    while (firstVisible < end && combined[firstVisible].month < opening)
+      firstVisible++;
+    while (end > firstVisible && combined[end - 1].month > current) end--;
+  } else if (typeof range === "number" && range > 0) {
+    // A one-month change needs two monthly snapshots.
+    firstVisible = Math.max(0, end - Math.max(2, range));
+  }
+  const visible = combined.slice(firstVisible, end);
   const series = group === "all" ? [] : accountSeries(history, accounts);
 
   const points = visible.map((point, index) => {

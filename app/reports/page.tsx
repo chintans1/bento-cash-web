@@ -80,6 +80,7 @@ const ranges = [
   }),
   { value: "ytd", label: "YTD" },
 ] as const;
+const wealthRanges = [...ranges, { value: "all", label: "All" }] as const;
 type ReportRange = (typeof ranges)[number]["value"];
 
 const paceRanges = [
@@ -207,11 +208,18 @@ function MonthlyDetails({
   );
 }
 
-function WealthReport({ scope }: { scope: string | null }) {
+function WealthReport({
+  scope,
+  range,
+}: {
+  scope: string | null;
+  range: ReportRange | "all";
+}) {
   const { accounts, primaryCurrency } = useAppData();
   const { history, error } = useBalanceHistory(scope);
   return (
     <NetWorthPerformanceCard
+      reportRange={range}
       history={history}
       error={error}
       accounts={accounts}
@@ -245,9 +253,11 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
       ? "pace"
       : (reports.find(({ value }) => value === searchParams.get("report"))
           ?.value ?? "cash-flow");
+  const wealthActive = active === "net-worth";
   const range =
     ranges.find(({ value }) => String(value) === searchParams.get("range"))
-      ?.value ?? 6;
+      ?.value ?? (wealthActive ? 12 : 6);
+  const wealthRange = searchParams.get("range") === "all" ? "all" : range;
   const group =
     searchParams.get("group") === "merchant" ? "merchant" : "category";
 
@@ -261,18 +271,24 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
     value: string
   ) {
     const params = new URLSearchParams(searchParams.toString());
+    if (
+      key === "report" &&
+      value !== "net-worth" &&
+      params.get("range") === "all"
+    ) {
+      params.delete("range");
+    }
     params.set(key, value);
     router.replace(`/reports?${params}`, { scroll: false });
   }
   const paceActive = active === "pace";
   const planActive = active === "plan";
-  const wealthActive = active === "net-worth";
   const [attempt, setAttempt] = useState(0);
   const today = new Date();
   const year = today.getFullYear();
   const month = today.getMonth() + 1;
   const ytd = useYearToDate(
-    range === "ytd" && !paceActive,
+    range === "ytd" && !paceActive && !wealthActive && !planActive,
     year,
     month,
     today.getDate()
@@ -368,11 +384,11 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
                 )
               }
             />
-          ) : wealthActive || paceActive ? undefined : (
+          ) : paceActive ? undefined : (
             <SegmentedControl
               label="Report period"
-              options={ranges}
-              value={range}
+              options={wealthActive ? wealthRanges : ranges}
+              value={wealthActive ? wealthRange : range}
               onChange={(v) => setReportParam("range", String(v))}
               className="[&_button]:px-2"
             />
@@ -455,7 +471,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
         ) : loading ? (
           <Skeleton className="h-72" />
         ) : wealthActive ? (
-          <WealthReport scope={scope} />
+          <WealthReport scope={scope} range={wealthRange} />
         ) : planActive ? (
           <PlanReport
             key={monthKeyOf(budgetPeriod.year, budgetPeriod.month)}
