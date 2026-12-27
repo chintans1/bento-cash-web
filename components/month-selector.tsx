@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MONTH_NAMES, isCurrentOrFutureMonth } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,7 @@ export function MonthSelector({
   allowFuture?: boolean;
   className?: string;
 }) {
+  const monthName = MONTH_NAMES[month - 1];
   const atCurrentMonth = isCurrentOrFutureMonth(year, month);
 
   const now = new Date();
@@ -64,10 +65,18 @@ export function MonthSelector({
   }, [enableShortcuts, onPrev, onNext, disableNext, disablePrev]);
 
   return (
-    <div className={cn("flex items-center justify-end gap-1", className)}>
+    <div
+      className={cn("flex items-center justify-end @lg/main:gap-1", className)}
+    >
       {(allowFuture ? !current : !atCurrentMonth) && (
-        <Button variant="ghost" className="h-10" onClick={onToday}>
-          This month
+        <Button
+          variant="ghost"
+          className="h-10 @max-lg/main:w-10 @max-lg/main:px-0"
+          title="This month"
+          onClick={onToday}
+        >
+          <CalendarDays aria-hidden className="@lg/main:hidden" />
+          <span className="@max-lg/main:sr-only">This month</span>
         </Button>
       )}
       <Button
@@ -78,13 +87,25 @@ export function MonthSelector({
         disabled={disablePrev}
         onClick={onPrev}
       >
-        <ChevronLeft className="size-4" />
+        {refreshing && (
+          <Loader2
+            aria-hidden
+            className="size-4 animate-spin @lg/main:hidden"
+          />
+        )}
+        <ChevronLeft
+          className={cn("size-4", refreshing && "@max-lg/main:hidden")}
+        />
       </Button>
       <span
         aria-live="polite"
-        className="min-w-32 text-center text-sm font-medium tabular-nums"
+        className="min-w-18 text-center text-sm font-medium whitespace-nowrap tabular-nums @lg/main:min-w-32"
       >
-        {MONTH_NAMES[month - 1]} {year}
+        <span className="@max-lg/main:sr-only">{monthName}</span>
+        <span aria-hidden className="@lg/main:hidden">
+          {monthName.slice(0, 3)}
+        </span>{" "}
+        {year}
       </span>
       <Button
         variant="ghost"
@@ -99,7 +120,7 @@ export function MonthSelector({
       <Loader2
         aria-hidden={!refreshing}
         className={cn(
-          "size-3.5 animate-spin text-muted-foreground transition-opacity",
+          "hidden size-3.5 animate-spin text-muted-foreground transition-opacity @lg/main:block",
           refreshing ? "opacity-100" : "opacity-0"
         )}
       />
