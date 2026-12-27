@@ -152,7 +152,8 @@ function Review({
   const [mode, setMode] = useState<Mode>("Separate");
   const [overrides, setOverrides] = useState(new Set<number>());
   const [estimate, setEstimate] = useState(true);
-  const [grouped, setGrouped] = useState(true);
+  const { params, replace } = useViewParams();
+  const grouped = params.get("flow") !== "categories";
   const { left, right, spent, count, oneOff, monthly } = useMemo(
     () => summarizeYear(data, mode, overrides, groups),
     [data, mode, overrides, groups]
@@ -190,13 +191,13 @@ function Review({
     );
   return (
     <>
-      <dl className="grid grid-cols-2 gap-3 @2xl/main:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @2xl/main:grid-cols-4">
         {[
           { label: "Income", value: money(income), tone: "text-positive" },
           {
             label: adjusted ? "Adjusted spending" : "Spending",
             value: money(spent),
-            tone: "text-negative",
+            tone: "text-series-1",
           },
           {
             label: adjusted ? "Adjusted savings" : "Savings",
@@ -204,10 +205,7 @@ function Review({
           },
           { label: "Savings rate", value: rate ?? "—" },
         ].map(({ label, value, tone }) => (
-          <div
-            key={label}
-            className="flex min-w-0 flex-col-reverse items-center gap-1 rounded-xl bg-card px-2 py-4 ring-1 ring-border @2xl/main:py-5"
-          >
+          <div key={label} className="flex min-w-0 flex-col gap-1">
             <dt className="text-xs font-medium text-muted-foreground">
               {label}
             </dt>
@@ -220,32 +218,37 @@ function Review({
         ))}
       </dl>
       <Card>
-        <CardContent className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-heading text-lg font-semibold">Cash flow</h3>
-            <div className="flex flex-wrap items-center gap-2">
-              {groups.size > 0 && (
-                <SegmentedControl
-                  label="Spending by"
-                  options={[
-                    {
-                      value: "groups",
-                      label: (
-                        <>
-                          Groups
-                          <span className="hidden @3xl/main:inline">
-                            {" "}
-                            + categories
-                          </span>
-                        </>
-                      ),
-                    },
-                    { value: "categories", label: "Categories" },
-                  ]}
-                  value={grouped ? "groups" : "categories"}
-                  onChange={(v) => setGrouped(v === "groups")}
-                />
-              )}
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-heading text-base font-medium @3xl/main:mr-auto">
+              Cash flow
+            </h3>
+
+            {groups.size > 0 && (
+              <SegmentedControl
+                label="Spending by"
+                options={[
+                  {
+                    value: "groups",
+                    label: (
+                      <>
+                        Groups
+                        <span className="hidden @3xl/main:inline">
+                          {" "}
+                          + categories
+                        </span>
+                      </>
+                    ),
+                  },
+                  { value: "categories", label: "Categories" },
+                ]}
+                value={grouped ? "groups" : "categories"}
+                onChange={(v) =>
+                  replace({ flow: v === "groups" ? null : "categories" })
+                }
+              />
+            )}
+            <div className="flex items-center gap-2">
               <Sheet>
                 <SheetTrigger render={<Button variant="outline" size="sm" />}>
                   Investments
@@ -385,6 +388,12 @@ function Review({
           </div>
           {left.length || invested ? (
             <YearFlow
+              cash={{
+                income: data.income,
+                spent,
+                transferred: data.transferred,
+              }}
+              stubOnly={data.stubOnly}
               left={left}
               right={right}
               grouped={grouped && groups.size > 0}
