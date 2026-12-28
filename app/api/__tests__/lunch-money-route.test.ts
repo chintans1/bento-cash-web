@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   getRequestUser: vi.fn(),
   hasSameOrigin: vi.fn(),
   resolveLunchMoneyClient: vi.fn(),
+  refreshOAuthConnection: vi.fn(),
   getFeatureSetting: vi.fn(),
 }));
 
@@ -14,6 +15,8 @@ vi.mock("@/lib/server/session", () => ({
 }));
 vi.mock("@/lib/server/lunch-money-client", () => ({
   resolveLunchMoneyClient: mocks.resolveLunchMoneyClient,
+  refreshOAuthConnection: mocks.refreshOAuthConnection,
+  LunchMoneyReauthorizationRequired: class extends Error {},
 }));
 
 vi.mock("@/lib/server/feature-settings", () => ({
@@ -408,7 +411,47 @@ describe("authenticated Lunch Money routes", () => {
     mocks.resolveLunchMoneyClient.mockReturnValue({
       status: "reauthorization_required",
     });
-    expect((await getMe(request(`me?${query}`))).status).toBe(401);
+    const response = await getMe(request(`me?${query}`));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({
+      code: "reauthorization_required",
+    });
+  });
+
+  it.each([
+    [401, 401],
+    [500, 502],
+  ])("classifies a %i after refreshing OAuth", async (upstream, status) => {
+    mocks.resolveLunchMoneyClient.mockReturnValueOnce({
+      status: "ready",
+      client,
+      authMethod: "oauth",
+      ciphertext: "old",
+    });
+    client.getMe.mockRejectedValueOnce(new LunchMoneyError("expired", 401));
+    mocks.refreshOAuthConnection.mockResolvedValueOnce({
+      credential: { accessToken: "new" },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          Response.json({ message: "private" }, { status: upstream })
+        )
+    );
+    try {
+      const response = await getMe(request(`me?${query}`));
+      expect(response.status).toBe(status);
+      const body = (await response.json()) as { code?: string; error: string };
+      expect(body.code).toBe(
+        status === 401 ? "reauthorization_required" : undefined
+      );
+      expect(body.error).not.toContain("private");
+      expect(mocks.refreshOAuthConnection).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("validates endpoint inputs before opening a connection", async () => {

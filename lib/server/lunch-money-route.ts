@@ -5,6 +5,7 @@ import { LunchMoneyError } from "@lunch-money/lunch-money-js-v2";
 import { createOAuthClient } from "@/lib/lunchmoney/client";
 import type { ServerLMClient } from "@/lib/lunchmoney/client";
 import {
+  LunchMoneyReauthorizationRequired,
   refreshOAuthConnection,
   resolveLunchMoneyClient,
 } from "@/lib/server/lunch-money-client";
@@ -61,49 +62,69 @@ export async function lunchMoneyRoute<T extends { connectionId: string }>(
   if (resolved.status === "not_found") {
     return json({ error: "Connection not found" }, 404);
   }
-  if (resolved.status === "reauthorization_required") {
+  function unavailable() {
     return json(
-      { error: "Reconnect this Lunch Money budget to continue." },
+      { error: "Lunch Money is temporarily unavailable. Try again shortly." },
+      503
+    );
+  }
+  if (resolved.status === "unavailable") return unavailable();
+
+  function reconnect() {
+    return json(
+      {
+        code: "reauthorization_required",
+        error: "Reconnect this Lunch Money budget to continue.",
+      },
       401
     );
   }
+  if (resolved.status === "reauthorization_required") return reconnect();
 
   async function respond(client: ServerLMClient, input: T, userId: string) {
     const result = await run(client, input, userId);
     return result instanceof Response ? result : json({ data: result });
   }
 
+  function failure(error: unknown) {
+    if (error instanceof InvalidLunchMoneyRequest)
+      return json({ error: error.message }, 400);
+    if (error instanceof LunchMoneyError && error.status === 401)
+      return reconnect();
+    return json({ error: "Lunch Money unavailable" }, 502);
+  }
+
   try {
     return await respond(resolved.client, parsed.data, user.id);
   } catch (error) {
     if (
-      resolved.authMethod === "oauth" &&
-      error instanceof LunchMoneyError &&
-      error.status === 401
-    ) {
-      try {
-        const { credential } = await refreshOAuthConnection(
-          user.id,
-          parsed.data.connectionId,
-          resolved.ciphertext
-        );
-        const client = createOAuthClient(
-          credential.accessToken,
-          lunchMoneyApiBaseUrl()
-        );
-        return await respond(client, parsed.data, user.id);
-      } catch {
-        return json(
-          { error: "Reconnect this Lunch Money budget to continue." },
-          401
-        );
-      }
+      resolved.authMethod !== "oauth" ||
+      !(error instanceof LunchMoneyError) ||
+      error.status !== 401
+    )
+      return failure(error);
+
+    let refreshed;
+    try {
+      refreshed = await refreshOAuthConnection(
+        user.id,
+        parsed.data.connectionId,
+        resolved.ciphertext
+      );
+    } catch (cause) {
+      return cause instanceof LunchMoneyReauthorizationRequired
+        ? reconnect()
+        : unavailable();
     }
-    const message =
-      error instanceof Error ? error.message : "Lunch Money request failed";
-    return json(
-      { error: message },
-      error instanceof InvalidLunchMoneyRequest ? 400 : 502
-    );
+
+    try {
+      const client = createOAuthClient(
+        refreshed.credential.accessToken,
+        lunchMoneyApiBaseUrl()
+      );
+      return await respond(client, parsed.data, user.id);
+    } catch (retryError) {
+      return failure(retryError);
+    }
   }
 }

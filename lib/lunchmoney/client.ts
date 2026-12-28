@@ -274,7 +274,8 @@ function createTokenClient(
         recurring_id: recurringId,
       });
       if (updated.recurring_id === recurringId) return updated;
-    } catch {
+    } catch (error) {
+      if (error instanceof LunchMoneyError && error.status === 401) throw error;
       if (!options.allowLegacyV1) {
         throw new Error("Lunch Money could not update this split part");
       }
@@ -521,58 +522,65 @@ export function createOAuthClient(
   });
 }
 
-async function remoteRequest<T>(
-  connectionId: string,
-  path: string,
-  method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE" = "GET",
-  body?: Record<string, unknown>,
-  signal?: AbortSignal
-): Promise<T> {
-  const url = `/api/lunch-money/${path}${
-    method === "GET"
-      ? `${path.includes("?") ? "&" : "?"}connectionId=${encodeURIComponent(connectionId)}`
-      : ""
-  }`;
-  const response = await fetch(url, {
-    method,
-    cache: "no-store",
-    ...(signal && { signal }),
-    ...(body && {
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ connectionId, ...body }),
-    }),
-  });
-  const payload = (await response.json().catch(() => null)) as {
-    data?: T;
-    error?: string;
-    message?: string;
-  } | null;
-  if (!response.ok) {
-    const message = [payload?.error, payload?.message].find(
-      (value) => typeof value === "string" && value.trim()
-    );
-    throw new Error(message ?? "Lunch Money request failed");
-  }
-  return payload?.data as T;
-}
-
 /** Browser client backed by an authenticated server-side LM connection. */
-export function createRemoteClient(connectionId: string): LMClient {
+export function createRemoteClient(
+  connectionId: string,
+  onReconnect?: () => void
+): LMClient {
+  async function remoteRequest<T>(
+    path: string,
+    method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE" = "GET",
+    body?: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<T> {
+    const url = `/api/lunch-money/${path}${
+      method === "GET"
+        ? `${path.includes("?") ? "&" : "?"}connectionId=${encodeURIComponent(connectionId)}`
+        : ""
+    }`;
+    const response = await fetch(url, {
+      method,
+      cache: "no-store",
+      ...(signal && { signal }),
+      ...(body && {
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ connectionId, ...body }),
+      }),
+    });
+    const payload = (await response.json().catch(() => null)) as {
+      code?: string;
+      data?: T;
+      error?: string;
+      message?: string;
+    } | null;
+    if (!response.ok) {
+      if (
+        response.status === 401 &&
+        payload?.code === "reauthorization_required" &&
+        !signal?.aborted
+      )
+        onReconnect?.();
+      const message = [payload?.error, payload?.message].find(
+        (value) => typeof value === "string" && value.trim()
+      );
+      throw new Error(message ?? "Lunch Money request failed");
+    }
+    return payload?.data as T;
+  }
+
   const getManualAccounts = (): Promise<ManualAccount[]> =>
-    remoteRequest(connectionId, "accounts/manual");
+    remoteRequest("accounts/manual");
   const getPlaidAccounts = (): Promise<PlaidAccount[]> =>
-    remoteRequest(connectionId, "accounts/plaid");
+    remoteRequest("accounts/plaid");
 
   return {
-    getMe: () => remoteRequest(connectionId, "me"),
+    getMe: () => remoteRequest("me"),
     getTransactionsForMonth: (year, month, metadata) =>
       remoteRequest(
-        connectionId,
         `transactions?year=${year}&month=${month}${metadata ? "&metadata=true" : ""}`
       ),
     getRecurringHistory: (id, end, signal) =>
       remoteRequest(
-        connectionId,
         `recurring-items/history?id=${id}&end=${end}`,
         "GET",
         undefined,
@@ -580,14 +588,13 @@ export function createRemoteClient(connectionId: string): LMClient {
       ),
     getAccountActivity: ({ source, accountId, offset }, signal) =>
       remoteRequest(
-        connectionId,
         `accounts/activity?source=${source}&accountId=${accountId}&offset=${offset}`,
         "GET",
         undefined,
         signal
       ),
-    getCategories: () => remoteRequest(connectionId, "categories"),
-    getTags: () => remoteRequest(connectionId, "tags"),
+    getCategories: () => remoteRequest("categories"),
+    getTags: () => remoteRequest("tags"),
     getManualAccounts,
     getPlaidAccounts,
     async getAccounts() {
@@ -599,63 +606,62 @@ export function createRemoteClient(connectionId: string): LMClient {
     },
     getRecurringItems: (period) =>
       remoteRequest(
-        connectionId,
         period
           ? `recurring-items?year=${period.year}&month=${period.month}`
           : "recurring-items"
       ),
-    getBalanceHistory: () => remoteRequest(connectionId, "balance-history"),
+    getBalanceHistory: () => remoteRequest("balance-history"),
     getBudgetSummary: (year, month) =>
-      remoteRequest(connectionId, `budget-summary?year=${year}&month=${month}`),
+      remoteRequest(`budget-summary?year=${year}&month=${month}`),
     updateMonthlyBudget: (input) =>
-      remoteRequest(connectionId, "budget-summary", "PUT", input),
+      remoteRequest("budget-summary", "PUT", input),
     syncRecurringBudgets: (input) =>
-      remoteRequest(connectionId, "budget-summary", "POST", input),
+      remoteRequest("budget-summary", "POST", input),
     createManualAccount: (data) =>
-      remoteRequest(connectionId, "accounts/manual", "POST", { data }),
+      remoteRequest("accounts/manual", "POST", { data }),
     createTransactions: (data) =>
-      remoteRequest(connectionId, "transactions", "POST", { data }),
+      remoteRequest("transactions", "POST", { data }),
     upsertBalanceHistory: (accountType, accountId, balances) =>
-      remoteRequest(connectionId, "balance-history", "PUT", {
+      remoteRequest("balance-history", "PUT", {
         accountType,
         accountId,
         balances,
       }),
     updateManualAccount: (id, data) =>
-      remoteRequest(connectionId, `accounts/manual/${id}`, "PATCH", { data }),
+      remoteRequest(`accounts/manual/${id}`, "PATCH", { data }),
     updateTransaction: (id, patch) =>
-      remoteRequest(connectionId, `transactions/${id}`, "PATCH", { patch }),
+      remoteRequest(`transactions/${id}`, "PATCH", { patch }),
     deleteTransaction: (id) =>
-      remoteRequest(connectionId, `transactions/${id}`, "DELETE", {
+      remoteRequest(`transactions/${id}`, "DELETE", {
         connectionId,
       }),
     updateSplitChildRecurring: (id, recurringId) =>
-      remoteRequest(connectionId, `transactions/${id}/recurring`, "PATCH", {
+      remoteRequest(`transactions/${id}/recurring`, "PATCH", {
         recurringId,
       }),
     updateTransactions: (transactions) =>
-      remoteRequest(connectionId, "transactions/bulk", "PATCH", {
+      remoteRequest("transactions/bulk", "PATCH", {
         transactions,
       }),
-    getTransaction: (id) => remoteRequest(connectionId, `transactions/${id}`),
+    getTransaction: (id) => remoteRequest(`transactions/${id}`),
     splitTransaction: (id, children, recurringIds) =>
-      remoteRequest(connectionId, `transactions/${id}/split`, "POST", {
+      remoteRequest(`transactions/${id}/split`, "POST", {
         children,
         recurringIds: recurringIds ?? children.map(() => null),
       }),
     replaceSplit: (id, children, recurringIds) =>
-      remoteRequest(connectionId, `transactions/${id}/split`, "PUT", {
+      remoteRequest(`transactions/${id}/split`, "PUT", {
         children,
         recurringIds: recurringIds ?? children.map(() => null),
       }),
     unsplitTransaction: (id) =>
-      remoteRequest(connectionId, `transactions/${id}/split`, "DELETE", {
+      remoteRequest(`transactions/${id}/split`, "DELETE", {
         connectionId,
       }),
     groupTransactions: (input) =>
-      remoteRequest(connectionId, "transactions/group", "POST", { input }),
+      remoteRequest("transactions/group", "POST", { input }),
     ungroupTransaction: (id) =>
-      remoteRequest(connectionId, `transactions/group/${id}`, "DELETE", {
+      remoteRequest(`transactions/group/${id}`, "DELETE", {
         connectionId,
       }),
   };

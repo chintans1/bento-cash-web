@@ -9,6 +9,7 @@ const sdk = vi.hoisted(() => ({
 }));
 
 vi.mock("@lunch-money/lunch-money-js-v2", () => ({
+  LunchMoneyError: class extends Error {},
   LunchMoneyClient: class {
     transactions = sdk;
     recurringItems = { getAll: sdk.getAllRecurring };

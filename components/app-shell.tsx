@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { signInWithPrimaryIdentityProvider } from "@/lib/auth-client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CircleAlert, Menu, X } from "lucide-react";
@@ -35,6 +37,44 @@ function MobileHeader() {
   );
 }
 
+function ReconnectBudget({ id, name }: { id: string; name: string }) {
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function reconnect() {
+    setOpening(true);
+    setFailed(false);
+    try {
+      await signInWithPrimaryIdentityProvider(id);
+    } catch {
+      setFailed(true);
+      setOpening(false);
+    }
+  }
+
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center gap-3 border-b bg-muted/50 px-page-gutter py-3 text-sm md:px-page-gutter-wide"
+    >
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="font-medium">Lunch Money needs your permission again</p>
+        <p className="wrap-anywhere text-muted-foreground">
+          Select <strong>{name}</strong> in Lunch Money to restore access.
+        </p>
+        {failed && (
+          <p className="text-destructive">
+            Couldn’t open Lunch Money. Try again.
+          </p>
+        )}
+      </div>
+      <Button disabled={opening} onClick={reconnect}>
+        {opening ? "Opening Lunch Money…" : "Reconnect budget"}
+      </Button>
+    </div>
+  );
+}
+
 function AuthError() {
   const { error, clearError } = useAuth();
   if (!error) return null;
@@ -60,7 +100,7 @@ function AuthError() {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { isSignedIn, isDemo } = useAuth();
+  const { isSignedIn, isDemo, needsReconnect, activeConnection } = useAuth();
   const pathname = usePathname();
   const showPublicBrandLink = pathname === "/privacy-policy";
 
@@ -100,6 +140,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <MobileHeader />
           <AuthError />
+          {!showPublicBrandLink && needsReconnect && activeConnection && (
+            <ReconnectBudget
+              key={activeConnection.id}
+              id={activeConnection.id}
+              name={activeConnection.budgetName || activeConnection.label}
+            />
+          )}
           <SessionGate>{children}</SessionGate>
         </div>
       </SidebarProvider>

@@ -38,6 +38,7 @@ type ConnectionClientResult =
       authMethod: "oauth";
       ciphertext: string;
     }
+  | { status: "unavailable" }
   | { status: "not_found" }
   | { status: "reauthorization_required" };
 
@@ -62,12 +63,17 @@ export async function refreshOAuthConnection(
       return { credential, ciphertext: record.ciphertext };
     }
     if (record.refreshAttemptId) {
+      // A slow refresh may still succeed after this request stops waiting.
+      // Older, untimestamped claims predate this format and cannot be replayed.
+      const startedAt = Number(record.refreshAttemptId.split(":")[0]);
+      if (!Number.isFinite(startedAt) || Date.now() - startedAt >= 30_000)
+        throw new LunchMoneyReauthorizationRequired();
       await new Promise((resolve) => setTimeout(resolve, 200));
       continue;
     }
     if (!credential.refreshToken) throw new LunchMoneyReauthorizationRequired();
 
-    const attemptId = randomUUID();
+    const attemptId = `${Date.now()}:${randomUUID()}`;
     if (
       !(await claimOAuthRefresh(
         userId,
@@ -97,16 +103,15 @@ export async function refreshOAuthConnection(
         attemptId,
         replacement
       );
-      if (!ciphertext) {
-        throw new LunchMoneyReauthorizationRequired();
-      }
+      // Another authorization may have replaced this credential mid-flight.
+      if (!ciphertext) continue;
       return { credential: replacement, ciphertext };
     } catch {
       // The server may have consumed the old refresh token. Never retry it.
       throw new LunchMoneyReauthorizationRequired();
     }
   }
-  throw new LunchMoneyReauthorizationRequired();
+  throw new Error("Lunch Money refresh still pending");
 }
 
 export async function resolveLunchMoneyClient(
@@ -139,8 +144,10 @@ export async function resolveLunchMoneyClient(
       );
       credential = refreshed.credential;
       ciphertext = refreshed.ciphertext;
-    } catch {
-      return { status: "reauthorization_required" };
+    } catch (error) {
+      return error instanceof LunchMoneyReauthorizationRequired
+        ? { status: "reauthorization_required" }
+        : { status: "unavailable" };
     }
   }
 

@@ -70,6 +70,17 @@ claim remains and the user must reauthorize instead of replaying the consumed
 token. Reauthorization clears the claim. API-key connections keep their
 existing ownership, settings, and cache scopes.
 
+A Lunch Money API response with HTTP 401 and `code: "reauthorization_required"`
+shows a reconnect action for the active budget. A session 401 has no such
+code. Requests waiting on another refresh return 503 after ten seconds while
+the claim is recent. After thirty seconds an unresolved claim requires
+reauthorization. Neither case replays the refresh token.
+
+Reconnecting starts OAuth with the original connection ID and page path.
+The completion route checks the signed-in user's connection against the
+budget returned by Lunch Money before updating credentials and returning
+to the page. Users must resubmit any interrupted edits themselves.
+
 Provider-specific code stays behind two boundaries:
 
 - `lib/server/identity-provider.ts` configures Lunch Money as the Better Auth

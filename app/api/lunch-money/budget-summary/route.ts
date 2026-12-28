@@ -33,11 +33,7 @@ const updateSchema = monthQuery.extend({
 });
 
 function handleBudgetWriteError(error: unknown) {
-  if (error instanceof LunchMoneyError && error.status === 401)
-    throw new LunchMoneyError(
-      "Reconnect this Lunch Money budget to continue.",
-      401
-    );
+  if (error instanceof LunchMoneyError && error.status === 401) throw error;
   if (error instanceof LunchMoneyError && error.status === 429)
     return lunchMoneyJson(
       { error: "Lunch Money is busy. Try again shortly." },
