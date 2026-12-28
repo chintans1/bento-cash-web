@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
 import {
   PLAID_REFRESH_COOLDOWN_MS,
@@ -25,6 +26,7 @@ function storedCooldown(key: string) {
 }
 
 export function usePlaidRefresh(connectionId: string, budgetId: string) {
+  const { requestReconnect } = useAuth();
   const { refreshAccounts } = useAppData();
   const storageKey = `bento:plaid-refresh:${budgetId}`;
   const statusUrl = `${PLAID_REFRESH_PATH}?connectionId=${encodeURIComponent(connectionId)}`;
@@ -145,7 +147,12 @@ export function usePlaidRefresh(connectionId: string, budgetId: string) {
       if (controller.signal.aborted) return;
       const retryAt = validRetryAt(payload.retryAt);
       if (retryAt) rememberCooldown(retryAt);
-      if (response.status === 202) setRefreshQueued(true);
+      if (
+        response.status === 401 &&
+        payload.code === "reauthorization_required"
+      )
+        requestReconnect(connectionId);
+      else if (response.status === 202) setRefreshQueued(true);
       else if (response.status !== 429)
         setError(payload.error ?? "Could not request a Plaid refresh.");
     } catch {

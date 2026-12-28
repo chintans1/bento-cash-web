@@ -85,6 +85,31 @@ describe("Lunch Money client resolution", () => {
     );
   });
 
+  it("keeps an in-flight refresh retryable without replaying an abandoned token", async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.getConnectionCredentialRecord.mockResolvedValue({
+        credential: {
+          type: "oauth",
+          accessToken: "old",
+          refreshToken: "claimed",
+        },
+        ciphertext: "encrypted",
+        refreshAttemptId: `${Date.now()}:pending`,
+      });
+      const pending = resolveLunchMoneyClient("user-1", "connection-1");
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await pending).toEqual({ status: "unavailable" });
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(await resolveLunchMoneyClient("user-1", "connection-1")).toEqual({
+        status: "reauthorization_required",
+      });
+      expect(mocks.refreshLunchMoneyTokens).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("replaces a rotated refresh token under a database claim", async () => {
     const original = {
       credential: {

@@ -25,6 +25,8 @@ interface AuthContextValue {
   connections: LunchMoneyConnection[];
   activeConnection: LunchMoneyConnection | null;
   dataScopeKey: string | null;
+  needsReconnect: boolean;
+  requestReconnect: (connectionId: string) => void;
   error: string | null;
   clearError: () => void;
   switchConnection: (connectionId: string) => Promise<void>;
@@ -50,6 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [connectionState, setConnectionState] = useState<
     (LunchMoneyConnectionsState & { userId: string }) | null
   >(null);
+  const [reconnectId, setReconnectId] = useState<string | null>(null);
   const [isDemo, setIsDemo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -61,9 +64,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ? "This Lunch Money email is not linked to your Bento Cash account. Sign in with the matching email."
         : authError === "oauth_identity_mismatch"
           ? "Your Lunch Money email does not match this Bento Cash account."
-          : authError === "oauth_connection_failed"
-            ? "Signed in, but couldn't connect the selected Lunch Money budget. Try again."
-            : "Couldn't sign in with Lunch Money. Please try again.";
+          : authError === "oauth_budget_mismatch"
+            ? "That budget doesn’t match. Reconnect and select the original budget in Lunch Money."
+            : authError === "oauth_connection_failed"
+              ? "Signed in, but couldn't connect the selected Lunch Money budget. Try again."
+              : "Couldn't sign in with Lunch Money. Please try again.";
     queueMicrotask(() => setError(message));
     url.searchParams.delete("error");
     window.history.replaceState(
@@ -111,13 +116,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ? `${user.id}:${activeConnection.id}`
       : null;
 
+  const activeId = activeConnection?.id;
   // Layout effects run before the page's passive data-fetching effects.
   useLayoutEffect(() => {
+    let current = true;
     if (isDemo) setActiveClient(createDemoClient());
-    else if (activeConnection)
-      setActiveClient(createRemoteClient(activeConnection.id));
+    else if (activeId)
+      setActiveClient(
+        createRemoteClient(activeId, () => {
+          if (current) setReconnectId(activeId);
+        })
+      );
     else setActiveClient(null);
-  }, [activeConnection, isDemo]);
+    return () => {
+      current = false;
+    };
+  }, [activeId, isDemo]);
 
   async function switchConnection(connectionId: string) {
     setError(null);
@@ -153,6 +167,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     await authClient.signOut();
     setConnectionState(null);
+    setReconnectId(null);
     setError(null);
   }
 
@@ -177,6 +192,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         activeConnection,
         dataScopeKey,
         error,
+        needsReconnect: !isDemo && activeConnection?.id === reconnectId,
+        requestReconnect: (id) => {
+          if (!isDemo && activeConnection?.id === id) setReconnectId(id);
+        },
         clearError: () => setError(null),
         switchConnection,
         removeConnection,

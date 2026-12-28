@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getRequestUser: vi.fn(),
   first: vi.fn(),
+  match: vi.fn(),
   getLunchMoneyProfile: vi.fn(),
   upsertOAuthConnection: vi.fn(),
   symmetricDecrypt: vi.fn(),
@@ -31,19 +32,23 @@ const request = new Request(
 );
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   process.env.BETTER_AUTH_SECRET = "test-secret";
   mocks.getRequestUser.mockResolvedValue({
     id: "existing-google-user",
     email: "owner@example.com",
   });
-  mocks.first.mockResolvedValue({
-    accountId: "17",
-    accessToken: "encrypted-access",
-    refreshToken: "encrypted-refresh",
-    accessTokenExpiresAt: "2099-01-01T00:00:00.000Z",
-    scope: "me:read offline_access",
-  });
+  mocks.first.mockImplementation(async (sql: string) =>
+    sql.includes("active_connection")
+      ? mocks.match()
+      : {
+          accountId: "17",
+          accessToken: "encrypted-access",
+          refreshToken: "encrypted-refresh",
+          accessTokenExpiresAt: "2099-01-01T00:00:00.000Z",
+          scope: "me:read offline_access",
+        }
+  );
   mocks.symmetricDecrypt.mockImplementation(
     async ({ data }: { data: string }) => data.replace("encrypted-", "")
   );
@@ -105,6 +110,32 @@ describe("Lunch Money OAuth completion", () => {
       "error=oauth_identity_mismatch"
     );
     expect(mocks.upsertOAuthConnection).not.toHaveBeenCalled();
+  });
+
+  it("returns to the original page only after matching the owned budget", async () => {
+    mocks.match.mockReturnValueOnce({ id: "home" });
+    const response = await GET(
+      new Request(request.url + "?reconnectId=home&returnTo=/accounts")
+    );
+    expect(mocks.first).toHaveBeenLastCalledWith(
+      expect.stringContaining("active_connection"),
+      ["existing-google-user", "home", "42"]
+    );
+    expect(mocks.upsertOAuthConnection).toHaveBeenCalledOnce();
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/accounts"
+    );
+  });
+
+  it("rejects a different budget and external return URL", async () => {
+    mocks.match.mockReturnValueOnce(null);
+    const response = await GET(
+      new Request(request.url + "?reconnectId=home&returnTo=//other.example")
+    );
+    expect(mocks.upsertOAuthConnection).not.toHaveBeenCalled();
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/?error=oauth_budget_mismatch"
+    );
   });
 
   it("requires a Bento session", async () => {

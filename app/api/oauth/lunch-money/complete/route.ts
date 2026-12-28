@@ -13,7 +13,12 @@ interface OAuthAccountRow {
 }
 
 function redirect(request: Request, error?: string): Response {
-  const target = new URL("/", request.url);
+  const params = new URL(request.url).searchParams;
+  const path = params.get("returnTo") ?? "/";
+  const target = new URL(
+    params.has("reconnectId") && /^\/[a-z-]*$/.test(path) ? path : "/",
+    request.url
+  );
   if (error) target.searchParams.set("error", error);
   return Response.redirect(target, 303);
 }
@@ -50,6 +55,15 @@ export async function GET(request: Request): Promise<Response> {
       profile.email.toLowerCase() !== user.email.toLowerCase()
     ) {
       return redirect(request, "oauth_identity_mismatch");
+    }
+
+    const reconnectId = new URL(request.url).searchParams.get("reconnectId");
+    if (reconnectId !== null) {
+      const match = await store.first<{ id: string }>(
+        'select "id" from "active_connection" where "userId" = ? and "id" = ? and "externalAccountId" = ?',
+        [user.id, reconnectId, String(profile.account_id)]
+      );
+      if (!match) return redirect(request, "oauth_budget_mismatch");
     }
 
     const expiresAt = account.accessTokenExpiresAt;

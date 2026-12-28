@@ -4,6 +4,29 @@ import { createRemoteClient } from "@/lib/lunchmoney/client";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("remote Lunch Money client", () => {
+  it("requests reconnection only for a budget-specific 401", async () => {
+    const reconnect = vi.fn();
+    const client = createRemoteClient("home", reconnect);
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({ error: "Unauthorized" }, { status: 401 })
+        )
+        .mockResolvedValueOnce(
+          Response.json(
+            { error: "Access expired", code: "reauthorization_required" },
+            { status: 401 }
+          )
+        )
+    );
+    await expect(client.getMe()).rejects.toThrow("Unauthorized");
+    expect(reconnect).not.toHaveBeenCalled();
+    await expect(client.getMe()).rejects.toThrow("Access expired");
+    expect(reconnect).toHaveBeenCalledOnce();
+  });
+
   it("shows the provider message from a transaction validation error", async () => {
     vi.stubGlobal(
       "fetch",
