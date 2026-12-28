@@ -54,6 +54,7 @@ import {
   type MonthlyReport,
 } from "@/lib/lunchmoney/reports";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 const reports = [
@@ -61,7 +62,17 @@ const reports = [
   { value: "spending", label: "Spending" },
   { value: "income", label: "Income" },
   { value: "plan", label: "Budget vs. actual" },
-  { value: "year", label: "Year in review" },
+  {
+    value: "year",
+    label: (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+        Year in review
+        <Badge className="bg-sidebar-primary/10 px-1.5 text-sidebar-primary">
+          Beta
+        </Badge>
+      </span>
+    ),
+  },
   { value: "net-worth", label: "Net worth" },
 ] as const;
 type Report = (typeof reports)[number]["value"] | "pace";
