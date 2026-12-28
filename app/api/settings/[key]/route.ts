@@ -4,6 +4,7 @@ import {
   setFeatureSetting,
 } from "@/lib/server/feature-settings";
 import { getRequestUser, hasSameOrigin } from "@/lib/server/session";
+import { readReviewSettings } from "@/lib/lunchmoney/review-settings";
 import { readSalaryPlan, SALARY_PLAN_KEY } from "@/lib/budget";
 
 type RouteContext = { params: Promise<{ key: string }> };
@@ -46,13 +47,16 @@ export async function PUT(request: Request, { params }: RouteContext) {
     value?: unknown;
   } | null;
   const { key } = await params;
-  const maxLength = key === SALARY_PLAN_KEY ? 32768 : 4096;
+  const review = /^year_review_\d{4}$/.test(key);
+  const maxLength = review || key === SALARY_PLAN_KEY ? 32768 : 4096;
   if (!id || typeof body?.value !== "string" || body.value.length > maxLength) {
     return Response.json({ error: "Invalid setting" }, { status: 400 });
   }
   if (!validKey(key)) {
     return Response.json({ error: "Invalid setting key" }, { status: 400 });
   }
+  if (review && !readReviewSettings(body.value))
+    return Response.json({ error: "Invalid review settings" }, { status: 400 });
   if (key === SALARY_PLAN_KEY && !readSalaryPlan(body.value)) {
     return Response.json({ error: "Invalid salary plan" }, { status: 400 });
   }

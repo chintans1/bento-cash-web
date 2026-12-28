@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { EMPTY_SALARY_PLAN } from "@/lib/budget/schema";
 import type { Transaction } from "../client";
 import {
+  additionalPayroll,
   combineGroups,
   prepareYear,
   summarizeYear,
@@ -527,5 +528,151 @@ it("projects taxes, benefits, and employer match from the salary plan when no st
     amount: 27000,
     perCheck: 13500,
     checks: 2,
+  });
+});
+
+it("groups only eligible income and adds a second salary's deductions once", () => {
+  const cats = new Map(categories);
+  for (const id of [4, 5])
+    cats.set(id, {
+      name: "Pay " + id,
+      is_income: true,
+      exclude_from_totals: false,
+    });
+  const data = prepareYear(
+    [[tx(1, -100, 1), tx(2, -40, 4), tx(3, -25, 5), tx(4, 10, 2)]],
+    "2026-01-31",
+    cats,
+    { ...EMPTY_SALARY_PLAN, paychecks: [check] },
+    [],
+    new Set(),
+    "USD",
+    {
+      sources: [
+        {
+          name: "Second salary",
+          ids: [2, 4, 5],
+          basis: "net",
+          tax: 20,
+          benefits: 5,
+          investments: 10,
+          match: 2,
+        },
+      ],
+      allocations: {},
+    }
+  );
+  const { left } = summarizeYear(data, "Separate", new Set());
+  expect(left).toMatchObject([
+    { name: "Paycheck", amount: 10000 },
+    {
+      name: "Second salary",
+      amount: 6500,
+      transactions: [{ id: 2 }, { id: 3 }],
+    },
+  ]);
+  expect(additionalPayroll(left)).toMatchObject({
+    added: 3700,
+    sources: [{ amount: 10000 }, { amount: 10000 }, { amount: 200 }],
+    taxes: [{ amount: 2000 }],
+    benefits: [{ amount: 500 }],
+    investments: [{ amount: 1000 }, { amount: 200 }],
+  });
+  expect(data.invested).toBe(1500);
+  expect(data.conflicts).toEqual([]);
+});
+it("reconciles split pay across linked income categories and respects recorded gross", () => {
+  const cats = new Map(categories);
+  cats.set(4, { name: "Wages", is_income: true, exclude_from_totals: false });
+  const run = (basis: "plan" | "recorded") =>
+    prepareYear(
+      [[tx(1, -60, 1), tx(2, -40, 4)]],
+      "2026-01-31",
+      cats,
+      { ...EMPTY_SALARY_PLAN, paycheckCategoryId: 1, paychecks: [check] },
+      [],
+      new Set(),
+      "USD",
+      {
+        sources: [
+          {
+            name: "Salary",
+            ids: [4, 1],
+            basis,
+            tax: 0,
+            benefits: 0,
+            investments: 0,
+            match: 0,
+          },
+        ],
+        allocations: {},
+      }
+    );
+  expect(run("plan")).toMatchObject({
+    income: 10000,
+    invested: 1500,
+    conflicts: [],
+    sources: [{ name: "Salary", kind: "pay", amount: 10000 }],
+  });
+  expect(run("recorded")).toMatchObject({
+    income: 10000,
+    invested: 0,
+    conflicts: [],
+  });
+});
+it("keeps direct taxes and savings out of one-offs while retaining cash movement", () => {
+  const cats = new Map(categories);
+  cats.set(4, {
+    name: "Income tax",
+    is_income: false,
+    exclude_from_totals: false,
+  });
+  const data = prepareYear(
+    [[tx(1, -100, 1), tx(2, 30, 4), tx(3, -5, 4), tx(4, 10, 2)]],
+    "2026-01-31",
+    cats,
+    EMPTY_SALARY_PLAN,
+    [],
+    new Set(),
+    "USD",
+    { sources: [], allocations: { 2: "saving" } }
+  );
+  const summary = summarizeYear(data, "Hide", new Set([2, 4]));
+  expect(summary).toMatchObject({
+    paidTax: 2500,
+    savedTransfers: 1000,
+    count: 0,
+    balance: 6500,
+    monthly: [{ spending: 0, spent: 3500 }],
+  });
+  expect(summary.right.map((r) => r.kind)).toEqual([
+    "surplus",
+    "paidTax",
+    "transfer",
+  ]);
+});
+
+it("only removes matching payroll deposits from investment accounts", () => {
+  const run = (credit: number) =>
+    prepareYear(
+      [[tx(1, -100, 1), tx(2, -credit, 1, { plaid_account_id: 7 })]],
+      "2026-01-31",
+      categories,
+      { ...EMPTY_SALARY_PLAN, paychecks: [check] },
+      [],
+      new Set(),
+      "USD",
+      undefined,
+      new Set(["plaid-7"])
+    );
+  expect(run(15)).toMatchObject({
+    income: 10000,
+    invested: 1500,
+    monthly: [{ received: 10000 }],
+    conflicts: [],
+  });
+  expect(run(12)).toMatchObject({
+    income: 11200,
+    monthly: [{ received: 11200 }],
   });
 });

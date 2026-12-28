@@ -137,3 +137,25 @@ describe("user/account-scoped settings", () => {
     expect(mocks.setFeatureSetting).not.toHaveBeenCalled();
   });
 });
+
+it("rejects overlapping income sources before saving review settings", async () => {
+  const context = { params: Promise.resolve({ key: "year_review_2026" }) };
+  const profile = {
+    name: "Salary",
+    ids: [10],
+    basis: "net",
+    tax: 100,
+    benefits: 0,
+    investments: 0,
+    match: 0,
+  };
+  const save = (sources: (typeof profile)[]) =>
+    PUT(
+      request("PUT", { value: JSON.stringify({ sources, allocations: {} }) }),
+      context
+    );
+  expect((await save([profile, profile])).status).toBe(400);
+  expect((await save([{ ...profile, tax: -5 }])).status).toBe(400);
+  expect(mocks.setFeatureSetting).not.toHaveBeenCalled();
+  expect((await save([profile])).status).toBe(200);
+});

@@ -35,7 +35,7 @@ export function FlowDetails({
   currency: string;
   onClose: () => void;
   trigger: HTMLElement | null;
-  cash: { income: number; spent: number; transferred: number };
+  cash: { income: number; spent: number; transferred: number; taxes: number };
   invested: number;
   estimated: number;
   stubOnly: number;
@@ -134,9 +134,15 @@ export function FlowDetails({
                 <dt>Net spending</dt>
                 <dd>{money(-cash.spent)}</dd>
               </div>
-              {cash.transferred > 0 && (
+              {cash.taxes !== 0 && (
                 <div className="flex justify-between">
-                  <dt>Investment transfers</dt>
+                  <dt>Net taxes paid</dt>
+                  <dd>{money(-cash.taxes)}</dd>
+                </div>
+              )}
+              {cash.transferred !== 0 && (
+                <div className="flex justify-between">
+                  <dt>Savings transfers</dt>
                   <dd>{money(-cash.transferred)}</dd>
                 </div>
               )}
@@ -190,9 +196,23 @@ export function FlowDetails({
               )}
             </p>
           )}
+          {node.withheld && payroll && (
+            <p className="text-sm text-muted-foreground">
+              Includes{" "}
+              {money(
+                node.withheld.tax +
+                  node.withheld.benefits +
+                  node.withheld.investments
+              )}{" "}
+              in deductions entered for this source.
+            </p>
+          )}
           {isMatch && (
             <p className="text-sm text-muted-foreground">
-              {payroll && payroll.matchPerCheck > 0 && payroll.matchChecks > 0
+              {!node.manualMatch &&
+              payroll &&
+              payroll.matchPerCheck > 0 &&
+              payroll.matchChecks > 0
                 ? `Estimated from your salary plan (${money(payroll.matchPerCheck)} × ${payroll.matchChecks} ${payroll.matchChecks === 1 ? "payday" : "paydays"}). `
                 : ""}
               Employer contributions don’t appear as bank transactions or count

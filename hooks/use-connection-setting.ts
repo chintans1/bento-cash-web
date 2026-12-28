@@ -11,6 +11,8 @@ export function useConnectionSetting(key: string, defaultValue: string) {
     key: string;
     value: string;
     failed?: boolean;
+    saveFailed?: boolean;
+    saving?: boolean;
   } | null>(null);
   const revision = useRef(0);
   const writeQueue = useRef(Promise.resolve());
@@ -57,9 +59,27 @@ export function useConnectionSetting(key: string, defaultValue: string) {
       stored?.scope === scope && stored.key === key
         ? stored.value
         : defaultValue;
-    setStored({ scope, key, value });
+    const write = { scope, key, value, saving: true };
+    setStored(write);
+    function finish(ok: boolean) {
+      setStored((current) =>
+        current === write
+          ? {
+              scope: write.scope,
+              key,
+              value: ok ? value : previous,
+              saveFailed: !ok,
+            }
+          : current
+      );
+    }
     if (scope === "demo") {
-      localStorage.setItem(`${key}:demo`, value);
+      try {
+        localStorage.setItem(`${key}:demo`, value);
+        finish(true);
+      } catch {
+        finish(false);
+      }
       return;
     }
     writeQueue.current = writeQueue.current
@@ -73,28 +93,16 @@ export function useConnectionSetting(key: string, defaultValue: string) {
             body: JSON.stringify({ value }),
           }
         );
-        if (!response.ok) {
-          setStored((current) =>
-            current?.scope === scope &&
-            current.key === key &&
-            current.value === value
-              ? { scope, key, value: previous }
-              : current
-          );
-        }
+        finish(response.ok);
       })
-      .catch(() => {
-        setStored((current) =>
-          current?.scope === scope &&
-          current.key === key &&
-          current.value === value
-            ? { scope, key, value: previous }
-            : current
-        );
-      });
+      .catch(() => finish(false));
   }
 
+  const current = stored?.scope === scope && stored.key === key ? stored : null;
   return {
+    saving: current?.saving,
+    loadFailed: current?.failed,
+    saveFailed: current?.saveFailed,
     ready: stored?.scope === scope && stored.key === key && !stored.failed,
     value:
       stored?.scope === scope && stored.key === key

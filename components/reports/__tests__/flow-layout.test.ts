@@ -30,7 +30,7 @@ it("ranks categories across groups before taking the first six without changing 
   const order = other.parts!.map((row) => row.name);
   const ranked = rankedParts(other)!;
   expect(ranked.slice(0, 6).map((row) => row.name)).toEqual(
-    rows.slice(2, 8).map((row) => row.name)
+    rows.slice(7, 13).map((row) => row.name)
   );
   expect(sum(ranked)).toBe(other.amount);
   expect(other.parts!.map((row) => row.name)).toEqual(order);
@@ -47,9 +47,12 @@ it.each([true, false])(
       230
     );
     const leaves = points.filter((point) => point.side === "leaf");
-    expect(leaves.map((point) => point.node.name).sort()).toEqual(
-      rows.map((row) => row.name).sort()
-    );
+    expect(
+      leaves
+        .flatMap(({ node }) => node.parts ?? [node])
+        .map((row) => row.name)
+        .sort()
+    ).toEqual(rows.map((row) => row.name).sort());
     expect(sum(leaves.map((point) => point.node))).toBe(sum(sources));
     let previous = -20;
     for (const point of leaves) {
@@ -103,9 +106,12 @@ it.each([true, false])(
       240
     );
     expect(inputs.every((point) => point.x === 210)).toBe(true);
-    expect(leaves.map((point) => point.node.name).sort()).toEqual(
-      rows.map((row) => row.name).sort()
-    );
+    expect(
+      leaves
+        .flatMap(({ node }) => node.parts ?? [node])
+        .map((row) => row.name)
+        .sort()
+    ).toEqual(rows.map((row) => row.name).sort());
     let previous = -20;
     for (const point of leaves) {
       const center = point.y + point.h / 2;
@@ -183,20 +189,23 @@ it("balances gross pay, employer match, taxes, and benefits across sources and s
     true
   );
   expect(sources).toMatchObject([
-    { name: "Paycheck", kind: "pay", amount: 95200 },
+    { name: "Gross pay", kind: "pay", amount: 95200 },
     { name: "Employer match", kind: "match", amount: 4000 },
     { name: "Interest", amount: 2000 },
   ]);
   const leaves = sections.flatMap((section) => section.items);
   expect(sum(leaves)).toBe(sum(sources));
   expect(sections.map((section) => section.parent?.name)).toEqual([
-    "Savings",
+    "Spending",
     "Taxes",
-    "Benefits",
+    "Savings",
+  ]);
+  expect(sections[0].items.map((r) => r.name)).toEqual([
     "Housing",
     "Everyday",
+    "Health insurance",
   ]);
-  expect(sections[0].items).toMatchObject([
+  expect(sections[2].items).toMatchObject([
     { name: "Cash surplus", amount: 12000 },
     { name: "401(k)", amount: 8000 },
     { name: "Employer match", kind: "match", amount: 4000 },
