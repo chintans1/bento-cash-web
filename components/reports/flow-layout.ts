@@ -141,7 +141,6 @@ export function buildBranches(
     sources,
     sections,
     expandable: all || expandable,
-
     shortfall,
   };
 }
@@ -178,8 +177,8 @@ export function exportLayout(
   }: { sourceWidth: number; parentWidth: number; leafWidth: number }
 ) {
   const leaves = sections.flatMap((s) => s.items);
-  const gap = 26;
-  const sourceGap = sources.length > 10 ? 26 : 42;
+  const gap = leaves.length > 20 ? 28 : 34;
+  const sourceGap = 52;
   const estimatedHeight = Math.max(
     leaves.length * gap,
     sources.length * sourceGap,
@@ -253,7 +252,7 @@ export function layout(
     ? 190
     : opts.labelWidth
       ? Math.max(
-          240,
+          opts.sourceX !== undefined ? 320 : 240,
           Math.min(Math.round(rowCount * gap * 0.58), 14 * rowCount)
         )
       : Math.max(220, 360 - leaves.length * 9);
@@ -304,6 +303,16 @@ export function layout(
     "leaf",
     gap
   );
+  // Leave room for two lines at the allocation bar even for tiny adjacent sections.
+  if (opts.sourceX !== undefined) {
+    let offset = 0,
+      index = 0;
+    for (const section of sections) {
+      if (index > 0) offset += Math.max(0, 50 - gap);
+      const endIndex = index + section.items.length;
+      while (index < endIndex) outputs[index++].y += offset;
+    }
+  }
   const extent = (rows: Point[], rowGap: number) => {
     const last = rows.at(-1);
     return last
