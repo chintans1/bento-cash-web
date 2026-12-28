@@ -1,3 +1,6 @@
+import { useConnectionSetting } from "@/hooks/use-connection-setting";
+import { readReviewSettings, defaults } from "@/lib/lunchmoney/review-settings";
+import { CustomizeReview } from "./review-settings";
 import { useViewParams } from "@/hooks/use-view-params";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -18,6 +21,7 @@ import {
 } from "@/lib/date-utils";
 import {
   prepareYear,
+  additionalPayroll,
   summarizeYear,
   splitPayroll,
   type Mode,
@@ -31,7 +35,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { openFlowExport } from "./flow-export";
-import { buildBranches } from "./flow-layout";
+import { buildBranches, sum } from "./flow-layout";
 import { YearFlow } from "./year-flow";
 
 export function YearReview({ scope }: { scope: string | null }) {
@@ -60,8 +64,13 @@ export function YearReview({ scope }: { scope: string | null }) {
     isDemo
   );
   const { months, error } = useTransactionHistory(count, scope, attempt, year);
+  const setting = useConnectionSetting(
+    "year_review_" + year,
+    JSON.stringify(defaults)
+  );
   const data = useMemo(
     () =>
+      (setting.ready || setting.loadFailed) &&
       months &&
       plan &&
       prepareYear(
@@ -71,9 +80,24 @@ export function YearReview({ scope }: { scope: string | null }) {
         plan,
         tags,
         new Set(accounts.filter((a) => a.type === "cash").map((a) => a.id)),
-        primaryCurrency
+        primaryCurrency,
+        readReviewSettings(setting.value) ?? defaults,
+        new Set(
+          accounts.filter((a) => a.type === "investment").map((a) => a.id)
+        )
       ),
-    [months, through, categoryMap, plan, tags, accounts, primaryCurrency]
+    [
+      months,
+      through,
+      categoryMap,
+      plan,
+      tags,
+      accounts,
+      primaryCurrency,
+      setting.value,
+      setting.ready,
+      setting.loadFailed,
+    ]
   );
   const groups = useMemo(() => {
     const map = new Map<number, string>();
@@ -115,6 +139,16 @@ export function YearReview({ scope }: { scope: string | null }) {
           </Button>
         </div>
       </div>
+      {setting.loadFailed && (
+        <p role="alert">
+          Couldn’t load customizations. Showing the default review.
+        </p>
+      )}
+      {setting.saveFailed && (
+        <p role="alert">
+          Couldn’t save customizations. Your previous settings are still in use.
+        </p>
+      )}
       {error || loadError ? (
         <div role="alert">
           Couldn’t load the full year.{" "}
@@ -133,7 +167,18 @@ export function YearReview({ scope }: { scope: string | null }) {
       ) : (
         <Review
           through={through}
-          key={year}
+          key={JSON.stringify([scope, year])}
+          customize={
+            <CustomizeReview
+              year={String(year)}
+              settings={data.settings}
+              ready={setting.ready && !setting.saving}
+              save={setting.setValue}
+              automatic={data.automatic}
+              currency={primaryCurrency}
+              hasPlan={!!(plan?.annualSalary || plan?.paychecks?.length)}
+            />
+          }
           data={data}
           groups={groups}
           currency={primaryCurrency}
@@ -144,11 +189,13 @@ export function YearReview({ scope }: { scope: string | null }) {
 }
 
 function Review({
+  customize,
   through,
   data,
   groups,
   currency,
 }: {
+  customize: React.ReactNode;
   through: string;
   data: ReturnType<typeof prepareYear>;
   groups: Map<number, string>;
@@ -159,20 +206,35 @@ function Review({
   const [estimate, setEstimate] = useState(true);
   const { params, replace } = useViewParams();
   const grouped = params.get("flow") !== "categories";
-  const { left, right, spent, count, oneOff, monthly } = useMemo(
+  const {
+    left,
+    right,
+    spent: cashOut,
+    paidTax,
+    savedTransfers,
+    count,
+    oneOff,
+    monthly,
+  } = useMemo(
     () => summarizeYear(data, mode, overrides, groups),
     [data, mode, overrides, groups]
   );
   const money = (n: number) => formatCurrency(n / 100, currency, true);
   const { amount, missing, perCheck, samples } = data.estimate;
+  const extra = additionalPayroll(left);
   const hasGross =
+    extra.added > 0 ||
+    data.invested + amount > 0 ||
     data.gross.taxes.length > 0 ||
     data.gross.benefits.length > 0 ||
     data.gross.employerMatch.amount > 0;
   const showGross = hasGross && params.get("basis") !== "net";
-  const estimated = estimate && amount > 0;
-  const invested = data.invested + (estimated ? amount : 0);
-  const payroll = estimate ? data.payroll : splitPayroll(invested, new Map());
+  const estimated = showGross && estimate && amount > 0;
+  const sheetInvested = data.invested + (estimate ? amount : 0);
+  const invested = showGross ? sheetInvested : 0;
+  const payroll = estimate
+    ? data.payroll
+    : splitPayroll(sheetInvested, new Map());
   const taxes = showGross
     ? estimate
       ? data.gross.taxes
@@ -187,10 +249,14 @@ function Review({
     showGross && estimate ? data.gross.employerMatch.amount : 0;
   const taxTotal = taxes.reduce((n, r) => n + r.amount, 0);
   const benefitTotal = benefits.reduce((n, r) => n + r.amount, 0);
-  const sheetTaxes = estimate ? data.gross.taxes : data.gross.recordedTaxes;
-  const sheetBenefits = estimate
-    ? data.gross.benefits
-    : data.gross.recordedBenefits;
+  const sheetTaxes = [
+    ...(estimate ? data.gross.taxes : data.gross.recordedTaxes),
+    ...extra.taxes,
+  ];
+  const sheetBenefits = [
+    ...(estimate ? data.gross.benefits : data.gross.recordedBenefits),
+    ...extra.benefits,
+  ];
   const sheetTaxTotal = sheetTaxes.reduce((n, r) => n + r.amount, 0);
   const sheetBenefitTotal = sheetBenefits.reduce((n, r) => n + r.amount, 0);
   const sheetMatch = estimate ? data.gross.employerMatch.amount : 0;
@@ -212,13 +278,15 @@ function Review({
       ? data.gross.estimatedTaxTotal +
         data.gross.estimatedBenefitTotal +
         data.gross.employerMatch.amount
-      : 0) + amount;
+      : 0) + (showGross ? amount : 0);
   const hasActiveEstimate = estimate && estimatedGrossDeductions > 0;
   const model = {
-    left,
+    left: showGross ? extra.sources : left,
     right,
     invested,
-    payroll,
+    payroll: showGross ? [...payroll, ...extra.investments] : [],
+    extraTaxes: showGross ? extra.taxes : [],
+    extraBenefits: showGross ? extra.benefits : [],
     taxes,
     benefits,
     employerMatch,
@@ -226,68 +294,79 @@ function Review({
   };
   const [blocked, setBlocked] = useState(false);
   const income =
-    data.income + invested + taxTotal + benefitTotal + employerMatch;
-  const saved = data.income - spent + invested + employerMatch;
+    data.income +
+    invested +
+    taxTotal +
+    benefitTotal +
+    employerMatch +
+    (showGross ? extra.added : 0);
+  const spent =
+    cashOut -
+    paidTax -
+    savedTransfers +
+    benefitTotal +
+    (showGross ? sum(extra.benefits) : 0);
+  const totalTaxes = paidTax + taxTotal + (showGross ? sum(extra.taxes) : 0);
+  const mixed =
+    showGross &&
+    (data.conflicts.length > 0 ||
+      (!estimate && missing > 0) ||
+      left.some((r) => !r.kind && !r.withheld));
+  const incomeLabel = showGross
+    ? mixed
+      ? "Income (mixed)"
+      : "Gross income"
+    : "Income";
+  const saved =
+    data.income -
+    cashOut +
+    savedTransfers +
+    invested +
+    employerMatch +
+    (showGross ? sum(extra.investments) : 0);
   const adjusted = mode === "Hide" && count > 0;
   const rate = income > 0 ? ((saved / income) * 100).toFixed(1) + "%" : null;
-  const taxRate =
-    income > 0 && taxTotal > 0
-      ? ((taxTotal / income) * 100).toFixed(1) + "%"
-      : null;
-  const kpis = showGross
-    ? [
-        {
-          label: "Gross income",
-          value: money(income),
-          tone: "text-positive",
-          exportTone: "var(--positive)",
-        },
-        {
-          label: taxRate ? `Taxes (${taxRate})` : "Taxes",
-          value: money(taxTotal),
-          tone: "text-muted-foreground",
-          exportTone: "var(--investment-other)",
-        },
-        {
-          label: adjusted ? "Adjusted spending" : "Spending",
-          value: money(spent),
-          tone: "text-series-1",
-          exportTone: "var(--series-1)",
-        },
-        {
-          label: adjusted ? "Adjusted savings" : "Savings",
-          value: money(saved),
-          tone: saved < 0 ? "text-negative" : undefined,
-          exportTone: saved < 0 ? "var(--negative)" : undefined,
-        },
-        { label: "Savings rate", value: rate ?? "—" },
-      ]
-    : [
-        {
-          label: "Income",
-          value: money(income),
-          tone: "text-positive",
-          exportTone: "var(--positive)",
-        },
-        {
-          label: adjusted ? "Adjusted spending" : "Spending",
-          value: money(spent),
-          tone: "text-series-1",
-          exportTone: "var(--series-1)",
-        },
-        {
-          label: adjusted ? "Adjusted savings" : "Savings",
-          value: money(saved),
-          tone: saved < 0 ? "text-negative" : undefined,
-          exportTone: saved < 0 ? "var(--negative)" : undefined,
-        },
-        { label: "Savings rate", value: rate ?? "—" },
-      ];
+  const kpis = [
+    {
+      label: incomeLabel,
+      value: money(income),
+      tone: "text-positive",
+      exportTone: "var(--positive)",
+    },
+    {
+      label: adjusted ? "Adjusted spending" : "Spending",
+      value: money(spent),
+      tone: "text-series-1",
+      exportTone: "var(--series-1)",
+    },
+    ...(totalTaxes
+      ? [
+          {
+            label:
+              income > 0
+                ? `Taxes (${((totalTaxes / income) * 100).toFixed(1)}%)`
+                : "Taxes",
+            value: money(totalTaxes),
+            tone: "text-muted-foreground",
+            exportTone: "var(--investment-other)",
+          },
+        ]
+      : []),
+    {
+      label: adjusted ? "Adjusted savings" : "Savings",
+      value: money(saved),
+      tone: saved < 0 ? "text-negative" : undefined,
+      exportTone: saved < 0 ? "var(--negative)" : undefined,
+    },
+    { label: "Savings rate", value: rate ?? "—" },
+  ];
   function exportChart() {
     const { sources, sections } = buildBranches(model, true);
     const notes = [
+      mixed && "Other income is shown as recorded",
       showGross && hasActiveEstimate
-        ? "Includes estimated payroll deductions and match"
+        ? "Includes estimated payroll deductions" +
+          (employerMatch ? " and match" : "")
         : estimated
           ? money(amount) + " estimated payroll contributions"
           : estimate && invested > 0 && data.weights.size > 0
@@ -312,7 +391,7 @@ function Review({
       )
     );
   }
-  const peak = monthly.reduce((a, b) => (a.spent >= b.spent ? a : b));
+  const peak = monthly.reduce((a, b) => (a.spending >= b.spending ? a : b));
   const best = monthly.reduce((a, b) =>
     a.received - a.spent - a.transferred >= b.received - b.spent - b.transferred
       ? a
@@ -338,7 +417,7 @@ function Review({
     <>
       <dl
         className={
-          showGross
+          totalTaxes
             ? "grid grid-cols-2 gap-x-4 gap-y-3 @2xl/main:grid-cols-5"
             : "grid grid-cols-2 gap-x-4 gap-y-3 @2xl/main:grid-cols-4"
         }
@@ -382,15 +461,7 @@ function Review({
                 options={[
                   {
                     value: "groups",
-                    label: (
-                      <>
-                        Groups
-                        <span className="hidden @3xl/main:inline">
-                          {" "}
-                          + categories
-                        </span>
-                      </>
-                    ),
+                    label: "Groups",
                   },
                   { value: "categories", label: "Categories" },
                 ]}
@@ -400,12 +471,15 @@ function Review({
                 }
               />
             )}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1 @3xl/main:gap-2">
+              {customize}
               <Sheet>
                 <SheetTrigger render={<Button variant="outline" size="sm" />}>
                   {hasGross ? "Payroll" : "Investments"}
                   {hasActiveEstimate && (
-                    <span className="text-xs text-muted-foreground">Est.</span>
+                    <span className="hidden text-xs text-muted-foreground @3xl/main:inline">
+                      Est.
+                    </span>
                   )}
                 </SheetTrigger>
                 <SheetContent className="overflow-y-auto">
@@ -414,7 +488,8 @@ function Review({
                       {hasGross ? "Payroll & investments" : "Investments"}{" "}
                       <span className="ml-2 tabular-nums">
                         {money(
-                          invested +
+                          sheetInvested +
+                            sum(extra.investments) +
                             sheetMatch +
                             data.transferred +
                             (hasGross ? sheetTaxTotal + sheetBenefitTotal : 0)
@@ -427,7 +502,7 @@ function Review({
                       <h4 className="font-semibold">
                         Investments from paychecks
                       </h4>
-                      {payroll.map((row) => (
+                      {[...payroll, ...extra.investments].map((row) => (
                         <div
                           key={row.name}
                           className="flex justify-between gap-2"
@@ -633,11 +708,17 @@ function Review({
                   onClick={exportChart}
                 >
                   <ExternalLink aria-hidden />
-                  Export
+                  <span className="hidden @3xl/main:inline">Export</span>
                 </Button>
               )}
             </div>
           </div>
+          {mixed && (
+            <p className="text-xs text-muted-foreground">
+              Gross pay includes known deductions. Other income is shown as
+              recorded.
+            </p>
+          )}
           {blocked && (
             <p role="alert" className="text-sm text-negative">
               Allow pop-ups to open the full chart.
@@ -653,8 +734,9 @@ function Review({
               estimated={estimated ? amount : 0}
               cash={{
                 income: data.income,
-                spent,
-                transferred: data.transferred,
+                spent: cashOut - savedTransfers - paidTax,
+                taxes: paidTax,
+                transferred: data.transferred + savedTransfers,
               }}
               stubOnly={data.stubOnly}
               payroll={
@@ -752,11 +834,11 @@ function Review({
                 note={money(largest.amount)}
               />
             )}
-            {peak.spent > 0 && (
+            {peak.spending > 0 && (
               <ReportMetric
                 label="Peak spending"
                 value={formatFullMonthKey(peak.key).split(" ")[0]}
-                note={money(peak.spent)}
+                note={money(peak.spending)}
               />
             )}
             {best.received > best.spent + best.transferred && (
@@ -788,14 +870,15 @@ function Purchases({
   const [page, setPage] = useState(0);
   const rows = useMemo(
     () =>
-      query
-        ? data.purchases.filter(({ tx, name }) =>
+      data.purchases.filter(
+        ({ bucket, tx, name }) =>
+          bucket === "spending" &&
+          (!query ||
             [tx.payee, name, tx.date]
               .join(" ")
               .toLowerCase()
-              .includes(query.toLowerCase())
-          )
-        : data.purchases,
+              .includes(query.toLowerCase()))
+      ),
     [data, query]
   );
   return (

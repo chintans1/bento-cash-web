@@ -9,7 +9,12 @@ export const incomeColor = "var(--sidebar-primary)";
 const muted = "var(--muted-foreground)";
 
 function aggregate(name: string, parts: Flow[], color = muted): FlowNode {
-  return { name, amount: sum(parts), color, parts };
+  return {
+    name,
+    amount: sum(parts),
+    color,
+    parts: parts.flatMap((row: FlowNode) => row.parts ?? [row]),
+  };
 }
 function limit(rows: Flow[], max: number, label: string): FlowNode[] {
   if (rows.length <= max) return rows;
@@ -28,6 +33,8 @@ export type FlowModel = {
   payroll: Flow[];
   invested: number;
   grouped: boolean;
+  extraTaxes?: Flow[];
+  extraBenefits?: Flow[];
   taxes?: Flow[];
   benefits?: Flow[];
   employerMatch?: number;
@@ -39,6 +46,8 @@ export function buildBranches(
     payroll,
     invested,
     grouped,
+    extraTaxes = [],
+    extraBenefits = [],
     taxes = [],
     benefits = [],
     employerMatch = 0,
@@ -63,7 +72,10 @@ export function buildBranches(
   if (pay || payrollAdd)
     incomes.unshift({
       ...pay,
-      name: pay?.name ?? "Paychecks",
+      name:
+        payrollAdd && /^paychecks?$/i.test(pay?.name ?? "Paychecks")
+          ? "Gross pay"
+          : (pay?.name ?? "Paychecks"),
       kind: "pay",
       amount: (pay?.amount ?? 0) + payrollAdd,
       color: incomeColor,
@@ -77,84 +89,61 @@ export function buildBranches(
     (r) => r.kind !== "surplus" && r.kind !== "transfer"
   );
   const shortfall = left.some((r) => r.kind === "gap");
-  const sources = all ? incomes : limit(incomes, 5, "Other sources");
-  const branches = grouped
-    ? combineGroups(expenses)
-    : expenses.map((row) => ({ ...row, items: [row] }));
-  const sections: Section[] = [];
-  if (savings.length)
-    sections.push({
-      parent: aggregate(
-        shortfall ? "Investments" : "Savings",
-        savings,
-        "var(--positive)"
-      ),
-      items: savings,
-      collapse: !all && savings.length > 1,
-    });
-  if (taxes.length)
-    sections.push({
-      parent: {
-        ...aggregate("Taxes", taxes, "var(--investment-other)"),
-        kind: "tax",
-      },
-      items: taxes,
-      collapse: !all && taxes.length > 1,
-    });
-  if (benefits.length)
-    sections.push({
-      parent: {
-        ...aggregate("Benefits", benefits, "var(--cat-5)"),
-        kind: "benefit",
-      },
-      items: benefits,
-      collapse: !all && benefits.length > 1,
-    });
-  const direct: FlowNode[] = [];
-  let remaining = all ? Infinity : 10;
-  let shown = 0;
-  for (const branch of branches) {
-    if (remaining <= 0) break;
-    shown++;
-    if (grouped && branch.group && branch.group !== "Ungrouped") {
-      const color = categoryColor(branch.name);
-      const items = limit(
-        branch.items,
-        all ? Infinity : Math.min(remaining, 5),
-        "Other in " + branch.name
-      );
-      sections.push({
-        collapse: !all,
-        parent: aggregate(branch.name, branch.items, color),
-        items: items.map((row) => ({ ...row, color })),
-      });
-      remaining -= items.length;
-    } else {
-      direct.push(branch.items[0]);
-      remaining--;
-    }
-  }
-  const hidden = branches.slice(shown);
-  if (hidden.length)
-    direct.push(
-      aggregate(
-        "Other spending",
-        hidden.flatMap((b) => b.items)
+  const regular = incomes.filter((r) => r.kind !== "gap");
+  const sources = all
+    ? incomes
+    : [
+        ...limit(regular, 5, "Other sources"),
+        ...incomes.filter((r) => r.kind === "gap"),
+      ];
+  const spending = expenses.filter((r) => r.kind !== "paidTax");
+  const spendingItems: FlowNode[] = grouped
+    ? combineGroups(spending).map((branch) =>
+        branch.group && branch.group !== "Ungrouped"
+          ? aggregate(branch.name, branch.items, categoryColor(branch.name))
+          : branch.items[0]
       )
-    );
-  if (direct.length)
+    : spending;
+  const sections: Section[] = [];
+  let expandable = !all && sources.length < incomes.length;
+  function section(name: string, rows: FlowNode[], color: string, max: number) {
+    if (!rows.length) return;
+    const items = all ? rows : limit(rows, max, "Other " + name.toLowerCase());
+    if (items.length < rows.length) expandable = true;
     sections.push({
-      parent: grouped
-        ? undefined
-        : aggregate("Spending", expenses, "var(--series-1)"),
-      items: direct,
+      parent: aggregate(name, rows, color),
+      items,
+      collapse: !all,
     });
-  const expandable =
-    all ||
-    sources.length < incomes.length ||
-    hidden.length > 0 ||
-    sections.some((s) => s.items.some((item) => item.parts));
-  return { sources, sections, expandable, expenses, shortfall };
+  }
+  section(
+    "Spending",
+    [...spendingItems, ...benefits, ...extraBenefits].sort(
+      (a, b) => b.amount - a.amount
+    ),
+    "var(--series-1)",
+    8
+  );
+  section(
+    "Taxes",
+    [
+      ...taxes,
+      ...extraTaxes,
+      ...expenses
+        .filter((r) => r.kind === "paidTax")
+        .map((r) => ({ ...r, color: "var(--investment-other)" })),
+    ],
+    "var(--investment-other)",
+    5
+  );
+  section("Savings", savings, "var(--positive)", 5);
+  return {
+    sources,
+    sections,
+    expandable: all || expandable,
+
+    shortfall,
+  };
 }
 export type Point = {
   node: FlowNode;

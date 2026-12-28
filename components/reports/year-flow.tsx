@@ -27,7 +27,7 @@ export function YearFlow({
   model: FlowModel;
   estimated: number;
   currency: string;
-  cash: { income: number; spent: number; transferred: number };
+  cash: { income: number; spent: number; transferred: number; taxes: number };
   stubOnly: number;
   payroll?: {
     taxes: number;
@@ -45,7 +45,7 @@ export function YearFlow({
   const { left, invested } = model;
   const credits = left.filter((r) => r.kind === "refund");
   const money = (n: number) => formatCurrency(n / 100, currency, true);
-  const { sources, sections, expandable, expenses, shortfall } = buildBranches(
+  const { sources, sections, expandable, shortfall } = buildBranches(
     model,
     all
   );
@@ -81,8 +81,7 @@ export function YearFlow({
       {credits.length > 0 && (
         <details className="text-sm">
           <summary className="cursor-pointer">
-            Spending {money(sum(expenses))} − excess refunds{" "}
-            {money(sum(credits))} = {money(sum(expenses) - sum(credits))} net
+            Net refunds included in sources {money(sum(credits))}
           </summary>
           {credits.map((c, i) => (
             <div key={i} className="flex justify-between">

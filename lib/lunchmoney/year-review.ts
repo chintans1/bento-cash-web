@@ -1,5 +1,11 @@
+import {
+  defaults,
+  eligibleIncome,
+  allocation,
+  type ReviewSettings,
+} from "./review-settings";
 import { is401k, limitDeferrals } from "@/lib/budget/deferrals";
-import { accountKey } from "@/lib/accounts/normalize";
+import { transactionAccountKey } from "./transaction-state";
 import {
   checksPerYear,
   deductionPerCheck,
@@ -25,6 +31,13 @@ export type Flow = {
   amount: number;
   color: string;
   group?: string;
+  manualMatch?: boolean;
+  withheld?: {
+    tax: number;
+    benefits: number;
+    investments: number;
+    match: number;
+  };
   transactions?: Transaction[];
   kind?:
     | "pay"
@@ -34,6 +47,7 @@ export type Flow = {
     | "refund"
     | "oneOff"
     | "transfer"
+    | "paidTax"
     | "tax"
     | "benefit";
 };
@@ -108,11 +122,38 @@ export function prepareYear(
   plan: SalaryPlan,
   tags: { id: number; name: string }[],
   cashAccounts: ReadonlySet<string> = new Set(),
-  currency = "USD"
+  currency = "USD",
+  settings: ReviewSettings = defaults,
+  investmentAccounts: ReadonlySet<string> = new Set()
 ) {
-  const payCategory =
+  const linked = new Map<number, number>();
+  const profiles = new Map<number, ReviewSettings["sources"][number]>();
+  let explicitPlan: number | undefined;
+  for (const source of settings.sources) {
+    const ids = source.ids.filter((id) => eligibleIncome(categories.get(id)));
+    if (!ids.length) continue;
+    for (const id of ids) linked.set(id, ids[0]);
+    profiles.set(ids[0], source);
+    if (source.basis === "plan") explicitPlan = ids[0];
+  }
+  const inferred =
     plan.paycheckCategoryId ??
     inferSalaryCategories(categories).paycheckCategoryId;
+  const automatic =
+    inferred && eligibleIncome(categories.get(inferred)) ? inferred : null;
+  const payCategory = explicitPlan ?? automatic;
+  if (
+    explicitPlan === undefined &&
+    ((automatic !== null && linked.has(automatic)) ||
+      settings.sources.some((s) => s.basis === "plan"))
+  ) {
+    plan = {
+      ...plan,
+      paychecks: [],
+      annualSalary: 0,
+      employerMatchPerPaycheck: 0,
+    };
+  }
   const special = new Set(
     tags
       .filter((t) => /^one[ -]?(off|time)$/i.test(t.name.trim()))
@@ -231,6 +272,7 @@ export function prepareYear(
   const purchases: {
     tx: Transaction;
     name: string;
+    bucket: "spending" | "tax" | "saving";
     special: boolean;
     amount: number;
     index: number;
@@ -239,6 +281,12 @@ export function prepareYear(
   let invested = 0,
     income = 0,
     stubOnly = 0;
+  // Investment accounts can mirror contributions already represented by payroll.
+  // Keep unrelated income (including dividends) and unmatched amounts intact.
+  const mirrors = new Map<
+    number,
+    { total: number; rows: { tx: Transaction; index: number }[] }
+  >();
   const monthly = months.map((rows, index) => {
     const key = through.slice(0, 5) + String(index + 1).padStart(2, "0");
     let transferred = 0;
@@ -248,10 +296,23 @@ export function prepareYear(
     function receive(id: number | null, amount: number, tx?: Transaction) {
       let source = sources.get(id);
       if (!source) {
-        const payroll = id === payCategory;
+        const profile = id === null ? undefined : profiles.get(id);
+        const payroll =
+          id === payCategory && (!profile || profile.basis === "plan");
+        const withheld =
+          profile?.basis === "net"
+            ? {
+                tax: cents(profile.tax),
+                benefits: cents(profile.benefits),
+                investments: cents(profile.investments),
+                match: cents(profile.match),
+              }
+            : undefined;
         const name = id === null ? undefined : categories.get(id)?.name;
         source = {
-          name: name || (payroll ? "Paychecks" : "Uncategorized"),
+          withheld,
+          name:
+            profile?.name || name || (payroll ? "Paychecks" : "Uncategorized"),
           amount: 0,
           kind: payroll ? "pay" : undefined,
           color: "var(--sidebar-primary)",
@@ -273,13 +334,8 @@ export function prepareYear(
       // Count only the cash debit, including transfers excluded from spending.
       if (destinations.size && Number.isFinite(tx.to_base) && tx.to_base > 0) {
         const target = tx.tag_ids?.filter((id) => destinations.has(id));
-        const account =
-          tx.manual_account_id != null
-            ? accountKey("manual", tx.manual_account_id)
-            : tx.plaid_account_id != null
-              ? accountKey("plaid", tx.plaid_account_id)
-              : null;
-        if (account && cashAccounts.has(account) && target?.length === 1) {
+        const account = transactionAccountKey(tx);
+        if (cashAccounts.has(account) && target?.length === 1) {
           const name = destinations.get(target[0])!;
           const debit = cents(tx.to_base);
           collect(transferRows, name, tx);
@@ -293,17 +349,33 @@ export function prepareYear(
       const id = tx.category_id ?? UNCATEGORIZED_ID;
       const amount = cents(tx.to_base);
       if (kind === "income") {
-        if (id === payCategory) {
+        const sourceId = linked.get(id) ?? id;
+        const profile = profiles.get(sourceId);
+        if (
+          investmentAccounts.size &&
+          (sourceId === payCategory || profile?.basis === "net") &&
+          investmentAccounts.has(transactionAccountKey(tx))
+        ) {
+          const mirror = mirrors.get(sourceId) ?? { total: 0, rows: [] };
+          mirror.total -= amount;
+          mirror.rows.push({ tx, index });
+          mirrors.set(sourceId, mirror);
+          continue;
+        }
+        if (sourceId === payCategory) {
           paydays.add(tx.date);
           deposits -= amount;
         }
-        receive(id, -amount, tx);
+        receive(sourceId, -amount, tx);
       } else
         purchases.push({
           tx,
           name: categories.get(id)?.name || "Uncategorized",
           amount,
           index,
+          bucket:
+            settings.allocations[id] ??
+            allocation(categories.get(id)?.name ?? ""),
           special: tx.tag_ids?.some((id) => special.has(id)) ?? false,
         });
     }
@@ -317,7 +389,7 @@ export function prepareYear(
       recordedTax.medicare += check.medicare;
       recordedBenefitsTotal += check.benefits;
       recordedChecks += check.count;
-      if (!received && check.net) {
+      if ((!received || (payCategory !== null && !deposits)) && check.net) {
         receive(payCategory, check.net);
         stubOnly += check.net;
       } else if (deposits !== check.net) conflicts.push(key);
@@ -380,6 +452,30 @@ export function prepareYear(
         color: "var(--investment-other)",
       });
   }
+  for (const [id, { total, rows }] of mirrors) {
+    const source = sources.get(id);
+    const profile = profiles.get(id);
+    const contribution =
+      source?.withheld?.investments ??
+      (id === payCategory
+        ? invested + Math.max(0, projected - (capped?.excess ?? 0))
+        : 0);
+    if (source && contribution === total) continue;
+    const fallback = source ?? {
+      name: profile?.name ?? categories.get(id)?.name ?? "Paychecks",
+      amount: 0,
+      color: "var(--sidebar-primary)",
+      transactions: [] as Transaction[],
+      kind: id === payCategory ? ("pay" as const) : undefined,
+    };
+    for (const { tx, index } of rows) {
+      fallback.transactions.push(tx);
+      monthly[index].received -= cents(tx.to_base);
+    }
+    fallback.amount += total;
+    income += total;
+    sources.set(id, fallback);
+  }
   const recordedTaxes = taxFlows(recordedTax);
   const estimatedTaxes: Flow[] =
     missing > 0
@@ -441,6 +537,8 @@ export function prepareYear(
   const sumAmounts = (rows: Flow[]) => rows.reduce((n, r) => n + r.amount, 0);
 
   return {
+    automatic,
+    settings,
     payroll: payroll.filter((row) => row.amount > 0),
     deferralLimit: capped?.limit,
     estimate: {
@@ -482,15 +580,20 @@ export function summarizeYear(
 ) {
   const totals = new Map<
     number,
-    { name: string; amount: number; transactions: Transaction[] }
+    {
+      name: string;
+      amount: number;
+      transactions: Transaction[];
+      bucket: (typeof data.purchases)[number]["bucket"];
+    }
   >();
   const oneOffRows: Transaction[] = [];
-  const monthly = data.monthly.map((m) => ({ ...m, spent: 0 }));
+  const monthly = data.monthly.map((m) => ({ ...m, spent: 0, spending: 0 }));
   let oneOff = 0,
     count = 0,
     spent = 0;
-  for (const { tx, name, amount, index, special } of data.purchases) {
-    const marked = special !== overrides.has(tx.id);
+  for (const { tx, name, amount, index, special, bucket } of data.purchases) {
+    const marked = bucket === "spending" && special !== overrides.has(tx.id);
     if (marked) {
       oneOff += amount;
       count++;
@@ -498,12 +601,18 @@ export function summarizeYear(
     }
     spent += amount;
     monthly[index].spent += amount;
+    if (bucket === "spending") monthly[index].spending += amount;
     if (marked && mode === "Separate") {
       oneOffRows.push(tx);
       continue;
     }
     const id = tx.category_id ?? UNCATEGORIZED_ID;
-    const entry = totals.get(id) ?? { name, amount: 0, transactions: [] };
+    const entry = totals.get(id) ?? {
+      name,
+      amount: 0,
+      transactions: [],
+      bucket,
+    };
     entry.transactions.push(tx);
     entry.amount += amount;
     totals.set(id, entry);
@@ -542,9 +651,13 @@ export function summarizeYear(
     else
       add(right, "One-offs", oneOff, "var(--series-1)", "oneOff", oneOffRows);
   }
-  for (const [id, { name, amount, transactions }] of Array.from(totals).sort(
-    (a, b) => b[1].amount - a[1].amount
-  )) {
+  let paidTax = 0,
+    savedTransfers = 0;
+  for (const [id, { name, amount, transactions, bucket }] of Array.from(
+    totals
+  ).sort((a, b) => b[1].amount - a[1].amount)) {
+    if (bucket === "tax") paidTax += amount;
+    if (bucket === "saving") savedTransfers += amount;
     const group = groups && (groups.get(id) ?? "Ungrouped");
     if (amount < 0) refund(name, amount, transactions);
     if (amount > 0)
@@ -552,11 +665,27 @@ export function summarizeYear(
         name,
         amount,
         group,
+        kind:
+          bucket === "tax"
+            ? "paidTax"
+            : bucket === "saving"
+              ? "transfer"
+              : undefined,
         transactions,
         color: categoryColor(name),
       });
   }
-  return { left, right, spent, balance, oneOff, count, monthly };
+  return {
+    left,
+    right,
+    paidTax,
+    savedTransfers,
+    spent,
+    balance,
+    oneOff,
+    count,
+    monthly,
+  };
 }
 
 export function combineGroups(rows: Flow[]) {
@@ -618,4 +747,54 @@ export function splitPayroll(
     assigned = next;
   }
   return result;
+}
+
+// Annual amounts belong only to the source whose net deposits they supplement.
+export function additionalPayroll(left: Flow[]) {
+  const taxes: Flow[] = [],
+    benefits: Flow[] = [],
+    investments: Flow[] = [],
+    matches: Flow[] = [];
+  let added = 0;
+  const sources = left.map((row) => {
+    if (!row.withheld) return row;
+    const { tax, benefits: cost, investments: saved, match } = row.withheld;
+    if (tax)
+      taxes.push({
+        name: row.name + " withholding",
+        amount: tax,
+        color: TAX_COLOR,
+        kind: "tax",
+      });
+    if (cost)
+      benefits.push({
+        name: row.name + " benefits",
+        amount: cost,
+        color: BENEFIT_COLOR,
+        kind: "benefit",
+      });
+    if (saved)
+      investments.push({
+        name: row.name + " investments",
+        amount: saved,
+        color: "var(--investment-deferred)",
+      });
+    if (match)
+      matches.push({
+        manualMatch: true,
+        name: row.name + " match",
+        amount: match,
+        color: "var(--investment-tax-free)",
+        kind: "match",
+      });
+    added += tax + cost + saved + match;
+    return { ...row, amount: row.amount + tax + cost + saved };
+  });
+  return {
+    sources: [...sources, ...matches],
+    taxes,
+    benefits,
+    investments: [...investments, ...matches],
+    added,
+  };
 }
