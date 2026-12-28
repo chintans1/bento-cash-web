@@ -329,9 +329,10 @@ function Review({
   const kpis = [
     {
       label: incomeLabel,
+      exportLabel: mixed ? "Income" : incomeLabel,
       value: money(income),
       tone: "text-positive",
-      exportTone: "var(--positive)",
+      exportTone: "var(--sidebar-primary)",
     },
     {
       label: adjusted ? "Adjusted spending" : "Spending",
@@ -346,6 +347,7 @@ function Review({
               income > 0
                 ? `Taxes (${((totalTaxes / income) * 100).toFixed(1)}%)`
                 : "Taxes",
+            exportLabel: "Taxes",
             value: money(totalTaxes),
             tone: "text-muted-foreground",
             exportTone: "var(--investment-other)",
@@ -356,35 +358,41 @@ function Review({
       label: adjusted ? "Adjusted savings" : "Savings",
       value: money(saved),
       tone: saved < 0 ? "text-negative" : undefined,
-      exportTone: saved < 0 ? "var(--negative)" : undefined,
+      exportTone: saved < 0 ? "var(--negative)" : "var(--positive)",
     },
     { label: "Savings rate", value: rate ?? "—" },
   ];
   function exportChart() {
     const { sources, sections } = buildBranches(model, true);
+    const basis = showGross
+      ? mixed
+        ? "Gross pay and other recorded income"
+        : "Gross income"
+      : hasGross
+        ? "Take-home pay"
+        : "Recorded income";
     const notes = [
-      mixed && "Other income is shown as recorded",
-      showGross && hasActiveEstimate
-        ? "Includes estimated payroll deductions" +
-          (employerMatch ? " and match" : "")
-        : estimated
-          ? money(amount) + " estimated payroll contributions"
-          : estimate && invested > 0 && data.weights.size > 0
-            ? "Estimated payroll split"
-            : null,
-      adjusted && money(oneOff) + " in one-offs excluded",
+      hasActiveEstimate
+        ? employerMatch
+          ? "Payroll deductions and employer match include estimates."
+          : "Payroll deductions include estimates."
+        : estimate && invested > 0 && data.weights.size > 0
+          ? "Payroll contribution split is estimated."
+          : null,
+      adjusted && `Excludes ${money(oneOff)} in one-time expenses.`,
     ]
       .filter(Boolean)
-      .join(" · ");
+      .join(" ");
     setBlocked(
       !openFlowExport(
         sources,
         sections,
         currency,
         through,
+        basis,
         notes,
-        kpis.map(({ label, value, exportTone }) => ({
-          label,
+        kpis.map(({ label, value, exportTone, exportLabel }) => ({
+          label: exportLabel ?? label,
           value,
           tone: exportTone,
         }))

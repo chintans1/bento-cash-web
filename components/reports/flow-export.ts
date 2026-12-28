@@ -1,12 +1,6 @@
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import type { Flow } from "@/lib/lunchmoney/year-review";
-import {
-  exportLayout,
-  sum,
-  incomeColor,
-  type Point,
-  type Section,
-} from "./flow-layout";
+import { exportLayout, sum, incomeColor, type Section } from "./flow-layout";
 
 export type ExportMetric = {
   label: string;
@@ -69,7 +63,8 @@ async function inlineFontFaces(
     if (!family || !wanted.has(family)) continue;
     if (/font-style\s*:\s*italic/i.test(block)) continue;
     const rangeMatch = /unicode-range\s*:\s*([^;]+)/i.exec(block);
-    if (rangeMatch && !/u\+0000/i.test(rangeMatch[1])) continue;
+    // CSSOM normalizes the Latin range from U+0000-00FF to U+0-FF.
+    if (rangeMatch && !/u\+0+-/i.test(rangeMatch[1])) continue;
     const urlMatch = /url\(\s*["']?([^"')]+)["']?\s*\)/i.exec(block);
     if (!urlMatch) continue;
     const resolved = new URL(urlMatch[1], baseUrl).href;
@@ -176,6 +171,7 @@ function vector(
   sections: Section[],
   currency: string,
   through: string,
+  basis: string,
   notes: string,
   assets: ExportAssets,
   summary?: ExportMetric[]
@@ -202,6 +198,8 @@ function vector(
   }
 
   const total = sum(sources);
+  const refunds = sum(sources.filter((s) => s.kind === "refund"));
+  const gap = sum(sources.filter((s) => s.kind === "gap"));
   const money = (n: number) => formatCurrency(n / 100, currency, true);
   const pct = (n: number) => formatPercent(n, total);
   const measure = (text: string, weight: number, size: number) => {
@@ -209,52 +207,37 @@ function vector(
     return Math.ceil(canvas.measureText(text).width);
   };
 
-  const compactSources = sources.length > 10;
-  let sourceWidth = 190;
-  for (const row of sources) {
-    if (compactSources) {
-      sourceWidth = Math.max(
-        sourceWidth,
-        measure(row.name, 600, 13) +
-          measure(`  ${money(row.amount)} (${pct(row.amount)})`, 500, 12.5) +
-          28
-      );
-    } else {
-      sourceWidth = Math.max(
-        sourceWidth,
-        measure(row.name, 600, 14) + 24,
-        measure(`${money(row.amount)} · ${pct(row.amount)}`, 500, 12.5) + 24
-      );
-    }
-  }
-
-  let parentWidth = 170;
-  for (const section of sections) {
-    if (!section.parent) continue;
-    const row = section.parent;
-    const stacked = Math.max(
-      measure(row.name, 600, 13.5),
-      measure(`${money(row.amount)} · ${pct(row.amount)}`, 500, 12)
-    );
-    const single =
-      section.items.length === 1
-        ? measure(row.name, 600, 12.5) +
-          measure(`  ${money(row.amount)} (${pct(row.amount)})`, 500, 12.5)
-        : 0;
-    parentWidth = Math.max(parentWidth, Math.max(stacked, single) + 28);
-  }
-
-  let leafWidth = 260;
-  for (const row of sections.flatMap((s) => s.items)) {
-    leafWidth = Math.max(
-      leafWidth,
-      measure(row.name, 600, 13) +
-        measure(`  ${money(row.amount)}`, 500, 12.5) +
-        measure(` (${pct(row.amount)})`, 400, 12) +
-        30
+  // Use the same type sizes for measurement and drawing, including fallback fonts.
+  const labelSize = 16;
+  const detailSize = 15;
+  const headingSize = 18;
+  const detail = (row: Flow) => `${money(row.amount)}  ·  ${pct(row.amount)}`;
+  function stackWidth(rows: Flow[]) {
+    return rows.reduce(
+      (w, row) =>
+        Math.max(
+          w,
+          measure(row.name, 600, headingSize) + 32,
+          measure(detail(row), 500, detailSize) + 32
+        ),
+      200
     );
   }
-
+  const sourceWidth = stackWidth(sources);
+  const parentWidth = stackWidth(
+    sections.flatMap((s) => (s.parent ? [s.parent] : []))
+  );
+  const leaves = sections.flatMap((s) => s.items);
+  const nameWidth = leaves.reduce(
+    (w, r) => Math.max(w, measure(r.name, 500, labelSize)),
+    150
+  );
+  const amountWidth = leaves.reduce(
+    (w, r) => Math.max(w, measure(money(r.amount), 600, labelSize)),
+    100
+  );
+  const shareWidth = 80;
+  const leafWidth = 28 + nameWidth + 32 + amountWidth + shareWidth;
   const {
     width,
     height,
@@ -267,27 +250,26 @@ function vector(
     split,
     sourceX,
     end,
-    sourceGap,
   } = exportLayout(sources, sections, total, {
     sourceWidth,
     parentWidth,
     leafWidth,
   });
 
-  const framePad = 36;
-  const cardPadX = 44;
-  const cardPadTop = 36;
-  const cardPadBottom = 26;
-  const headerH = 66;
-  const kpiBlockH = summary?.length ? 92 : 0;
-  const colLabelH = 42;
-  const footerH = 44;
-
-  const cardW = width + cardPadX * 2;
-  const chartTop = cardPadTop + headerH + kpiBlockH + colLabelH;
-  const cardH = chartTop + Math.ceil(height) + 24 + footerH + cardPadBottom;
-  const totalW = cardW + framePad * 2;
-  const totalH = cardH + framePad * 2;
+  const adjustments = [
+    refunds && money(refunds) + " in net refunds",
+    gap && `a ${money(gap)} cash shortfall`,
+  ].filter(Boolean);
+  const shareNote = adjustments.length
+    ? `Shares are based on total sources, including ${adjustments.join(" and ")}.`
+    : "Shares are based on total sources.";
+  const pad = 56;
+  const headerH = 144;
+  const metricsH = summary?.length ? 112 : 0;
+  const chartTop = headerH + metricsH + 76;
+  const totalW = width + pad * 2;
+  const footerY = chartTop + Math.ceil(height) + 36;
+  const totalH = footerY + (notes ? 96 : 68);
 
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -306,23 +288,6 @@ function vector(
     text { font-variant-numeric: tabular-nums; }
   `;
   defs.appendChild(styleEl);
-
-  if (!dark) {
-    const filter = document.createElementNS(ns, "filter");
-    filter.setAttribute("id", "bento-shadow");
-    filter.setAttribute("x", "-6%");
-    filter.setAttribute("y", "-6%");
-    filter.setAttribute("width", "112%");
-    filter.setAttribute("height", "116%");
-    const shadow = document.createElementNS(ns, "feDropShadow");
-    shadow.setAttribute("dx", "0");
-    shadow.setAttribute("dy", "8");
-    shadow.setAttribute("stdDeviation", "16");
-    shadow.setAttribute("flood-color", "rgb(15, 23, 42)");
-    shadow.setAttribute("flood-opacity", "0.06");
-    filter.appendChild(shadow);
-    defs.appendChild(filter);
-  }
 
   const gradients = new Map<string, string>();
   function ribbonGradient(
@@ -370,220 +335,131 @@ function vector(
     return el;
   }
 
-  const bgColor = color("var(--background)");
   const cardColor = color("var(--card)");
-  const mutedColor = color("var(--muted)");
   const fgColor = color("var(--foreground)");
   const mutedFg = color("var(--muted-foreground)");
   const borderColor = color("var(--border)");
   const hubColor = color(incomeColor);
-
-  // Outer Bento porcelain / charcoal frame
-  add(svg, "rect", {
-    x: 0,
-    y: 0,
-    width: totalW,
-    height: totalH,
-    fill: bgColor,
-  });
-
-  // Main elevated Bento Card
-  const card = add(svg, "g", {
-    transform: `translate(${framePad}, ${framePad})`,
-  });
-  add(card, "rect", {
-    x: 0,
-    y: 0,
-    width: cardW,
-    height: cardH,
-    rx: 20,
-    fill: cardColor,
-    stroke: borderColor,
-    "stroke-width": 1,
-    ...(dark ? {} : { filter: "url(#bento-shadow)" }),
-  });
-
-  // Header
   const year = through.slice(0, 4);
-  const headerY = cardPadTop;
-  add(
-    card,
-    "text",
-    {
-      x: cardPadX,
-      y: headerY + 12,
-      "font-size": 11,
-      "font-weight": 600,
-      "letter-spacing": "0.08em",
-      fill: mutedFg,
-    },
-    `ANNUAL CASH FLOW  ·  JAN 1 – ${formatShortDate(through).toUpperCase()}  ·  ${currency.toUpperCase()}`
-  );
-  add(
-    card,
-    "text",
-    {
-      x: cardPadX,
-      y: headerY + 46,
-      "font-family": assets.brandFont,
-      "font-size": 30,
-      "font-weight": 700,
-      "letter-spacing": "-0.01em",
-      fill: fgColor,
-    },
-    `${year} in review`
-  );
-
-  // Brand signature (top right)
-  const brandRight = cardW - cardPadX;
-  const brandTextWidth = (() => {
-    canvas.font = `700 20px ${assets.brandFont}`;
-    return Math.ceil(canvas.measureText("Bento Cash").width);
-  })();
-  add(
-    card,
-    "text",
-    {
-      x: brandRight,
-      y: headerY + 34,
-      "text-anchor": "end",
-      "font-family": assets.brandFont,
-      "font-size": 20,
-      "font-weight": 700,
-      fill: fgColor,
-    },
-    "Bento Cash"
-  );
-  if (assets.mark) {
-    add(card, "image", {
-      href: assets.mark,
-      x: brandRight - brandTextWidth - 42,
-      y: headerY + 8,
-      width: 34,
-      height: 34,
-    });
-  }
-
-  // Subtle divider below header
-  add(card, "line", {
-    x1: cardPadX,
-    y1: headerY + headerH,
-    x2: cardW - cardPadX,
-    y2: headerY + headerH,
-    stroke: borderColor,
-    "stroke-width": 1,
-  });
-
-  // Bento KPI compartment strip
-  if (summary?.length) {
-    const stripY = headerY + headerH + 18;
-    const stripH = 64;
-    const stripW = width;
-    add(card, "rect", {
-      x: cardPadX,
-      y: stripY,
-      width: stripW,
-      height: stripH,
-      rx: 12,
-      fill: dark ? bgColor : mutedColor,
+  add(svg, "title", {}, `${year} in review · ${basis} · Bento Cash`);
+  add(svg, "rect", { width: totalW, height: totalH, fill: cardColor });
+  const page = add(svg, "g", { transform: `translate(${pad},0)` });
+  function rule(y: number) {
+    add(page, "line", {
+      x1: 0,
+      x2: width,
+      y1: y,
+      y2: y,
       stroke: borderColor,
-      "stroke-width": 1,
-    });
-    const cellW = stripW / summary.length;
-    summary.forEach((metric, index) => {
-      const cx = cardPadX + index * cellW;
-      if (index > 0) {
-        add(card, "line", {
-          x1: cx,
-          y1: stripY + 12,
-          x2: cx,
-          y2: stripY + stripH - 12,
-          stroke: borderColor,
-          "stroke-width": 1,
-        });
-      }
-      add(
-        card,
-        "text",
-        {
-          x: cx + 20,
-          y: stripY + 24,
-          "font-size": 11,
-          "font-weight": 600,
-          "letter-spacing": "0.04em",
-          fill: mutedFg,
-        },
-        metric.label.toUpperCase()
-      );
-      add(
-        card,
-        "text",
-        {
-          x: cx + 20,
-          y: stripY + 49,
-          "font-size": 20,
-          "font-weight": 600,
-          fill: metric.tone ? color(metric.tone) : fgColor,
-        },
-        metric.value
-      );
+      "stroke-width": 1.5,
     });
   }
-
-  // Sankey chart group
-  const chart = add(card, "g", {
-    transform: `translate(${cardPadX}, ${chartTop})`,
-  });
-
-  // Subtle column captions above the diagram
-  const hasParents = sections.some((section) => section.parent);
-  const captionAttrs = {
-    y: -16,
-    "font-size": 10.5,
-    "font-weight": 600,
-    "letter-spacing": "0.08em",
-    fill: mutedFg,
-  };
-  add(
-    chart,
-    "text",
-    { ...captionAttrs, x: sourceX - 14, "text-anchor": "end" },
-    "SOURCES"
-  );
-  add(
-    chart,
-    "text",
-    { ...captionAttrs, x: hub + bar / 2, "text-anchor": "middle" },
-    `TOTAL FLOW · ${money(total)}`
-  );
-  if (hasParents) {
-    add(
-      chart,
+  function text(
+    parent: Element,
+    x: number,
+    y: number,
+    value: string,
+    size: number,
+    weight = 500,
+    fill = fgColor,
+    anchor = "start",
+    attrs: Record<string, string | number> = {}
+  ) {
+    return add(
+      parent,
       "text",
-      { ...captionAttrs, x: split - 14, "text-anchor": "end" },
-      "GROUPS"
+      {
+        x,
+        y,
+        "font-size": size,
+        "font-weight": weight,
+        "text-anchor": anchor,
+        fill,
+        ...attrs,
+      },
+      value
     );
   }
-  add(
-    chart,
-    "text",
-    { ...captionAttrs, x: end + bar + 14, "text-anchor": "start" },
-    "CATEGORIES"
+  const serif = { "font-family": assets.brandFont };
+  const title = text(page, 0, 75, "", 48, 700, fgColor, "start", serif);
+  add(title, "tspan", { fill: hubColor }, year);
+  add(title, "tspan", {}, " in review");
+  text(
+    page,
+    1,
+    111,
+    `Cash flow   ·   Jan 1 – ${formatShortDate(through)}   ·   ${currency.toUpperCase()}   ·   ${basis}`,
+    17,
+    500,
+    mutedFg
   );
+  text(page, width, 84, "Bento Cash", 26, 700, fgColor, "end", serif);
+  if (assets.mark) {
+    canvas.font = `700 26px ${assets.brandFont}`;
+    add(page, "image", {
+      href: assets.mark,
+      x: width - Math.ceil(canvas.measureText("Bento Cash").width) - 54,
+      y: 52,
+      width: 42,
+      height: 42,
+    });
+  }
+  rule(headerH);
+  if (summary?.length) {
+    const cell = (width + 32) / summary.length;
+    const maxAmount = summary.reduce(
+      (w, m) => Math.max(w, measure(m.value, 600, 30)),
+      1
+    );
+    const size = Math.min(30, Math.floor((30 * (cell - 50)) / maxAmount));
+    summary.forEach(({ label, value, tone }, i) => {
+      const x = i * cell;
+      if (i)
+        add(page, "line", {
+          x1: x - 26,
+          x2: x - 26,
+          y1: headerH + 27,
+          y2: headerH + metricsH - 27,
+          stroke: borderColor,
+        });
+      text(page, x, headerH + 40, label, 16, 500, mutedFg);
+      text(
+        page,
+        x,
+        headerH + 80,
+        value,
+        size,
+        600,
+        tone ? color(tone) : fgColor
+      );
+    });
+    rule(headerH + metricsH);
+  }
+  const chart = add(page, "g", { transform: `translate(0,${chartTop})` });
+  function caption(x: number, label: string, anchor = "end") {
+    text(chart, x, -26, label.toUpperCase(), 13, 600, mutedFg, anchor, {
+      "letter-spacing": "0.09em",
+    });
+  }
+  caption(sourceX - 18, "Sources");
+  caption(split - 18, "Allocation");
+  caption(end + bar + 18, "Breakdown", "start");
+  caption(width - shareWidth, "Amount");
+  caption(width, "Share");
 
   // Ribbons with smooth color gradients
   for (const { path, point, fromHub } of ribbons) {
     const nodeColor = color(point.node.color);
     const gradId =
       point.side === "source"
-        ? ribbonGradient(nodeColor, hubColor, dark ? 0.42 : 0.34, 0.2)
+        ? ribbonGradient(nodeColor, hubColor, dark ? 0.58 : 0.46, 0.26)
         : fromHub
-          ? ribbonGradient(hubColor, nodeColor, 0.2, dark ? 0.4 : 0.32)
+          ? ribbonGradient(hubColor, nodeColor, 0.26, dark ? 0.44 : 0.33)
           : ribbonGradient(
+              point.parent ? color(point.parent.node.color) : nodeColor,
               nodeColor,
-              nodeColor,
-              dark ? 0.36 : 0.28,
-              dark ? 0.22 : 0.16
+              dark ? 0.44 : 0.33,
+              dark ? 0.58 : 0.46
             );
     add(chart, "path", {
       d: path,
@@ -601,203 +477,67 @@ function vector(
     fill: hubColor,
   });
 
-  // Precompute neighbor vertical clearances for middle parent labels so tight single-item groups never overlap.
-  const parentPoints = points
-    .filter((p) => p.side === "parent")
-    .sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2));
-  const parentClearance = new Map<Point, number>();
-  parentPoints.forEach((p, i) => {
-    const center = p.y + p.h / 2;
-    const prev =
-      i > 0
-        ? center - (parentPoints[i - 1].y + parentPoints[i - 1].h / 2)
-        : Infinity;
-    const next =
-      i + 1 < parentPoints.length
-        ? parentPoints[i + 1].y + parentPoints[i + 1].h / 2 - center
-        : Infinity;
-    parentClearance.set(p, Math.min(prev, next));
-  });
-
-  const haloAttrs = {
-    "paint-order": "stroke",
-    stroke: cardColor,
-    "stroke-width": 5,
-    "stroke-linejoin": "round",
-  };
-
-  for (const point of points) {
-    const { x, y, h, node, side } = point;
+  for (const { x, y, h, node, side } of points) {
+    const cy = y + h / 2;
     const barH = Math.max(2, h);
     add(chart, "rect", {
       x,
-      y,
+      y: cy - barH / 2,
       width: bar,
       height: barH,
-      rx: Math.min(3.5, barH / 2),
+      rx: Math.min(3, barH / 2),
       fill: color(node.color),
     });
-
-    const cy = y + h / 2;
-    const amountText = money(node.amount);
-    const percentText = pct(node.amount);
-
-    if (side === "source") {
-      const lx = x - 14;
-      if (sourceGap >= 36) {
-        add(
-          chart,
-          "text",
-          {
-            x: lx,
-            y: cy - 3,
-            "text-anchor": "end",
-            "font-size": 14,
-            "font-weight": 600,
-            fill: fgColor,
-          },
-          node.name
-        );
-        add(
-          chart,
-          "text",
-          {
-            x: lx,
-            y: cy + 14,
-            "text-anchor": "end",
-            "font-size": 12.5,
-            "font-weight": 500,
-            fill: mutedFg,
-          },
-          `${amountText} · ${percentText}`
-        );
-      } else {
-        const line = add(chart, "text", {
-          x: lx,
-          y: cy + 4.5,
-          "text-anchor": "end",
-          "font-size": 13,
-        });
-        add(line, "tspan", { "font-weight": 600, fill: fgColor }, node.name);
-        add(
-          line,
-          "tspan",
-          { "font-weight": 500, fill: fgColor },
-          `\u2002${amountText}`
-        );
-        add(
-          line,
-          "tspan",
-          { "font-size": 12, fill: mutedFg },
-          ` (${percentText})`
-        );
-      }
-    } else if (side === "parent") {
-      const lx = x - 14;
-      const stacked = (parentClearance.get(point) ?? Infinity) >= 38;
-      if (stacked) {
-        add(
-          chart,
-          "text",
-          {
-            ...haloAttrs,
-            x: lx,
-            y: cy - 3,
-            "text-anchor": "end",
-            "font-size": 13.5,
-            "font-weight": 600,
-            fill: fgColor,
-          },
-          node.name
-        );
-        add(
-          chart,
-          "text",
-          {
-            ...haloAttrs,
-            x: lx,
-            y: cy + 13,
-            "text-anchor": "end",
-            "font-size": 12,
-            "font-weight": 500,
-            fill: mutedFg,
-          },
-          `${amountText} · ${percentText}`
-        );
-      } else {
-        const line = add(chart, "text", {
-          ...haloAttrs,
-          x: lx,
-          y: cy + 4.5,
-          "text-anchor": "end",
-          "font-size": 12.5,
-        });
-        add(line, "tspan", { "font-weight": 600, fill: fgColor }, node.name);
-        add(
-          line,
-          "tspan",
-          { "font-weight": 500, fill: mutedFg },
-          `\u2002${amountText} (${percentText})`
-        );
-      }
-    } else {
-      const lx = x + bar + 14;
-      const line = add(chart, "text", {
-        x: lx,
-        y: cy + 4.5,
-        "text-anchor": "start",
-        "font-size": 13,
-      });
-      add(line, "tspan", { "font-weight": 600, fill: fgColor }, node.name);
-      add(
-        line,
-        "tspan",
-        { dx: 8, "font-weight": 500, fill: fgColor },
-        amountText
+    if (side === "leaf") {
+      text(chart, x + bar + 18, cy + 5.5, node.name, labelSize);
+      text(
+        chart,
+        width - shareWidth,
+        cy + 5.5,
+        money(node.amount),
+        labelSize,
+        600,
+        fgColor,
+        "end"
       );
-      add(
-        line,
-        "tspan",
-        { dx: 5, "font-size": 12, fill: mutedFg },
-        `(${percentText})`
+      text(
+        chart,
+        width,
+        cy + 5.5,
+        pct(node.amount),
+        detailSize,
+        500,
+        mutedFg,
+        "end"
+      );
+    } else {
+      const inside = side === "parent";
+      text(chart, x - 18, cy - 4, node.name, headingSize, 600, fgColor, "end");
+      text(
+        chart,
+        x - 18,
+        cy + 17,
+        detail(node),
+        detailSize,
+        500,
+        inside ? fgColor : mutedFg,
+        "end"
       );
     }
   }
-
-  // Footer
-  const footerLineY = cardH - cardPadBottom - footerH + 10;
-  add(card, "line", {
-    x1: cardPadX,
-    y1: footerLineY,
-    x2: cardW - cardPadX,
-    y2: footerLineY,
-    stroke: borderColor,
-    "stroke-width": 1,
-  });
-  const footerTextY = footerLineY + 26;
-  add(
-    card,
-    "text",
-    {
-      x: cardPadX,
-      y: footerTextY,
-      "font-size": 12,
-      fill: mutedFg,
-    },
-    [`Total sources ${money(total)}`, notes].filter(Boolean).join("  ·  ")
+  rule(footerY);
+  text(page, 0, footerY + 36, shareNote, detailSize, 500, mutedFg);
+  text(
+    page,
+    width,
+    footerY + 36,
+    `Total sources  ·  ${money(total)}`,
+    detailSize,
+    600,
+    fgColor,
+    "end"
   );
-  add(
-    card,
-    "text",
-    {
-      x: cardW - cardPadX,
-      y: footerTextY,
-      "text-anchor": "end",
-      "font-size": 12,
-      fill: mutedFg,
-    },
-    "Generated with Bento Cash"
-  );
+  if (notes) text(page, 0, footerY + 62, notes, detailSize, 500, mutedFg);
 
   return new XMLSerializer().serializeToString(svg);
 }
@@ -807,6 +547,7 @@ export function openFlowExport(
   sections: Section[],
   currency: string,
   through: string,
+  basis: string,
   notes: string,
   summary?: ExportMetric[]
 ) {
@@ -824,22 +565,24 @@ export function openFlowExport(
   css.textContent = `
     *{box-sizing:border-box}
     body{margin:0;height:100dvh;display:flex;flex-direction:column;background:${theme.getPropertyValue("--background")};color:${theme.getPropertyValue("--foreground")};font:500 14px ${SANS_FALLBACK};-webkit-font-smoothing:antialiased}
-    header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 20px;background:${theme.getPropertyValue("--card")};border-bottom:1px solid ${theme.getPropertyValue("--border")}}
-    .brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
+    header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 28px;background:${theme.getPropertyValue("--card")};border-bottom:1px solid ${theme.getPropertyValue("--border")}}
+    .brand{display:flex;align-items:center;gap:12px;margin-right:auto;min-width:0}
     .brand img{width:28px;height:28px;object-fit:contain;display:block}
-    .brand strong{font:700 18px ${BRAND_FALLBACK};letter-spacing:-0.01em}
+    .brand strong{font:700 20px ${BRAND_FALLBACK};letter-spacing:-0.01em}
     .brand span{font-size:13px;color:${theme.getPropertyValue("--muted-foreground")}}
     .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-    a,button{font:500 13px inherit;background:${theme.getPropertyValue("--card")};border:1px solid ${theme.getPropertyValue("--border")};border-radius:10px;color:inherit;text-decoration:none;padding:8px 14px;cursor:pointer;transition:background 120ms ease}
+    a,button{font:inherit;font-size:14px;line-height:20px;background:${theme.getPropertyValue("--card")};border:1px solid ${theme.getPropertyValue("--border")};border-radius:999px;color:inherit;text-decoration:none;padding:8px 14px;cursor:pointer;transition:background 120ms ease}
     a.primary{background:${theme.getPropertyValue("--primary")};border-color:${theme.getPropertyValue("--primary")};color:${theme.getPropertyValue("--primary-foreground")}}
     a:hover,button:hover{filter:brightness(0.96)}
-    main{flex:1;min-height:0;overflow:auto;padding:20px;display:flex;align-items:center;justify-content:center}
-    main>img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+    main{flex:1;min-height:0;overflow:auto;padding:28px;display:flex;align-items:center;justify-content:center}
+    main>img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:16px;box-shadow:0 1px 3px #091d2410,0 8px 32px #091d240a}
     main.zoom{display:block}
-    main.zoom>img{max-width:none;max-height:none;margin:0 auto}
+    main.zoom>img{max-width:none;max-height:none;margin:0 auto;cursor:zoom-out}
+    main:not(.zoom)>img{cursor:zoom-in}
+    a:focus-visible,button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
     .status{color:${theme.getPropertyValue("--muted-foreground")};font-size:14px}
-    @media(max-width:640px){.brand{width:100%}header{padding:12px}a,button{padding:8px 12px}main{padding:8px}}
-    @media print{header{display:none}body{height:auto;background:transparent}main{overflow:visible;padding:0;display:block}main>img{width:100%;max-height:none}}
+    @media(max-width:640px){.brand{width:100%}header{padding:12px}a,button{padding:7px 10px;font-size:13px}.actions{width:100%;gap:6px}a.primary{margin-left:auto}main{padding:10px}main>img{border-radius:8px}}
+    @media print{header{display:none}body{height:auto;background:transparent}main{overflow:visible;padding:0;display:block}main>img,main.zoom>img{width:100%;max-height:96vh;border-radius:0;box-shadow:none}}
   `;
   doc.head.appendChild(viewport);
   doc.head.appendChild(css);
@@ -857,9 +600,9 @@ export function openFlowExport(
   brand.className = "brand";
   actions.className = "actions";
   status.className = "status";
-  title.textContent = `${year} in review`;
-  subtitle.textContent = "Bento Cash";
-  status.textContent = "Preparing export…";
+  title.textContent = "Bento Cash";
+  subtitle.textContent = `${year} in review`;
+  status.textContent = "Preparing your chart…";
 
   zoom.textContent = "Actual size";
   zoom.onclick = () => {
@@ -868,6 +611,7 @@ export function openFlowExport(
       : "Actual size";
   };
   print.textContent = "Print";
+  print.disabled = zoom.disabled = true;
   print.onclick = () => tab.print();
 
   brand.appendChild(title);
@@ -884,7 +628,7 @@ export function openFlowExport(
     const link = doc.createElement("a");
     link.download = "bento-cash-flow-" + year + "." + format;
     link.href = href;
-    link.textContent = "Download " + format.toUpperCase();
+    link.textContent = primary ? "Download PNG" : "Save SVG";
     if (primary) link.className = "primary";
     actions.appendChild(link);
   }
@@ -910,13 +654,33 @@ export function openFlowExport(
     const src =
       "data:image/svg+xml;charset=utf-8," +
       encodeURIComponent(
-        vector(sources, sections, currency, through, notes, assets, summary)
+        vector(
+          sources,
+          sections,
+          currency,
+          through,
+          basis,
+          notes,
+          assets,
+          summary
+        )
       );
     download("svg", src);
-    image.alt = year + " cash flow";
+    image.onclick = (event) => {
+      const x = event.offsetX / image.clientWidth;
+      const y = event.offsetY / image.clientHeight;
+      zoom.click();
+      if (main.classList.contains("zoom")) {
+        main.scrollLeft = x * image.clientWidth - main.clientWidth / 2;
+        main.scrollTop = y * image.clientHeight - main.clientHeight / 2;
+      }
+    };
+    image.alt = year + " cash flow · " + basis;
     image.onload = () => {
       const w = image.naturalWidth,
         h = image.naturalHeight;
+      css.textContent += `@page{size:${w >= h ? "landscape" : "portrait"};margin:8mm}`;
+      print.disabled = zoom.disabled = false;
       // Stay within mobile canvas limits. SVG remains lossless for very large years.
       const scale = Math.min(
         3,
@@ -932,6 +696,11 @@ export function openFlowExport(
       const png = canvas.toDataURL();
       if (png !== "data:,") download("png", png, true);
       canvas.width = 0;
+    };
+    image.onerror = () => {
+      status.textContent =
+        "Preview unavailable. Save the SVG to view the chart.";
+      image.replaceWith(status);
     };
     image.src = src;
     status.replaceWith(image);

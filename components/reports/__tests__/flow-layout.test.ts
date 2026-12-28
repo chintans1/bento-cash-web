@@ -211,3 +211,31 @@ it("balances gross pay, employer match, taxes, and benefits across sources and s
     { name: "Employer match", kind: "match", amount: 4000 },
   ]);
 });
+
+it("keeps two lines of space for small adjacent allocations and many sources", () => {
+  const row = (name: string, amount: number) => ({
+    name,
+    amount,
+    color: "green",
+  });
+  const sources = Array.from({ length: 14 }, (_, i) => row("Pay " + i, 1000));
+  const sections = [
+    row("Spending", 13998),
+    row("Taxes", 1),
+    row("Savings", 1),
+  ].map((parent) => ({ parent, items: [parent] }));
+  const { points, height } = exportLayout(sources, sections, sum(sources), {
+    sourceWidth: 220,
+    parentWidth: 200,
+    leafWidth: 380,
+  });
+  for (const side of ["parent", "source"]) {
+    let previous = -25;
+    for (const point of points.filter((p) => p.side === side)) {
+      const center = point.y + point.h / 2;
+      expect(center - previous).toBeGreaterThanOrEqual(49.99);
+      expect(center + 18).toBeLessThanOrEqual(height);
+      previous = center;
+    }
+  }
+});
