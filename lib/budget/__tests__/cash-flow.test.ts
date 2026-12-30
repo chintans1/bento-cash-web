@@ -42,6 +42,30 @@ const categories = new Map<number, CategoryInfo>([
 ]);
 
 describe("salary cash flow", () => {
+  it("counts only posted income and offsets refunds without a payroll plan", () => {
+    const flow = salaryCashFlow(
+      EMPTY_SALARY_PLAN,
+      2026,
+      11,
+      [
+        tx({ category_id: 5, to_base: -1200 }),
+        tx({ category_id: 5, to_base: -100, is_pending: true }),
+        tx({ category_id: 5, to_base: -100, date: "2026-11-20" }),
+        tx({ category_id: 8, to_base: -100 }),
+        tx({ category_id: 9, to_base: 500 }),
+        tx({ category_id: 9, to_base: -50 }),
+      ],
+      categories,
+      undefined,
+      "2026-11-15"
+    );
+    expect(flow).toMatchObject({
+      postedIncome: 1200,
+      spending: 450,
+      recordedPay: null,
+    });
+  });
+
   it("suggests the latest earlier check and keeps combined withholding out of the estimated tax fields", () => {
     const estimate = paycheckSuggestions(DEMO_SALARY_PLAN, "2026-11-15", false);
     expect(estimate).toMatchObject({

@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -33,6 +33,7 @@ export function WithholdingFields({
   onChange: (value: WithholdingInputs | undefined) => void;
 }) {
   const id = useId();
+  const previousEstimate = useRef(value);
   const ytd = value?.ficaYearToDate;
   return (
     <section
@@ -50,13 +51,15 @@ export function WithholdingFields({
             { value: "estimate", label: "Estimate U.S. tax" },
             { value: "manual", label: "Manual" },
           ]}
-          onChange={(mode) =>
-            onChange(
-              mode === "estimate"
-                ? (value ?? DEFAULT_US_WITHHOLDING)
-                : undefined
-            )
-          }
+          onChange={(mode) => {
+            if (mode === "manual") {
+              if (value) previousEstimate.current = value;
+              onChange(undefined);
+            } else
+              onChange(
+                value ?? previousEstimate.current ?? DEFAULT_US_WITHHOLDING
+              );
+          }}
         />
       </div>
       {value ? (
@@ -267,7 +270,8 @@ export function WithholdingFields({
         </>
       ) : (
         <p className="text-sm text-muted-foreground">
-          Add withholding from your pay stub as a deduction.
+          Choose “Tax withholding” under Add deduction to enter the tax amount
+          from one paycheck.
         </p>
       )}
     </section>

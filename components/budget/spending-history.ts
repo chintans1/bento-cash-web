@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { getTransactionsForMonth } from "@/lib/lunchmoney/client";
 import { postedSpending } from "@/lib/budget/cash-flow";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
@@ -10,12 +10,21 @@ export type HistoryContext = {
 export function useSpendingHistory(
   monthKey: string,
   history: HistoryContext | undefined,
-  count: number
+  count: number,
+  offset = 0
 ) {
-  const [months, setMonths] = useState<SpendingMonth[] | null>();
   const categoryMap = history?.categoryMap;
   const paycheck = history?.paycheckCategoryId;
+  const request = useMemo(
+    () => ({ categoryMap, paycheck, monthKey, count, offset }),
+    [categoryMap, paycheck, monthKey, count, offset]
+  );
+  const [result, setResult] = useState<{
+    request: typeof request;
+    months: SpendingMonth[] | null;
+  }>();
   useEffect(() => {
+    const { categoryMap, paycheck, monthKey, count, offset } = request;
     if (!categoryMap) return;
     let stale = false;
     const now = new Date();
@@ -29,7 +38,11 @@ export function useSpendingHistory(
     const day = now.getDate();
     Promise.all(
       Array.from({ length: count }, async (_, i) => {
-        const date = new Date(end.getFullYear(), end.getMonth() - i - 1, 1);
+        const date = new Date(
+          end.getFullYear(),
+          end.getMonth() - offset - i - 1,
+          1
+        );
         const { transactions } = await getTransactionsForMonth(
           date.getFullYear(),
           date.getMonth() + 1
@@ -52,16 +65,16 @@ export function useSpendingHistory(
         };
       })
     ).then(
-      (result) => {
-        if (!stale) setMonths(result);
+      (months) => {
+        if (!stale) setResult({ request, months });
       },
       () => {
-        if (!stale) setMonths(null);
+        if (!stale) setResult({ request, months: null });
       }
     );
     return () => {
       stale = true;
     };
-  }, [monthKey, categoryMap, paycheck, count]);
-  return months;
+  }, [request]);
+  return result?.request === request ? result.months : undefined;
 }

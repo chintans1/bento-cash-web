@@ -1,3 +1,4 @@
+import { SummaryLine } from "./flow-primitives";
 import {
   SpendingSuggestions,
   type HistoryContext,
@@ -218,8 +219,21 @@ export function BudgetPreview({
                   formatEditableBudgetAmount(initialAmount) || "0.00"
                 }
                 disabled={saving}
-                onChange={(event) => setAmount(event.target.value)}
+                aria-invalid={!!amount && !editableAmount}
+                aria-describedby={
+                  amount && !editableAmount ? amountId + "-error" : undefined
+                }
+                onChange={(event) => {
+                  setAmount(event.target.value);
+                  setError(undefined);
+                }}
               />
+              {amount && !editableAmount && (
+                <p id={amountId + "-error"} className="text-xs text-negative">
+                  Enter 0 to 1,000,000,000 with up to four decimal places,
+                  without commas or currency symbols.
+                </p>
+              )}
             </Field>
             {activeCategoryId !== null && history && (
               <SpendingSuggestions
@@ -227,38 +241,64 @@ export function BudgetPreview({
                 monthKey={monthKey}
                 history={history}
                 id={activeCategoryId}
+                selectedAmount={editableAmount ? Number(amount) : undefined}
                 posted={postedById?.get(activeCategoryId) ?? 0}
                 money={money}
                 disabled={saving}
                 apply={(value) => setAmount(formatEditableBudgetAmount(value))}
               />
             )}
-            <div aria-live="polite" className="rounded-2xl bg-muted/50 p-3">
-              <p className="text-sm text-muted-foreground">
-                {previewChanged
-                  ? "Cash savings with this budget"
-                  : "Cash savings with current budget"}
-              </p>
-              <p className="mt-1 text-lg font-semibold tabular-nums">
-                {money(preview)}
-                {preview !== null && gross > 0 && (
-                  <span className="ml-2 text-sm font-medium text-muted-foreground">
-                    {(preview / gross).toLocaleString("en-US", {
-                      style: "percent",
-                      maximumFractionDigits: 1,
-                    })}{" "}
-                    of gross pay
-                  </span>
-                )}
-              </p>
-              {difference !== null && previewChanged && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {difference === 0
-                    ? "Same as current estimate"
-                    : `${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than current estimate`}
+            {preview === null ? (
+              activeCategoryId !== null &&
+              editableAmount && (
+                <div aria-live="polite" className="rounded-2xl bg-muted/50 p-3">
+                  <SummaryLine
+                    label="Budget amount"
+                    value={money(Number(amount))}
+                  />
+                  <SummaryLine
+                    label="Already posted"
+                    value={money(postedById?.get(activeCategoryId) ?? 0)}
+                  />
+                  <div className="mt-2 border-t pt-2">
+                    <SummaryLine
+                      label="After posted spending"
+                      value={money(
+                        Number(amount) -
+                          (postedById?.get(activeCategoryId) ?? 0)
+                      )}
+                    />
+                  </div>
+                </div>
+              )
+            ) : (
+              <div aria-live="polite" className="rounded-2xl bg-muted/50 p-3">
+                <p className="text-sm text-muted-foreground">
+                  {previewChanged
+                    ? "Cash savings with this budget"
+                    : "Cash savings with current budget"}
                 </p>
-              )}
-            </div>
+                <p className="mt-1 text-lg font-semibold tabular-nums">
+                  {money(preview)}
+                  {preview !== null && gross > 0 && (
+                    <span className="ml-2 text-sm font-medium text-muted-foreground">
+                      {(preview / gross).toLocaleString("en-US", {
+                        style: "percent",
+                        maximumFractionDigits: 1,
+                      })}{" "}
+                      of gross pay
+                    </span>
+                  )}
+                </p>
+                {difference !== null && previewChanged && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {difference === 0
+                      ? "Same as current estimate"
+                      : `${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than current estimate`}
+                  </p>
+                )}
+              </div>
+            )}
             {error && (
               <p role="alert" className="text-sm text-negative">
                 {error}
@@ -275,7 +315,11 @@ export function BudgetPreview({
               Cancel
             </Button>
             <Button type="submit" disabled={saving || !changed}>
-              {saving ? "Saving…" : "Save"}
+              {saving
+                ? "Saving…"
+                : editor.isDemo
+                  ? "Save demo budget"
+                  : "Save to Lunch Money"}
             </Button>
           </SheetFooter>
         </form>
