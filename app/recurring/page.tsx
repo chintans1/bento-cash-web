@@ -372,7 +372,9 @@ function PaymentGroup({
   return (
     <Card className="gap-0 py-0">
       <header className="flex items-center justify-between gap-3 border-b px-(--card-spacing) py-panel-row">
-        <h3 className="text-sm font-medium">{title}</h3>
+        <h3 className="text-sm font-medium">
+          {title} <span className="text-muted-foreground">({rows.length})</span>
+        </h3>
         <span className="text-sm font-semibold tabular-nums">
           {formatCurrency(total, currency, true)}
         </span>
@@ -486,6 +488,8 @@ function Calendar() {
     period: string;
     data: CalendarData | null;
   }>();
+  const [showCalendar, setShowCalendar] = useState(false);
+  const [search, setSearch] = useState("");
   const [detail, setDetail] = useState<number>();
   const { params, replace } = useViewParams();
   const requestedDate = params.get("date");
@@ -558,12 +562,17 @@ function Calendar() {
     [data, today]
   );
 
+  const rows = selected ? data?.days.get(selected) : data?.rows;
+  const term = search.trim().toLowerCase();
   const groups = useMemo(
     () =>
       splitPaymentRows(
-        (selected ? data?.days.get(selected) : data?.rows) ?? []
+        term
+          ? (rows?.filter((row) => row.payee.toLowerCase().includes(term)) ??
+              [])
+          : (rows ?? [])
       ),
-    [data, selected]
+    [rows, term]
   );
   const first = new Date(year, month - 1, 1);
   const review = useMemo(
@@ -592,6 +601,7 @@ function Calendar() {
   const failed = error || data === null;
   function navigate(action: () => void) {
     setDetail(undefined);
+    setSearch("");
     action();
   }
   return (
@@ -606,6 +616,7 @@ function Calendar() {
             onPrev={() => navigate(nav.onPrev)}
             onNext={() => navigate(nav.onNext)}
             onToday={() => navigate(nav.onToday)}
+            onSelectMonth={(next) => navigate(() => nav.onSelectMonth(next))}
           />
         }
       />
@@ -620,6 +631,7 @@ function Calendar() {
             }))}
             value={view}
             onChange={(value) => {
+              setSearch("");
               replace({ group: value === "All" ? null : value, date: null });
             }}
           />
@@ -658,7 +670,26 @@ function Calendar() {
                   includes={includes}
                 />
               )}
-              <div className="mt-panel border-t pt-panel">
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-panel w-full @page-sidebar/main:hidden"
+                aria-expanded={showCalendar}
+                aria-controls="payment-calendar"
+                onClick={() => setShowCalendar(!showCalendar)}
+              >
+                {showCalendar ? "Hide calendar" : "Show calendar"}
+                <ChevronDown
+                  className={cn("size-4", showCalendar && "rotate-180")}
+                />
+              </Button>
+              <div
+                id="payment-calendar"
+                className={cn(
+                  "mt-panel border-t pt-panel @page-sidebar/main:block",
+                  !showCalendar && "hidden"
+                )}
+              >
                 <DateGrid
                   fixedWeeks
                   mode="single"
@@ -685,6 +716,7 @@ function Calendar() {
                     selected ? new Date(selected + "T12:00:00") : undefined
                   }
                   onSelect={(d) => {
+                    setSearch("");
                     replace({ date: d ? format(d, "yyyy-MM-dd") : null });
                   }}
                 />
@@ -714,17 +746,28 @@ function Calendar() {
               </div>
             ) : (
               <>
-                <div className="mb-panel-row flex min-h-8 items-center gap-2">
+                <div className="mb-panel-row flex min-h-8 flex-wrap items-center gap-2">
                   <h2 className="mr-auto text-sm font-semibold">
                     {selected
                       ? format(new Date(selected + "T12:00:00"), "MMMM d")
                       : "Payments"}
                   </h2>
+                  {((rows?.length ?? 0) > 6 || search) && (
+                    <SearchField
+                      className="order-last w-full @xl/main:order-none @xl/main:w-44"
+                      label="Search payments"
+                      value={search}
+                      onChange={setSearch}
+                    />
+                  )}
                   {selected && (
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => replace({ date: null })}
+                      onClick={() => {
+                        setSearch("");
+                        replace({ date: null });
+                      }}
                     >
                       All dates
                     </Button>
@@ -746,31 +789,74 @@ function Calendar() {
                           className="w-28"
                         >
                           <SelectValue>
-                            {() => (dueFirst ? "Due first" : "Due last")}
+                            {() => (dueFirst ? "Due first" : "Paid first")}
                           </SelectValue>
                         </SelectTrigger>
                         <SelectContent alignItemWithTrigger={false} align="end">
                           <SelectItem value="first">Due first</SelectItem>
-                          <SelectItem value="last">Due last</SelectItem>
+                          <SelectItem value="last">Paid first</SelectItem>
                         </SelectContent>
                       </Select>
                     )}
                 </div>
-                <div key={selected ?? period} className="grid gap-page-gap">
-                  {!data.rows.length && (
+                <div
+                  key={JSON.stringify([selected, period, view, term])}
+                  className="grid gap-page-gap"
+                >
+                  {term &&
+                  !groups.due.rows.length &&
+                  !groups.paid.rows.length ? (
                     <Card>
-                      <CardContent className="text-muted-foreground">
-                        No{" "}
-                        {view === "All"
-                          ? "recurring expenses"
-                          : view === "Housing"
-                            ? "housing payments"
-                            : view === "Other"
-                              ? "other payments"
-                              : "subscriptions"}{" "}
-                        in {name}.
+                      <CardContent className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+                        <span role="status">No matching payments.</span>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setSearch("")}
+                        >
+                          Clear search
+                        </Button>
                       </CardContent>
                     </Card>
+                  ) : selected && !rows?.length ? (
+                    <Card>
+                      <CardContent className="text-sm text-muted-foreground">
+                        No payments on this date.
+                      </CardContent>
+                    </Card>
+                  ) : (
+                    !data.rows.length && (
+                      <Card>
+                        <CardContent className="text-muted-foreground">
+                          No{" "}
+                          {view === "All"
+                            ? "recurring expenses"
+                            : view === "Housing"
+                              ? "housing payments"
+                              : view === "Other"
+                                ? "other payments"
+                                : "subscriptions"}{" "}
+                          in {name}.
+                          {view !== "All" ? (
+                            <Button
+                              className="mt-3 flex"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                replace({ group: null, date: null })
+                              }
+                            >
+                              Show all groups
+                            </Button>
+                          ) : (
+                            <p className="mt-2 text-sm">
+                              Choose another month or add recurring expenses in
+                              Lunch Money.
+                            </p>
+                          )}
+                        </CardContent>
+                      </Card>
+                    )
                   )}
                   {(dueFirst
                     ? (["due", "paid"] as const)
@@ -788,6 +874,7 @@ function Calendar() {
                     />
                   ))}
                   {review &&
+                    !term &&
                     !selected &&
                     (review.ending.length > 0 ||
                       review.duplicates.length > 0) && (

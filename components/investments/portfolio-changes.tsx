@@ -34,7 +34,9 @@ export function PortfolioChanges({
   return (
     <Card size="sm" className="gap-2">
       <CardHeader>
-        <CardTitle className="text-sm font-semibold">Balance changes</CardTitle>
+        <CardTitle className="text-sm font-semibold">
+          Changes across all investments
+        </CardTitle>
         <p className="text-xs text-muted-foreground">
           {formatMonthKey(first.month)} – {formatMonthKey(last.month)}
         </p>

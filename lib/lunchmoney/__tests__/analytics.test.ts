@@ -331,6 +331,28 @@ describe("computeCategoryTotals", () => {
 });
 
 describe("computeTransactionSummary", () => {
+  it("keeps monthly totals, the ledger and drilldowns aligned with reports", () => {
+    const categories = new Map<number, CategoryInfo>();
+    const posted = makeTx({ id: 1, amount: "20" });
+    const transactions = [
+      posted,
+      makeTx({ amount: "9.06", status: "delete_pending" }),
+      makeTx({ amount: "-30", status: "delete_pending" }),
+      makeTx({ amount: "140", is_split_parent: true }),
+      makeTx({ amount: "10", group_parent_id: 3 }),
+    ];
+    expect(computeMonthTotals(transactions, categories)).toEqual({
+      income: 0,
+      spend: 20,
+    });
+    expect(computeLedgerSummary(transactions, categories)).toMatchObject({
+      income: 0,
+      spend: 20,
+    });
+    expect(getSortedSpendTxs(transactions, categories)).toEqual([posted]);
+    expect(getSortedIncomeTxs(transactions, categories)).toEqual([]);
+  });
+
   it("reserves categorized pending purchases once while comparisons stay posted", () => {
     const categories = new Map([
       [1, { name: "Dining", is_income: false, exclude_from_totals: false }],
@@ -808,8 +830,9 @@ describe("getSortedSpendTxs", () => {
 // ── getPeakDayTxs ─────────────────────────────────────────────────────────────
 
 describe("getPeakDayTxs", () => {
-  it("returns only transactions on the given date", () => {
+  it("returns only non-recurring transactions on the peak date", () => {
     const txs = [
+      makeTx({ id: 4, amount: "80.00", date: "2026-01-10", recurring_id: 1 }),
       makeTx({ id: 1, amount: "50.00", date: "2026-01-10" }),
       makeTx({ id: 2, amount: "30.00", date: "2026-01-11" }),
       makeTx({ id: 3, amount: "20.00", date: "2026-01-10" }),

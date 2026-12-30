@@ -10,6 +10,8 @@ import {
   HandCoins,
   PiggyBank,
   RefreshCw,
+  TriangleAlert,
+  Archive,
 } from "lucide-react";
 import type { NormalizedAccount } from "@/lib/accounts/normalize";
 import { formatCurrency } from "@/lib/format";
@@ -24,6 +26,8 @@ const GROUP_ICONS = {
   loans: Landmark,
   "other-liabilities": HandCoins,
   syncing: RefreshCw,
+  attention: TriangleAlert,
+  inactive: Archive,
 };
 
 export function AccountSection({
@@ -65,12 +69,16 @@ export function AccountSection({
             {accounts.length}
           </span>
         </h2>
-        {total !== undefined && (
-          <p className="shrink-0 pr-8 text-right text-sm font-medium tabular-nums">
-            {formatCurrency(total, primaryCurrency, true)}
+        {total !== undefined && accounts.some((a) => a.balanceValid) && (
+          <p className="max-w-1/2 pr-8 text-right text-sm font-medium wrap-anywhere tabular-nums">
+            {formatCurrency(
+              isLiability ? Math.abs(total) : total,
+              primaryCurrency,
+              true
+            )}
             {isLiability && (
               <span className="ml-1 text-xs font-normal text-muted-foreground">
-                owed
+                {total < 0 ? "credit" : "owed"}
               </span>
             )}
           </p>

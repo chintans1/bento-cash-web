@@ -268,7 +268,7 @@ export default function ReportsPage() {
 }
 
 function ReportsWorkspace({ scope }: { scope: string | null }) {
-  const { categoryMap, catGroups, primaryCurrency, loading, error } =
+  const { categoryMap, catGroups, primaryCurrency, loading, error, retry } =
     useAppData();
   const { params: searchParams, replace } = useViewParams();
   const active: Report =
@@ -338,7 +338,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
   const currentMonth = useMonthTransactions(
     year,
     month,
-    paceActive ? scope : null
+    paceActive && scope !== null ? JSON.stringify([scope, attempt]) : null
   );
   const periods = ytd?.periods ?? lastFullMonths(count);
   const currentPeriods = periods.slice(-size);
@@ -404,6 +404,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
           planActive ? (
             <MonthSelector
               {...budgetPeriod}
+              onSelectMonth={setBudgetPeriod}
               onToday={() => setBudgetPeriod({ year, month })}
               onPrev={() =>
                 setBudgetPeriod(
@@ -430,7 +431,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
       <div className="space-y-page-gap">
         <nav
           aria-label="Reports"
-          className="hidden gap-6 border-b @3xl/main:flex"
+          className="hidden flex-wrap gap-x-5 gap-y-2 border-b @3xl/main:flex"
         >
           {reports.map(({ value, label }) => (
             <button
@@ -481,7 +482,7 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
               <div className="flex flex-wrap items-baseline gap-x-3">
                 <h2 className="text-sm font-medium">{periodLabel}</h2>
                 <span className="text-xs text-muted-foreground">
-                  vs. {previousLabel}
+                  compared with {previousLabel}
                 </span>
               </div>
             )}
@@ -499,7 +500,12 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
           </div>
         )}
         {error ? (
-          <p role="alert">Couldn’t load report data.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p role="alert">Couldn’t load report data.</p>
+            <Button size="sm" variant="outline" onClick={retry}>
+              Try again
+            </Button>
+          </div>
         ) : loading ? (
           <Skeleton className="h-72" />
         ) : annual ? (
@@ -519,15 +525,13 @@ function ReportsWorkspace({ scope }: { scope: string | null }) {
           <Card>
             <CardContent className="space-y-3">
               <p role="alert">Couldn’t load transactions for this report.</p>
-              {history.error && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setAttempt((current) => current + 1)}
-                >
-                  Try again
-                </Button>
-              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setAttempt((current) => current + 1)}
+              >
+                Try again
+              </Button>
             </CardContent>
           </Card>
         ) : (paceActive ? !pace : !data) ? (
@@ -764,6 +768,7 @@ function PeriodReport({
         </CardHeader>
         <CardContent>
           <ReportBreakdown
+            key={JSON.stringify([range, isIncome, cash, group])}
             rows={rows}
             currency={currency}
             periodStart={current[0].key}

@@ -72,13 +72,17 @@ export function AccountRow({
           {account.balanceValid ? (
             <div className="flex flex-wrap items-baseline justify-end gap-x-2">
               <span className="text-sm leading-5 font-medium wrap-anywhere tabular-nums">
-                {showNative
-                  ? formatCurrency(account.balance, account.currency, true)
-                  : formatCurrency(account.toBase, primaryCurrency, true)}
+                {formatCurrency(account.toBase, primaryCurrency, true)}
+                {byInstitution && account.isLiability && account.toBase > 0 && (
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">
+                    owed
+                  </span>
+                )}
               </span>
               {showNative && (
                 <span className="text-xs wrap-anywhere text-muted-foreground tabular-nums">
-                  {formatCurrency(account.toBase, primaryCurrency, true)}
+                  {formatCurrency(account.balance, account.currency, true)}{" "}
+                  {account.currency.toUpperCase()}
                 </span>
               )}
             </div>

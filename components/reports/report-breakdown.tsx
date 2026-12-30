@@ -4,7 +4,9 @@ import Link from "next/link";
 import { categoryColor } from "@/lib/lunchmoney/category-colors";
 import { CategoryIcon } from "@/lib/lunchmoney/category-icons";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { SearchField } from "@/components/ui/search-field";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useState, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/format";
 import { formatFullMonthKey } from "@/lib/date-utils";
@@ -43,7 +45,43 @@ export function ReportBreakdown({
   total: number;
   kind: "category" | "merchant" | "source";
 }) {
-  const [limit, setLimit] = useState(8);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"amount" | "change">("amount");
+  const [page, setPage] = useState(0);
+  const list = useRef<HTMLUListElement>(null);
+  function goToPage(next: number) {
+    setPage(next);
+    list.current?.focus({ preventScroll: true });
+    list.current?.scrollIntoView({ block: "start" });
+  }
+  const size = 8;
+  const noun =
+    kind === "category"
+      ? "categories"
+      : kind === "source"
+        ? "sources"
+        : "merchants";
+  const ordered = useMemo(
+    () =>
+      sort === "amount"
+        ? rows
+        : rows.toSorted(
+            (a, b) =>
+              Math.abs(b.amount - b.previous) - Math.abs(a.amount - a.previous)
+          ),
+    [rows, sort]
+  );
+  const term = query.trim().toLowerCase();
+  const matches = useMemo(
+    () =>
+      term
+        ? ordered.filter((row) => row.name.toLowerCase().includes(term))
+        : ordered,
+    [ordered, term]
+  );
+  const pages = Math.ceil(matches.length / size);
+  const current = Math.max(0, Math.min(page, pages - 1));
+  const start = current * size;
   if (rows.length === 0)
     return (
       <EmptyBreakdown>
@@ -52,15 +90,57 @@ export function ReportBreakdown({
     );
   return (
     <div className="space-y-3">
-      <div className="hidden grid-cols-report gap-4 text-right text-xs text-muted-foreground sm:grid">
-        <span className="text-left capitalize">{kind}</span>
-        <span>Share</span>
-        <span>Previous</span>
-        <span>Change</span>
-        <span>Amount</span>
-      </div>
-      <ul className="divide-y border-t">
-        {rows.slice(0, limit).map((row) => {
+      {rows.length > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SegmentedControl
+            label="Sort breakdown by"
+            value={sort}
+            options={[
+              { value: "amount", label: "Highest amount" },
+              { value: "change", label: "Biggest change" },
+            ]}
+            onChange={(value) => {
+              setSort(value);
+              setPage(0);
+            }}
+          />
+          {rows.length > size && (
+            <SearchField
+              className="w-full sm:w-52"
+              label={`Search ${noun}`}
+              value={query}
+              onChange={(value) => {
+                setQuery(value);
+                setPage(0);
+              }}
+            />
+          )}
+        </div>
+      )}
+      {matches.length === 0 && (
+        <p role="status" className="py-4 text-sm text-muted-foreground">
+          No matching {noun}.{" "}
+          <Button variant="link" size="sm" onClick={() => setQuery("")}>
+            Clear search
+          </Button>
+        </p>
+      )}
+      {matches.length > 0 && (
+        <div className="hidden grid-cols-report gap-4 text-right text-xs text-muted-foreground sm:grid">
+          <span className="text-left capitalize">{kind}</span>
+          <span>Share</span>
+          <span>Previous</span>
+          <span>Change</span>
+          <span>Amount</span>
+        </div>
+      )}
+      <ul
+        ref={list}
+        aria-label={`Report ${noun}`}
+        tabIndex={-1}
+        className="scroll-mt-16 divide-y border-t focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        {matches.slice(start, start + size).map((row) => {
           const params = new URLSearchParams();
           params.set("direction", kind === "source" ? "income" : "spending");
           if (row.categoryId !== undefined)
@@ -167,14 +247,36 @@ export function ReportBreakdown({
           );
         })}
       </ul>
-      {rows.length > 8 && (
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => setLimit(limit < rows.length ? limit + 8 : 8)}
-        >
-          {limit < rows.length ? "Show more" : "Show fewer"}
-        </Button>
+      {rows.length > size && matches.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span
+            role="status"
+            className="text-xs text-muted-foreground tabular-nums"
+          >
+            {start + 1}–{Math.min(start + size, matches.length)} of{" "}
+            {matches.length}
+          </span>
+          {pages > 1 && (
+            <div className="flex gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!current}
+                onClick={() => goToPage(current - 1)}
+              >
+                Previous
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={current + 1 >= pages}
+                onClick={() => goToPage(current + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

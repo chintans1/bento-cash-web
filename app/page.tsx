@@ -27,7 +27,8 @@ import { RecentTransactionsCard } from "@/components/dashboard/recent-transactio
 import { Collapsible } from "@/components/collapsible";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ErrorState } from "@/components/ui/state-card";
+import { Button } from "@/components/ui/button";
+import { EmptyState, ErrorState } from "@/components/ui/state-card";
 
 function HomePage() {
   const { hasDataSource, dataScopeKey, activeConnection, isDemo } = useAuth();
@@ -41,6 +42,7 @@ function HomePage() {
   const {
     year: selectedYear,
     month: selectedMonth,
+    onSelectMonth,
     onPrev,
     onNext,
     onToday,
@@ -62,6 +64,7 @@ function HomePage() {
     comparisonLoading,
     comparisonUnavailable,
     error,
+    retry,
     categoryTotals,
     momDeltas,
     merchantTotals,
@@ -163,6 +166,7 @@ function HomePage() {
           <MonthSelector
             year={selectedYear}
             month={selectedMonth}
+            onSelectMonth={onSelectMonth}
             onPrev={onPrev}
             onNext={onNext}
             onToday={onToday}
@@ -180,7 +184,16 @@ function HomePage() {
         />
       )}
 
-      <Collapsible open={!loading && uncategorizedCount > 0}>
+      {!appError && error && (
+        <ErrorState
+          title="Couldn’t load this month’s transactions"
+          onRetry={retry}
+          className="mb-page-gap"
+        />
+      )}
+      <Collapsible
+        open={!appError && !error && !loading && uncategorizedCount > 0}
+      >
         <UncategorizedBanner
           count={uncategorizedCount}
           href={`${transactionsHref}&category=-1`}
@@ -202,7 +215,7 @@ function HomePage() {
 
         {loading ? (
           <Skeleton className="min-h-72 rounded-4xl" />
-        ) : quickStats ? (
+        ) : quickStats && !appError && !error ? (
           <NetCashFlowBar
             income={quickStats.totalIncome}
             spend={quickStats.totalSpend}
@@ -211,101 +224,110 @@ function HomePage() {
             historyLoading={cashFlowHistoryLoading}
             primaryCurrency={primaryCurrency}
           />
+        ) : !error && !appError ? (
+          <EmptyState
+            title="No transactions this month"
+            description="Check an earlier month or wait for new activity to sync."
+            action={
+              <Button variant="outline" onClick={onPrev}>
+                Previous month
+              </Button>
+            }
+          />
         ) : null}
       </div>
 
-      {/*
-        key={`${selectedYear}-${selectedMonth}`} causes React to fully unmount
-        and remount QuickStatsPanel whenever the month changes. This resets the
-        openPanel state inside it back to null automatically — no extra code
-        needed in the parent.
-      */}
-      <QuickStatsPanel
-        key={`${selectedYear}-${selectedMonth}`}
-        quickStats={quickStats}
-        primaryCurrency={primaryCurrency}
-        incomePanelTxs={incomePanelTxs}
-        sortedSpendTxs={sortedSpendTxs}
-        peakDayPanelTxs={peakDayPanelTxs}
-        categoryMap={categoryMap}
-        selectedMonth={selectedMonth}
-        loading={loading}
-      />
-
-      {/*
-        Two explicit columns rather than one auto-flowing grid: the wide cards
-        and the narrow ones have different heights, and letting the browser
-        flow them into a single grid leaves gaps whenever a card is missing
-        (no budgets configured, no recurring items).
-      */}
-      <div className="grid grid-cols-1 items-start gap-page-gap @max-4xl/main:reading-flow-grid-rows @4xl/main:grid-cols-3">
-        <div className="flex flex-col gap-page-gap @4xl/main:col-span-2">
-          <SpendingTrendCard
-            transactions={transactions}
-            previousTransactions={previousTransactions}
+      {!error && !appError && (
+        <>
+          {/* Reset the expanded transaction panel on month changes. */}
+          <QuickStatsPanel
+            key={`${selectedYear}-${selectedMonth}`}
+            quickStats={quickStats}
+            primaryCurrency={primaryCurrency}
+            incomePanelTxs={incomePanelTxs}
+            sortedSpendTxs={sortedSpendTxs}
+            peakDayPanelTxs={peakDayPanelTxs}
             categoryMap={categoryMap}
-            year={selectedYear}
-            month={selectedMonth}
-            primaryCurrency={primaryCurrency}
-            loading={loading}
-            comparisonLoading={comparisonLoading}
-            comparisonUnavailable={comparisonUnavailable}
-            error={Boolean(error || appError)}
-          />
-
-          <SpendByCategoryCard
             transactionsHref={transactionsHref}
-            categoryTotals={categoryTotals}
-            momDeltas={momDeltas}
-            maxCatSpend={maxCatSpend}
-            categoryMap={categoryMap}
-            primaryCurrency={primaryCurrency}
-            transactions={transactions}
-            loading={loading}
-            error={error}
-          />
-
-          <TopMerchantsCard
-            transactionsHref={transactionsHref}
-            merchantTotals={merchantTotals}
-            primaryCurrency={primaryCurrency}
+            selectedMonth={selectedMonth}
             loading={loading}
           />
-        </div>
 
-        {/* In the single-column layout, bills join the main grid above spending. */}
-        <div className="contents @4xl/main:flex @4xl/main:flex-col @4xl/main:gap-page-gap">
-          {(monthlyBudget || payrollIncome?.expected != null) && (
-            <BudgetProgressCard
-              budget={monthlyBudget}
-              receivedIncome={receivedIncome}
-              payrollIncome={payrollIncome}
-              receivedThrough={isCurrentMonth ? today : undefined}
-              primaryCurrency={primaryCurrency}
-              budgetHref={budgetHref}
-            />
-          )}
+          {/* Independent columns keep optional cards from leaving gaps. */}
+          <div className="grid grid-cols-1 items-start gap-page-gap @max-4xl/main:reading-flow-grid-rows @4xl/main:grid-cols-3">
+            {(loading || quickStats) && (
+              <div className="flex flex-col gap-page-gap @4xl/main:col-span-2">
+                <SpendingTrendCard
+                  transactions={transactions}
+                  previousTransactions={previousTransactions}
+                  categoryMap={categoryMap}
+                  year={selectedYear}
+                  month={selectedMonth}
+                  primaryCurrency={primaryCurrency}
+                  loading={loading}
+                  comparisonLoading={comparisonLoading}
+                  comparisonUnavailable={comparisonUnavailable}
+                  error={Boolean(error || appError)}
+                />
 
-          {isCurrentMonth && (
-            <UpcomingBillsCard
-              className="@max-4xl/main:order-first"
-              bills={upcomingBills}
-              loading={loading || recurringItemsLoading}
-              error={Boolean(error || recurringItemsError)}
-              primaryCurrency={primaryCurrency}
-            />
-          )}
+                <SpendByCategoryCard
+                  transactionsHref={transactionsHref}
+                  categoryTotals={categoryTotals}
+                  momDeltas={momDeltas}
+                  maxCatSpend={maxCatSpend}
+                  categoryMap={categoryMap}
+                  primaryCurrency={primaryCurrency}
+                  transactions={transactions}
+                  loading={loading}
+                  error={error}
+                />
 
-          <RecentTransactionsCard
-            transactionsHref={transactionsHref}
-            transactions={recentTransactions}
-            categoryMap={categoryMap}
-            recurringItems={recurringItems}
-            primaryCurrency={primaryCurrency}
-            loading={loading}
-          />
-        </div>
-      </div>
+                <TopMerchantsCard
+                  transactionsHref={transactionsHref}
+                  merchantTotals={merchantTotals}
+                  primaryCurrency={primaryCurrency}
+                  loading={loading}
+                />
+              </div>
+            )}
+
+            {/* In the single-column layout, bills join the main grid above spending. */}
+            <div className="contents @4xl/main:flex @4xl/main:flex-col @4xl/main:gap-page-gap">
+              {(monthlyBudget || payrollIncome?.expected != null) && (
+                <BudgetProgressCard
+                  budget={monthlyBudget}
+                  receivedIncome={receivedIncome}
+                  payrollIncome={payrollIncome}
+                  receivedThrough={isCurrentMonth ? today : undefined}
+                  primaryCurrency={primaryCurrency}
+                  budgetHref={budgetHref}
+                />
+              )}
+
+              {isCurrentMonth && (
+                <UpcomingBillsCard
+                  className="@max-4xl/main:order-first"
+                  bills={upcomingBills}
+                  loading={loading || recurringItemsLoading}
+                  error={Boolean(error || recurringItemsError)}
+                  primaryCurrency={primaryCurrency}
+                />
+              )}
+
+              {(loading || quickStats) && (
+                <RecentTransactionsCard
+                  transactionsHref={transactionsHref}
+                  transactions={recentTransactions}
+                  categoryMap={categoryMap}
+                  recurringItems={recurringItems}
+                  primaryCurrency={primaryCurrency}
+                  loading={loading}
+                />
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

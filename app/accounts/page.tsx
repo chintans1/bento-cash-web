@@ -13,7 +13,11 @@ import {
   type InvestableState,
 } from "@/lib/accounts/investable";
 import { useViewParams } from "@/hooks/use-view-params";
-import { groupAccounts } from "@/lib/accounts/groups";
+import {
+  ACCOUNT_GROUPS,
+  getAccountGroup,
+  groupAccounts,
+} from "@/lib/accounts/groups";
 import { InvestableCashCard } from "@/components/accounts/investable-cash-card";
 import { AccountSection } from "@/components/accounts/account-section";
 import { AccountRow } from "@/components/accounts/account-row";
@@ -36,6 +40,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { AccountDetailSheet } from "@/components/accounts/account-detail-sheet";
 import { PlaidRefreshButton } from "@/components/accounts/plaid-refresh-button";
 
+const groupLabels = new Map(ACCOUNT_GROUPS.map(({ id, label }) => [id, label]));
 const SPEND_LOOKBACK_MONTHS = 3;
 
 function AccountDisclosure({
@@ -91,58 +96,78 @@ export default function AccountsPage() {
     setSelectedId(account.id);
     setDetailsOpen(true);
   }
-  const active = useMemo(
-    () => accounts.filter((account) => account.status === "active"),
-    [accounts]
-  );
-  const needsAttention = accounts.filter(
-    (account) => getAccountStatus(account.status).tone === "attention"
-  );
-  const syncing = accounts.filter((account) => account.status === "syncing");
-  const inactive = accounts.filter(
-    (account) =>
-      account.status !== "active" &&
-      account.status !== "syncing" &&
-      getAccountStatus(account.status).tone !== "attention"
-  );
+  const { active, indexed, hasPlaid } = useMemo(() => {
+    const active: NormalizedAccount[] = [];
+    let hasPlaid = false;
+    const indexed = [];
+    for (const account of accounts) {
+      const status = getAccountStatus(account.status);
+      if (account.status === "active") active.push(account);
+      if (account.source === "plaid") hasPlaid = true;
+      const text = [
+        account.name,
+        account.institution,
+        account.type,
+        account.subtype,
+        account.status,
+        status.label,
+        account.source,
+        account.currency,
+        groupLabels.get(getAccountGroup(account)),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      indexed.push({ account, tone: status.tone, text });
+    }
+    return { active, indexed, hasPlaid };
+  }, [accounts]);
   const search = query.trim().toLowerCase();
-  const matches = (account: (typeof accounts)[number]) =>
-    [
-      account.name,
-      account.institution,
-      account.type,
-      account.subtype,
-      account.status,
-      getAccountStatus(account.status).label,
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase()
-      .includes(search);
-  const visibleActive = active.filter(matches);
-  const visibleInactive = inactive.filter(matches);
-  const attentionRows = needsAttention
-    .filter(matches)
-    .toSorted((a, b) => a.name.localeCompare(b.name));
-  const syncingRows = syncing
-    .filter(matches)
-    .toSorted((a, b) => a.name.localeCompare(b.name));
-  const groups = groupAccounts(visibleActive, grouping);
-  const inactiveGroups = groupAccounts(visibleInactive, grouping);
-  const matchCount =
-    visibleActive.length +
-    attentionRows.length +
-    syncingRows.length +
-    visibleInactive.length;
-  const showRefresh =
-    !isDemo &&
-    activeConnection &&
-    accounts.some((account) => account.source === "plaid");
+  const {
+    groups,
+    inactiveGroups,
+    attentionRows,
+    syncingRows,
+    matchCount,
+    inactive,
+  } = useMemo(() => {
+    const terms = search.split(/\s+/);
+    const visibleActive: NormalizedAccount[] = [];
+    const inactive: NormalizedAccount[] = [];
+    const attentionRows: NormalizedAccount[] = [];
+    const syncingRows: NormalizedAccount[] = [];
+    let matchCount = 0;
+    for (const { account, tone, text } of indexed) {
+      if (
+        search &&
+        !terms.every((term) =>
+          term === "active" ? account.status === "active" : text.includes(term)
+        )
+      )
+        continue;
+      matchCount++;
+      if (account.status === "active") visibleActive.push(account);
+      else if (tone === "attention") attentionRows.push(account);
+      else if (tone === "syncing") syncingRows.push(account);
+      else inactive.push(account);
+    }
+    const byName = (a: NormalizedAccount, b: NormalizedAccount) =>
+      a.name.localeCompare(b.name);
+    return {
+      groups: groupAccounts(visibleActive, grouping),
+      inactiveGroups: search ? [] : groupAccounts(inactive, grouping),
+      attentionRows: attentionRows.sort(byName),
+      syncingRows: syncingRows.sort(byName),
+      matchCount,
+      inactive: search ? inactive.sort(byName) : inactive,
+    };
+  }, [indexed, search, grouping]);
+  const showRefresh = !isDemo && activeConnection && hasPlaid;
+  const showAlert = !search && attentionRows.length > 0;
 
   function showAttention() {
     const details = attentionDisclosure.current;
     if (!details) return;
-    setQuery("");
     details.open = true;
     const summary = details.querySelector("summary");
     summary?.scrollIntoView({ block: "nearest" });
@@ -197,9 +222,13 @@ export default function AccountsPage() {
         <PageSidebarLayout className="@max-page-sidebar/main:reading-flow-grid-rows">
           <section aria-label="Account list" className="min-w-0">
             <h2 className="mb-panel-row flex min-h-6 items-center text-sm font-semibold">
-              All accounts{" "}
+              {search ? "Matching accounts" : "All accounts"}{" "}
               <span className="ml-2 text-muted-foreground">
-                {accounts.length}
+                <span role="status">
+                  {search
+                    ? `${matchCount} of ${accounts.length}`
+                    : accounts.length}
+                </span>
               </span>
             </h2>
             <Card className="gap-0 py-0">
@@ -222,9 +251,9 @@ export default function AccountsPage() {
                   className="min-w-36 flex-1 sm:max-w-52"
                 />
               </div>
-              {(needsAttention.length > 0 || showRefresh) && (
+              {(showAlert || showRefresh) && (
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-(--card-spacing) py-panel-row">
-                  {needsAttention.length > 0 && (
+                  {showAlert && (
                     <Button
                       type="button"
                       variant="ghost"
@@ -233,8 +262,8 @@ export default function AccountsPage() {
                       onClick={showAttention}
                     >
                       <TriangleAlert aria-hidden="true" className="size-3.5" />
-                      {needsAttention.length}{" "}
-                      {needsAttention.length === 1
+                      {attentionRows.length}{" "}
+                      {attentionRows.length === 1
                         ? "account requires"
                         : "accounts require"}{" "}
                       attention
@@ -271,7 +300,27 @@ export default function AccountsPage() {
                   onSelect={selectAccount}
                 />
               )}
-              {groups.length === 0 && syncingRows.length === 0 && (
+              {search && attentionRows.length > 0 && (
+                <AccountSection
+                  title="Needs attention"
+                  groupId="attention"
+                  accounts={attentionRows}
+                  primaryCurrency={primaryCurrency}
+                  onSelect={selectAccount}
+                />
+              )}
+              {search && inactive.length > 0 && (
+                <AccountSection
+                  title="Inactive accounts"
+                  groupId="inactive"
+                  accounts={inactive}
+                  primaryCurrency={primaryCurrency}
+                  onSelect={selectAccount}
+                />
+              )}
+              {(search
+                ? !matchCount
+                : !groups.length && !syncingRows.length) && (
                 <div role="status" className="px-5 py-12 text-center">
                   <p className="text-sm font-medium">
                     {search && matchCount === 0
@@ -286,41 +335,34 @@ export default function AccountsPage() {
                 </div>
               )}
               <div className="border-t border-border px-(--card-spacing) py-panel-row text-xs text-muted-foreground">
-                {search
-                  ? `${matchCount} of ${accounts.length} accounts`
-                  : "Balances in " + primaryCurrency.toUpperCase()}
+                Totals in {primaryCurrency.toUpperCase()}.
+                {search && " Search filters this list only."}
                 {grouping === "institution" &&
-                  ". Institution totals are net of liabilities."}
+                  " Institution totals subtract debts."}
               </div>
             </Card>
-            {needsAttention.length > 0 && (
+            {showAlert && (
               <AccountDisclosure
                 label="Needs attention"
                 count={attentionRows.length}
                 ref={attentionDisclosure}
               >
-                {attentionRows.length > 0 ? (
-                  <ul aria-label="Accounts that need attention">
-                    {attentionRows.map((account) => (
-                      <AccountRow
-                        key={account.id}
-                        account={account}
-                        primaryCurrency={primaryCurrency}
-                        onSelect={selectAccount}
-                      />
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-                    No matching accounts that need attention.
-                  </p>
-                )}
+                <ul aria-label="Accounts that need attention">
+                  {attentionRows.map((account) => (
+                    <AccountRow
+                      key={account.id}
+                      account={account}
+                      primaryCurrency={primaryCurrency}
+                      onSelect={selectAccount}
+                    />
+                  ))}
+                </ul>
               </AccountDisclosure>
             )}
-            {inactive.length > 0 && (
+            {!search && inactive.length > 0 && (
               <AccountDisclosure
                 label="Inactive accounts"
-                count={visibleInactive.length}
+                count={inactive.length}
               >
                 {inactiveGroups.map((group) => (
                   <AccountSection
@@ -335,11 +377,6 @@ export default function AccountsPage() {
                     onSelect={selectAccount}
                   />
                 ))}
-                {inactiveGroups.length === 0 && (
-                  <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-                    No matching inactive accounts.
-                  </p>
-                )}
               </AccountDisclosure>
             )}
           </section>

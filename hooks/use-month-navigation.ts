@@ -50,5 +50,13 @@ export function useMonthNavigation(allowFuture = false) {
     [navigate, currentYear, currentMonth]
   );
 
-  return { year, month, pending, onPrev, onNext, onToday };
+  return {
+    year,
+    month,
+    pending,
+    onSelectMonth: navigate,
+    onPrev,
+    onNext,
+    onToday,
+  };
 }

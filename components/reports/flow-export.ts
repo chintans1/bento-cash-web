@@ -556,7 +556,8 @@ export function openFlowExport(
   tab.opener = null;
   const doc = tab.document;
   const year = through.slice(0, 4);
-  doc.title = year + " cash flow · Bento Cash";
+  doc.title = year + " in review · Bento Cash";
+  doc.documentElement.lang = "en";
   const viewport = doc.createElement("meta");
   viewport.name = "viewport";
   viewport.content = "width=device-width, initial-scale=1";
@@ -582,6 +583,7 @@ export function openFlowExport(
     a:focus-visible,button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
     .status{color:${theme.getPropertyValue("--muted-foreground")};font-size:14px}
     @media(max-width:640px){.brand{width:100%}header{padding:12px}a,button{padding:7px 10px;font-size:13px}.actions{width:100%;gap:6px}a.primary{margin-left:auto}main{padding:10px}main>img{border-radius:8px}}
+    @media(max-width:480px){.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.actions>*{text-align:center}a.primary{margin:0}}
     @media print{header{display:none}body{height:auto;background:transparent}main{overflow:visible;padding:0;display:block}main>img,main.zoom>img{width:100%;max-height:96vh;border-radius:0;box-shadow:none}}
   `;
   doc.head.appendChild(viewport);
@@ -600,6 +602,7 @@ export function openFlowExport(
   brand.className = "brand";
   actions.className = "actions";
   status.className = "status";
+  status.setAttribute("role", "status");
   title.textContent = "Bento Cash";
   subtitle.textContent = `${year} in review`;
   status.textContent = "Preparing your chart…";
@@ -628,83 +631,97 @@ export function openFlowExport(
     const link = doc.createElement("a");
     link.download = "bento-cash-flow-" + year + "." + format;
     link.href = href;
-    link.textContent = primary ? "Download PNG" : "Save SVG";
+    link.textContent = "Download " + format.toUpperCase();
     if (primary) link.className = "primary";
     actions.appendChild(link);
   }
 
-  void loadExportAssets().then((assets) => {
-    if (tab.closed) return;
-    if (assets.fontCss) {
-      const fontStyle = doc.createElement("style");
-      fontStyle.textContent = `${assets.fontCss}
+  void loadExportAssets()
+    .then((assets) => {
+      if (tab.closed) return;
+      if (assets.fontCss) {
+        const fontStyle = doc.createElement("style");
+        fontStyle.textContent = `${assets.fontCss}
         body { font-family: ${assets.sansFont}; }
         .brand strong { font-family: ${assets.brandFont}; }
       `;
-      doc.head.appendChild(fontStyle);
-    }
-    if (assets.mark) {
-      const markImg = doc.createElement("img");
-      markImg.src = assets.mark;
-      markImg.alt = "";
-      brand.insertBefore(markImg, brand.firstChild);
-    }
-
-    const image = doc.createElement("img");
-    const src =
-      "data:image/svg+xml;charset=utf-8," +
-      encodeURIComponent(
-        vector(
-          sources,
-          sections,
-          currency,
-          through,
-          basis,
-          notes,
-          assets,
-          summary
-        )
-      );
-    download("svg", src);
-    image.onclick = (event) => {
-      const x = event.offsetX / image.clientWidth;
-      const y = event.offsetY / image.clientHeight;
-      zoom.click();
-      if (main.classList.contains("zoom")) {
-        main.scrollLeft = x * image.clientWidth - main.clientWidth / 2;
-        main.scrollTop = y * image.clientHeight - main.clientHeight / 2;
+        doc.head.appendChild(fontStyle);
       }
-    };
-    image.alt = year + " cash flow · " + basis;
-    image.onload = () => {
-      const w = image.naturalWidth,
-        h = image.naturalHeight;
-      css.textContent += `@page{size:${w >= h ? "landscape" : "portrait"};margin:8mm}`;
-      print.disabled = zoom.disabled = false;
-      // Stay within mobile canvas limits. SVG remains lossless for very large years.
-      const scale = Math.min(
-        3,
-        Math.sqrt(16000000 / (w * h)),
-        16000 / Math.max(w, h)
-      );
-      const canvas = doc.createElement("canvas");
-      canvas.width = Math.floor(w * scale);
-      canvas.height = Math.floor(h * scale);
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const png = canvas.toDataURL();
-      if (png !== "data:,") download("png", png, true);
-      canvas.width = 0;
-    };
-    image.onerror = () => {
-      status.textContent =
-        "Preview unavailable. Save the SVG to view the chart.";
-      image.replaceWith(status);
-    };
-    image.src = src;
-    status.replaceWith(image);
-  });
+      if (assets.mark) {
+        const markImg = doc.createElement("img");
+        markImg.src = assets.mark;
+        markImg.alt = "";
+        brand.insertBefore(markImg, brand.firstChild);
+      }
+
+      const image = doc.createElement("img");
+      const src =
+        "data:image/svg+xml;charset=utf-8," +
+        encodeURIComponent(
+          vector(
+            sources,
+            sections,
+            currency,
+            through,
+            basis,
+            notes,
+            assets,
+            summary
+          )
+        );
+      download("svg", src);
+      image.onclick = (event) => {
+        const x = event.offsetX / image.clientWidth;
+        const y = event.offsetY / image.clientHeight;
+        zoom.click();
+        if (main.classList.contains("zoom")) {
+          main.scrollLeft = x * image.clientWidth - main.clientWidth / 2;
+          main.scrollTop = y * image.clientHeight - main.clientHeight / 2;
+        }
+      };
+      image.alt = year + " cash flow · " + basis;
+      image.onload = () => {
+        const w = image.naturalWidth,
+          h = image.naturalHeight;
+        css.textContent += `@page{size:${w >= h ? "landscape" : "portrait"};margin:8mm}`;
+        print.disabled = zoom.disabled = false;
+        // Stay within mobile canvas limits. SVG remains lossless for very large years.
+        const scale = Math.min(
+          3,
+          Math.sqrt(16000000 / (w * h)),
+          16000 / Math.max(w, h)
+        );
+        const canvas = doc.createElement("canvas");
+        canvas.width = Math.floor(w * scale);
+        canvas.height = Math.floor(h * scale);
+        const ctx = canvas.getContext("2d");
+        try {
+          if (!ctx) throw new Error();
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const png = canvas.toDataURL();
+          if (png === "data:,") throw new Error();
+          download("png", png, true);
+        } catch {
+          status.textContent =
+            "PNG unavailable. Download the SVG or print the chart.";
+          header.appendChild(status);
+        } finally {
+          canvas.width = 0;
+        }
+      };
+      image.onerror = () => {
+        status.textContent =
+          "Preview unavailable. Download the SVG to view the chart.";
+        image.replaceWith(status);
+      };
+      image.src = src;
+      status.replaceWith(image);
+    })
+    .catch(() => {
+      if (!tab.closed)
+        status.textContent =
+          "Couldn’t prepare the chart. Return to Year in review and try exporting again.";
+    });
 
   return true;
 }
