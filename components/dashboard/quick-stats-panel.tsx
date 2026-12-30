@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { Collapsible } from "@/components/collapsible";
 import { cn } from "@/lib/utils";
@@ -8,12 +9,12 @@ import { formatCurrency, formatShortDate } from "@/lib/format";
 import { MONTH_NAMES } from "@/lib/date-utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Transaction } from "@/lib/lunchmoney/client";
 import type { CategoryInfo } from "@/lib/lunchmoney/categories";
 import type { QuickStats } from "@/lib/lunchmoney/analytics";
 
+const PAGE_SIZE = 8;
 type StatPanel = "income" | "spend" | "peak";
 
 /**
@@ -31,7 +32,7 @@ function StatTile({
   value: string;
   hint: string;
   open?: boolean;
-  onClick?: () => void;
+  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <Card
@@ -53,7 +54,7 @@ function StatTile({
           <ChevronDown
             aria-hidden="true"
             className={cn(
-              "absolute top-4 right-3 size-3.5 text-muted-foreground transition-transform",
+              "absolute top-4 right-3 size-3.5 text-muted-foreground",
               open && "rotate-180"
             )}
           />
@@ -64,7 +65,7 @@ function StatTile({
         <p className="mt-1.5 font-heading text-2xl font-semibold tabular-nums @2xl/main:text-3xl">
           {value}
         </p>
-        <p className="mt-0.5 truncate text-(length:--text-caption) text-muted-foreground">
+        <p className="mt-0.5 text-(length:--text-caption) text-pretty text-muted-foreground">
           {hint}
         </p>
       </CardContent>
@@ -80,6 +81,7 @@ export function QuickStatsPanel({
   peakDayPanelTxs,
   categoryMap,
   selectedMonth,
+  transactionsHref,
   loading,
 }: {
   quickStats: QuickStats | null;
@@ -89,11 +91,24 @@ export function QuickStatsPanel({
   peakDayPanelTxs: Transaction[];
   categoryMap: Map<number, CategoryInfo>;
   selectedMonth: number;
+  transactionsHref: string;
   loading: boolean;
 }) {
   const [openPanel, setOpenPanel] = useState<StatPanel | null>(null);
-  const toggle = (panel: StatPanel) =>
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const [page, setPage] = useState(0);
+  function toggle(
+    panel: StatPanel,
+    event: React.MouseEvent<HTMLButtonElement>
+  ) {
+    trigger.current = event.currentTarget;
+    setPage(0);
     setOpenPanel((open) => (open === panel ? null : panel));
+  }
+  function close() {
+    setOpenPanel(null);
+    trigger.current?.focus();
+  }
 
   const panelTxs: Record<StatPanel, Transaction[]> = {
     income: incomePanelTxs,
@@ -101,6 +116,9 @@ export function QuickStatsPanel({
     peak: peakDayPanelTxs,
   };
 
+  const rows = openPanel ? panelTxs[openPanel] : [];
+  const last = Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1);
+  const start = Math.min(page, last) * PAGE_SIZE;
   return (
     <>
       <div className="mb-page-gap grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-border ring-1 ring-border @2xl/main:grid-cols-4">
@@ -113,30 +131,42 @@ export function QuickStatsPanel({
             <StatTile
               label="Income"
               value={formatCurrency(quickStats.totalIncome, primaryCurrency)}
-              hint={`${incomePanelTxs.length} deposits`}
+              hint={`${incomePanelTxs.length} deposit${incomePanelTxs.length === 1 ? "" : "s"}`}
               open={openPanel === "income"}
-              onClick={() => toggle("income")}
+              onClick={
+                incomePanelTxs.length
+                  ? (event) => toggle("income", event)
+                  : undefined
+              }
             />
             <StatTile
-              label="Spend"
+              label="Spending"
               value={formatCurrency(quickStats.totalSpend, primaryCurrency)}
-              hint={`${sortedSpendTxs.length} transactions`}
+              hint={`${sortedSpendTxs.length} transaction${sortedSpendTxs.length === 1 ? "" : "s"}`}
               open={openPanel === "spend"}
-              onClick={() => toggle("spend")}
+              onClick={
+                sortedSpendTxs.length
+                  ? (event) => toggle("spend", event)
+                  : undefined
+              }
             />
             <StatTile
               label="Daily average"
               value={formatCurrency(quickStats.avgSpendPerDay, primaryCurrency)}
-              hint={MONTH_NAMES[selectedMonth - 1]}
+              hint={`Per day in ${MONTH_NAMES[selectedMonth - 1]}`}
             />
             <StatTile
               label="Peak day"
               value={formatCurrency(quickStats.peakAmount, primaryCurrency)}
               hint={`${
                 quickStats.peakDay ? formatShortDate(quickStats.peakDay) : "—"
-              } (excl. recurring)`}
+              } · excludes recurring`}
               open={openPanel === "peak"}
-              onClick={() => toggle("peak")}
+              onClick={
+                peakDayPanelTxs.length
+                  ? (event) => toggle("peak", event)
+                  : undefined
+              }
             />
           </>
         ) : null}
@@ -148,71 +178,95 @@ export function QuickStatsPanel({
         className="mb-page-gap"
       >
         {openPanel && quickStats && (
-          <Card id="quick-stats-details" className="gap-0 py-0">
+          <Card
+            id="quick-stats-details"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") close();
+            }}
+            className="gap-0 py-0"
+          >
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <span className="text-sm font-semibold">
-                {openPanel === "income" && "Income Transactions"}
-                {openPanel === "spend" && "Spend Transactions"}
+                {openPanel === "income" && "Income"}
+                {openPanel === "spend" && "Spending"}
                 {openPanel === "peak" &&
-                  `Peak Day — ${formatShortDate(quickStats.peakDay)}`}
+                  `Peak spending · ${formatShortDate(quickStats.peakDay)}`}
               </span>
               <Button
                 variant="ghost"
                 size="icon-lg"
                 aria-label="Close transaction details"
-                onClick={() => setOpenPanel(null)}
+                onClick={close}
                 className="text-muted-foreground hover:text-foreground"
               >
                 <X className="size-3.5" />
               </Button>
             </div>
-            <Table>
-              <TableBody>
-                {panelTxs[openPanel].map((tx) => {
-                  const catName =
-                    tx.category_id != null
-                      ? (categoryMap.get(tx.category_id)?.name ??
-                        "Uncategorized")
-                      : "Uncategorized";
-                  const isCategorized =
-                    tx.category_id != null && categoryMap.has(tx.category_id);
-                  const amt = tx.to_base;
-                  const isCredit = amt < 0;
-                  return (
-                    <TableRow key={tx.id}>
-                      <TableCell className="w-14 font-mono text-xs text-muted-foreground">
-                        {formatShortDate(tx.date)}
-                      </TableCell>
-                      <TableCell className="text-xs font-medium">
-                        {tx.payee}
-                      </TableCell>
-                      <TableCell className="w-28 text-right text-xs">
-                        {openPanel !== "income" && (
-                          <span
-                            className={
-                              isCategorized
-                                ? "text-muted-foreground"
-                                : "text-primary"
-                            }
-                          >
-                            {catName}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell
-                        className={cn(
-                          "w-24 text-right font-mono text-xs tabular-nums",
-                          isCredit ? "text-positive" : "text-foreground"
-                        )}
-                      >
-                        {isCredit ? "+" : ""}
-                        {formatCurrency(Math.abs(amt), primaryCurrency, true)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <ul className="divide-y">
+              {rows.slice(start, start + PAGE_SIZE).map((tx) => (
+                <li key={tx.id}>
+                  <Link
+                    prefetch={false}
+                    href={`${transactionsHref}&transaction=${tx.id}`}
+                    className="interactive-row flex items-center gap-3 px-4 py-2 text-sm focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">
+                        {tx.payee || "Unknown payee"}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {formatShortDate(tx.date)} ·{" "}
+                        {(tx.category_id != null &&
+                          categoryMap.get(tx.category_id)?.name) ||
+                          "Uncategorized"}
+                      </span>
+                    </span>
+                    <span
+                      className={cn(
+                        "font-medium tabular-nums",
+                        tx.to_base < 0 && "text-positive"
+                      )}
+                    >
+                      {tx.to_base < 0 ? "+" : ""}
+                      {formatCurrency(
+                        Math.abs(tx.to_base),
+                        primaryCurrency,
+                        true
+                      )}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {last > 0 && (
+              <div className="flex items-center justify-between border-t px-4 py-2">
+                <span
+                  role="status"
+                  className="text-xs text-muted-foreground tabular-nums"
+                >
+                  {start + 1}–{Math.min(start + PAGE_SIZE, rows.length)} of{" "}
+                  {rows.length}
+                </span>
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!start}
+                    onClick={() => setPage(start / PAGE_SIZE - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={page >= last}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </Card>
         )}
       </Collapsible>

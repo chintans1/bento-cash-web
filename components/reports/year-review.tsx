@@ -108,7 +108,7 @@ export function YearReview({ scope }: { scope: string | null }) {
   }, [catGroups]);
   return (
     <>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-heading text-xl font-semibold">
             {year} in review
@@ -119,6 +119,11 @@ export function YearReview({ scope }: { scope: string | null }) {
           </p>
         </div>
         <div className="flex gap-1">
+          {year !== current && (
+            <Button variant="ghost" size="sm" onClick={() => setYear(current)}>
+              This year
+            </Button>
+          )}
           <Button
             size="icon-sm"
             variant="outline"
@@ -414,6 +419,12 @@ function Review({
     monthly.find((m) => m.key === selected) ??
     (best.received > best.spent + best.transferred ? best : peak);
 
+  const hasFlow =
+    left.length > 0 ||
+    invested > 0 ||
+    taxTotal > 0 ||
+    benefitTotal > 0 ||
+    employerMatch > 0;
   const largest = right.find((r) => !r.kind);
   if (!income && !data.transferred && !data.purchases.length)
     return (
@@ -446,10 +457,19 @@ function Review({
       <Card>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-heading text-base font-medium @3xl/main:mr-auto">
-              Cash flow
-            </h3>
-
+            <div className="flex w-full items-center justify-between gap-2">
+              <h3 className="font-heading text-base font-medium">Cash flow</h3>
+              {hasFlow && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label="Export full chart in a new tab"
+                  onClick={exportChart}
+                >
+                  <ExternalLink aria-hidden /> Export
+                </Button>
+              )}
+            </div>
             {hasGross && (
               <SegmentedControl
                 label="Income basis"
@@ -692,6 +712,16 @@ function Review({
                       onChange={setMode}
                     />
                   </SheetHeader>
+                  <p
+                    className="px-6 text-sm text-muted-foreground"
+                    aria-live="polite"
+                  >
+                    {mode === "Hide"
+                      ? "Exclude selected purchases from spending and recalculate savings."
+                      : mode === "Separate"
+                        ? "Show selected purchases together as one flow. Total spending stays the same."
+                        : "Keep selected purchases in their original categories."}
+                  </p>
                   <Purchases
                     data={data}
                     money={money}
@@ -704,23 +734,13 @@ function Review({
                   />
                 </SheetContent>
               </Sheet>
-              {(left.length > 0 ||
-                invested > 0 ||
-                taxTotal > 0 ||
-                benefitTotal > 0 ||
-                employerMatch > 0) && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label="Open full chart in a new tab to export"
-                  onClick={exportChart}
-                >
-                  <ExternalLink aria-hidden />
-                  <span className="hidden @3xl/main:inline">Export</span>
-                </Button>
-              )}
             </div>
           </div>
+          {hasFlow && (
+            <p className="text-xs text-muted-foreground">
+              Select a label to see its breakdown. Export includes all flows.
+            </p>
+          )}
           {mixed && (
             <p className="text-xs text-muted-foreground">
               Gross pay includes known deductions. Other income is shown as
@@ -732,11 +752,7 @@ function Review({
               Allow pop-ups to open the full chart.
             </p>
           )}
-          {left.length ||
-          invested ||
-          taxTotal ||
-          benefitTotal ||
-          employerMatch ? (
+          {hasFlow ? (
             <YearFlow
               model={model}
               estimated={estimated ? amount : 0}
@@ -794,11 +810,14 @@ function Review({
               href={`/transactions?month=${month.key}`}
               className="text-sm underline underline-offset-4"
             >
-              <span className="mr-2">{formatMonthKey(month.key)}</span>
-              {money(month.received - month.spent - month.transferred)} ↗
+              View {formatMonthKey(month.key)} transactions ↗
             </Link>
           </div>
-          <div className="flex gap-1 sm:gap-3">
+          <div
+            role="group"
+            aria-label="Select a month for cash flow details"
+            className="flex gap-1 sm:gap-3"
+          >
             {monthly.map((m) => {
               const net = m.received - m.spent - m.transferred;
               return (
@@ -833,6 +852,22 @@ function Review({
                 </button>
               );
             })}
+          </div>
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted px-4 py-3 text-sm tabular-nums"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <div>
+              <p className="font-medium">{formatFullMonthKey(month.key)}</p>
+              <p className="text-xs text-muted-foreground">
+                {money(month.received)} in ·{" "}
+                {money(month.spent + month.transferred)} out
+              </p>
+            </div>
+            <div className="font-semibold">
+              {money(month.received - month.spent - month.transferred)} net
+            </div>
           </div>
           <div className="grid gap-4 border-t pt-4 sm:grid-cols-3">
             {largest && (

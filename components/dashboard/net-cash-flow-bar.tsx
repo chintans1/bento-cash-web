@@ -24,7 +24,7 @@ import type { CashFlowMonthPoint } from "@/hooks/use-dashboard-data";
 
 const chartConfig = {
   income: { label: "Income", color: "var(--positive)" },
-  spend: { label: "Spend", color: "var(--negative)" },
+  spend: { label: "Spending", color: "var(--negative)" },
 } satisfies ChartConfig;
 
 /**
@@ -57,8 +57,10 @@ function Delta({
         good ? "text-positive" : "text-negative"
       )}
     >
-      <Arrow className="size-3" />
-      {Math.abs(pct).toFixed(0)}%
+      <Arrow aria-hidden className="size-3" />
+      <span className="sr-only">{up ? "Up" : "Down"}</span>
+      {Math.abs(pct).toFixed(0)}%{" "}
+      <span className="sr-only">compared with last month</span>
     </span>
   );
 }
@@ -86,8 +88,6 @@ export function NetCashFlowBar({
   const isPositive = surplus >= 0;
   const savingsRate = income > 0 ? (surplus / income) * 100 : null;
 
-  // What we want instead is a cashflow of 3 months prior (including)
-  // Bar graph essentially
   return (
     <Card className="h-full">
       <CardHeader>
@@ -136,7 +136,7 @@ export function NetCashFlowBar({
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-muted-foreground">Spend</dt>
+            <dt className="text-muted-foreground">Spending</dt>
             <dd className="flex items-center gap-2">
               <Delta
                 current={spend}
@@ -150,6 +150,11 @@ export function NetCashFlowBar({
           </div>
         </dl>
 
+        {!historyLoading && history.length < 3 && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Some earlier months couldn’t load.
+          </p>
+        )}
         <div className="mt-auto pt-5">
           {historyLoading ? (
             <Skeleton className="h-36 w-full rounded-xl" />
@@ -201,7 +206,9 @@ export function NetCashFlowBar({
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-4">
-                          <span className="text-muted-foreground">Spend</span>
+                          <span className="text-muted-foreground">
+                            Spending
+                          </span>
                           <span className="font-mono font-medium tabular-nums">
                             {formatCurrency(point.spend, primaryCurrency)}
                           </span>

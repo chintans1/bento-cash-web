@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { filteredTotals } from "@/components/transactions/filtered-totals";
 import { buildCategoryOptions } from "@/components/transactions/category-picker";
 import type { AccountFilterOption } from "@/components/transactions/transaction-filters";
 import {
@@ -43,6 +44,7 @@ import { useDashboardSelection } from "@/hooks/use-dashboard-selection";
 import { useMonthNavigation } from "@/hooks/use-month-navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/state-card";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   PageSidebar,
@@ -104,6 +106,7 @@ function TransactionsPage() {
     refreshRecurringItems,
     loading: appLoading,
     error: appError,
+    retry,
   } = useAppData();
   const { params: searchParams, replace } = useViewParams();
   const {
@@ -112,8 +115,10 @@ function TransactionsPage() {
     onPrev,
     onNext,
     onToday,
+    onSelectMonth,
     pending,
   } = useMonthNavigation();
+  const [attempt, setAttempt] = useState(0);
   const {
     transactions,
     loading: monthLoading,
@@ -125,7 +130,11 @@ function TransactionsPage() {
     remove,
     editMany,
     refresh,
-  } = useMonthTransactions(selectedYear, selectedMonth, dataScopeKey);
+  } = useMonthTransactions(
+    selectedYear,
+    selectedMonth,
+    dataScopeKey === null ? null : JSON.stringify([dataScopeKey, attempt])
+  );
 
   // Categories come from the app-level fetch, so rows wait on them too — a row
   // rendered before they land would read "Uncategorized".
@@ -268,7 +277,11 @@ function TransactionsPage() {
   }, []);
 
   const filtered = useMemo(() => {
-    const q = query.toLowerCase();
+    const q = query.trim().toLowerCase();
+    const dateSearch = /^\d{4}-\d/.test(q);
+    const amount = q
+      .replace(/^[$£€]\s*/, "")
+      .replace(/,(?=\d{3}(?:\D|$))/g, "");
     const result = transactions.filter((tx) => {
       const accountId = transactionAccountKey(tx);
       if (filterAccountId !== null && filterAccountId !== accountId)
@@ -298,7 +311,8 @@ function TransactionsPage() {
           .includes(q) &&
         !accountsById.get(accountId)?.name.toLowerCase().includes(q) &&
         !tx.tag_ids.some((id) => tagNames.get(id)?.toLowerCase().includes(q)) &&
-        !tx.amount.includes(q)
+        !(dateSearch && tx.date.includes(q)) &&
+        !(amount && tx.amount.includes(amount))
       ) {
         return false;
       }
@@ -395,28 +409,32 @@ function TransactionsPage() {
     return () => cancelAnimationFrame(frame);
   }, [filtered, visibleLimit]);
 
-  const hasFilters =
-    query !== "" ||
+  const hasListFilters =
+    query.trim() !== "" ||
     filterCatId !== null ||
     filterAccountId !== null ||
-    reviewFilter !== "all" ||
+    reviewFilter !== "all";
+  const hasFilters =
+    hasListFilters ||
     payeeParam !== null ||
     directionParam !== null ||
     throughDate !== null;
-  const matchingSpend = useMemo(
-    () =>
-      hasFilters
-        ? filtered.reduce(
-            (sum, tx) =>
-              isPendingPurchase(tx, categoryMap) ||
-              classifyCashFlowTransaction(tx, categoryMap) === "spending"
-                ? sum + tx.to_base
-                : sum,
-            0
-          )
-        : 0,
+  const totals = useMemo(
+    () => (hasFilters ? filteredTotals(filtered, categoryMap) : null),
     [hasFilters, filtered, categoryMap]
   );
+
+  function clearFilters() {
+    setQuery("");
+    changeList({
+      review: null,
+      category: null,
+      account: null,
+      payee: null,
+      direction: null,
+      through: null,
+    });
+  }
 
   function changeSort(key: SortKey, dir: SortDir) {
     changeList({
@@ -562,6 +580,7 @@ function TransactionsPage() {
             onPrev={onPrev}
             onNext={onNext}
             onToday={onToday}
+            onSelectMonth={onSelectMonth}
             refreshing={refreshing || pending}
           />
         }
@@ -635,7 +654,7 @@ function TransactionsPage() {
           {(payeeParam !== null ||
             directionParam !== null ||
             throughDate !== null) && (
-            <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs wrap-anywhere text-muted-foreground">
               <span>
                 {[
                   directionParam === "pending-spending"
@@ -653,10 +672,52 @@ function TransactionsPage() {
                   .filter(Boolean)
                   .join(", ")}
               </span>
-              <Button size="xs" variant="ghost" onClick={clearReportFilter}>
-                {directionParam === "pending-spending"
-                  ? "Clear filter"
-                  : "Clear report filter"}
+              {hasListFilters && (
+                <Button size="xs" variant="ghost" onClick={clearReportFilter}>
+                  {directionParam === "pending-spending"
+                    ? "Clear filter"
+                    : "Clear report filter"}
+                </Button>
+              )}
+            </div>
+          )}
+          {totals && !loading && !error && filtered.length > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-muted px-3 py-1 text-xs text-muted-foreground">
+              <div
+                role="status"
+                className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1 tabular-nums"
+              >
+                <span className="font-medium text-foreground">
+                  {filtered.length} of {transactions.length}
+                </span>
+                {reviewFilter === "attention" && (
+                  <span>Marked for deletion in Lunch Money</span>
+                )}
+                {totals.income !== 0 && (
+                  <span>
+                    Income{" "}
+                    {formatCurrency(totals.income, primaryCurrency, true)}
+                  </span>
+                )}
+                {totals.spending !== 0 && (
+                  <span>
+                    {totals.spending < 0 ? "Net refunds" : "Spent"}{" "}
+                    {formatCurrency(
+                      Math.abs(totals.spending),
+                      primaryCurrency,
+                      true
+                    )}
+                  </span>
+                )}
+                {totals.pending > 0 && (
+                  <span>
+                    Pending purchases{" "}
+                    {formatCurrency(totals.pending, primaryCurrency, true)}
+                  </span>
+                )}
+              </div>
+              <Button variant="ghost" size="sm" onClick={clearFilters}>
+                Clear filters
               </Button>
             </div>
           )}
@@ -752,7 +813,13 @@ function TransactionsPage() {
           {loading ? (
             <TransactionListLoading />
           ) : error ? (
-            <p className="text-sm text-destructive">{error}</p>
+            <ErrorState
+              title="Couldn’t load transactions"
+              onRetry={() => {
+                if (appError) retry();
+                if (monthError) setAttempt((n) => n + 1);
+              }}
+            />
           ) : filtered.length === 0 ? (
             <div className="rounded-2xl border border-border bg-card px-6 py-12 text-center">
               <p className="font-medium">
@@ -771,17 +838,7 @@ function TransactionsPage() {
                 <Button
                   variant="outline"
                   className="mt-4 h-10"
-                  onClick={() => {
-                    setQuery("");
-                    changeList({
-                      review: null,
-                      category: null,
-                      account: null,
-                      payee: null,
-                      direction: null,
-                      through: null,
-                    });
-                  }}
+                  onClick={clearFilters}
                 >
                   Clear filters
                 </Button>
@@ -833,14 +890,6 @@ function TransactionsPage() {
                   {filtered.length}{" "}
                   {filtered.length === 1 ? "transaction" : "transactions"}
                 </span>
-                {hasFilters && (
-                  <span>
-                    Matching spend{" "}
-                    <span className="font-semibold text-foreground">
-                      {formatCurrency(matchingSpend, primaryCurrency, true)}
-                    </span>
-                  </span>
-                )}
                 {filtered.length > visibleLimit && (
                   <Button
                     variant="outline"
@@ -853,7 +902,12 @@ function TransactionsPage() {
                       replace({ pages: String(pages + 1) });
                     }}
                   >
-                    Show more
+                    Show{" "}
+                    {Math.min(
+                      TRANSACTIONS_PER_PAGE,
+                      filtered.length - visibleLimit
+                    )}{" "}
+                    more
                   </Button>
                 )}
               </div>

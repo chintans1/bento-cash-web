@@ -14,6 +14,26 @@ const row = {
   ]),
 };
 describe("Report breakdown", () => {
+  it("keeps long merchant lists searchable with bounded pages and change sorting", () => {
+    const html = renderToStaticMarkup(
+      <ReportBreakdown
+        rows={Array.from({ length: 12 }, (_, i) => ({
+          ...row,
+          key: String(i),
+          name: "Merchant " + i,
+        }))}
+        currency="usd"
+        periodStart="2026-11"
+        total={3600}
+        kind="merchant"
+      />
+    );
+    expect(html).toContain("Search merchants");
+    expect(html).toContain("Biggest change");
+    expect(html).toContain("1–8 of 12");
+    expect(html).toContain("Merchant 7");
+    expect(html).not.toContain("Merchant 8");
+  });
   it("links both comparison periods to the correct category and month", () => {
     const html = renderToStaticMarkup(
       <ReportBreakdown

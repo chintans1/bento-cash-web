@@ -16,6 +16,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 function MobileHeader() {
+  const { isDemo, activeConnection, hasDataSource } = useAuth();
   const { openMobile, toggleSidebar } = useSidebar();
 
   return (
@@ -30,9 +31,20 @@ function MobileHeader() {
       >
         <Menu className="size-5" />
       </Button>
-      <Link href="/" className="flex-1 font-brand text-xl font-bold">
+      <Link href="/" className="shrink-0 font-brand text-xl font-bold">
         Bento Cash
       </Link>
+      {hasDataSource && (
+        <Link
+          href="/settings"
+          className="ml-auto flex min-h-10 min-w-0 items-center text-xs text-muted-foreground"
+          aria-label="Budget settings"
+        >
+          <span className="truncate">
+            {isDemo ? "Demo budget" : activeConnection?.label}
+          </span>
+        </Link>
+      )}
     </header>
   );
 }

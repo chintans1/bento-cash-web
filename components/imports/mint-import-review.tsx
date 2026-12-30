@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ImportPages, pageSize } from "./import-pages";
 import { ShieldCheck, TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -63,13 +65,14 @@ export function MintImportReview({
   policy,
   onPolicyChange,
 }: MintImportReviewProps) {
+  const [offset, setOffset] = useState(0);
   const summary = [
     ["Months", String(preview.rows.length)],
     [
       "Date range",
       `${formatMintMonth(preview.firstMonth)} – ${formatMintMonth(preview.lastMonth)}`,
     ],
-    ["Empty in LM", String(preview.emptyMonths)],
+    ["New months", String(preview.emptyMonths)],
     ["Overlaps", String(preview.conflictMonths)],
   ];
 
@@ -133,7 +136,15 @@ export function MintImportReview({
         </Alert>
       )}
 
-      <div className="overflow-hidden rounded-2xl inset-ring inset-ring-border">
+      <ImportPages
+        offset={offset}
+        total={preview.rows.length}
+        onChange={setOffset}
+      />
+      <div
+        key={offset}
+        className="overflow-hidden rounded-2xl inset-ring inset-ring-border"
+      >
         <Table
           aria-label="Monthly import preview"
           containerClassName="max-h-112 overflow-auto overscroll-contain"
@@ -142,14 +153,14 @@ export function MintImportReview({
             <TableRow>
               <TableHead>Month</TableHead>
               <TableHead className="text-right">Mint net</TableHead>
-              <TableHead className="text-right">LM net</TableHead>
+              <TableHead className="text-right">Lunch Money net</TableHead>
               <TableHead className="text-right">Adjustment</TableHead>
               <TableHead className="text-right">Result</TableHead>
               <TableHead>Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {preview.rows.map((row) => (
+            {preview.rows.slice(offset, offset + pageSize).map((row) => (
               <TableRow key={row.month}>
                 <TableCell className="font-medium">
                   {formatMintMonth(row.month)}
@@ -162,12 +173,12 @@ export function MintImportReview({
                     ? formatCurrency(row.lunchMoneyNet, currency, true)
                     : "—"}
                 </TableCell>
-                <TableCell className="text-right font-mono text-xs tabular-nums">
+                <TableCell className="text-right text-xs tabular-nums">
                   <span className="block">
-                    A {formatCurrency(row.assetAdjustment, currency, true)}
+                    Assets {formatCurrency(row.assetAdjustment, currency, true)}
                   </span>
                   <span className="block text-muted-foreground">
-                    D {formatCurrency(row.debtAdjustment, currency, true)}
+                    Debts {formatCurrency(row.debtAdjustment, currency, true)}
                   </span>
                 </TableCell>
                 <TableCell className="text-right font-medium tabular-nums">
@@ -189,8 +200,8 @@ export function MintImportReview({
         <AlertTitle>Review before importing</AlertTitle>
         <AlertDescription>
           Bento Cash creates two closed manual accounts and writes monthly
-          balance history to them. API changes are permanent, but repeating this
-          import updates the same months instead of creating duplicates.
+          balance history to them. These changes are permanent. Importing the
+          same months again updates their balances.
         </AlertDescription>
       </Alert>
     </div>

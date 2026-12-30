@@ -2,6 +2,7 @@ import { UNCATEGORIZED_ID, type CategoryInfo } from "./categories";
 import type { Transaction } from "./client";
 import {
   classifyCashFlowTransaction,
+  isReportableTransaction,
   filterIncomeTxs,
   filterSpendTransactions,
 } from "./analytics";
@@ -12,14 +13,7 @@ export function reportableTransactions(transactions: Transaction[]) {
   return transactions.filter(isReportableTransaction);
 }
 
-export function isReportableTransaction(tx: Transaction) {
-  return (
-    !tx.is_pending &&
-    tx.status !== "delete_pending" &&
-    !tx.is_split_parent &&
-    tx.group_parent_id == null
-  );
-}
+export { isReportableTransaction };
 
 type Breakdown = {
   key: string;

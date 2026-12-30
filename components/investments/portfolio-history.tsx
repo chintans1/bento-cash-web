@@ -1,6 +1,5 @@
 "use client";
 
-import { useViewParams } from "@/hooks/use-view-params";
 import { useMemo } from "react";
 import {
   ChangeValue,
@@ -30,14 +29,20 @@ import { formatMonthKey } from "@/lib/date-utils";
 
 export function PortfolioHistory({
   groups,
+  selected,
+  selection,
+  onSelect,
   chart: portfolioChart,
   range,
   onRangeChange,
-  accounts,
+  accounts: visible,
   history,
   error,
   primaryCurrency,
 }: {
+  selected: ReturnType<typeof groupAccounts>[number] | undefined;
+  selection: string;
+  onSelect: (id: string) => void;
   chart: PortfolioChart | null;
   range: number;
   onRangeChange: (range: number) => void;
@@ -47,12 +52,9 @@ export function PortfolioHistory({
   error: string | null;
   primaryCurrency: string;
 }) {
-  const { params, replace } = useViewParams();
-  const selection = params.get("balance") ?? "stacked";
-  const selected = groups.find((g) => g.id === selection);
   const bucket = INVESTMENT_GROUPS.find((g) => g.id === selected?.id);
   const group = bucket?.id ?? "investments";
-  const visible = selected?.accounts ?? accounts;
+  const validCount = visible.filter((a) => a.balanceValid).length;
   const canStack = portfolioChart?.canStack && portfolioChart.points.length > 1;
   const stacked = canStack && selection === "stacked";
   const options = [
@@ -74,7 +76,7 @@ export function PortfolioHistory({
     <Card className="gap-4">
       <CardHeader className="gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Portfolio balance</CardTitle>
+          <CardTitle>{selected?.label ?? "Portfolio balance"}</CardTitle>
           <SegmentedControl
             label="History period"
             options={HISTORY_RANGES}
@@ -83,10 +85,16 @@ export function PortfolioHistory({
           />
         </div>
         <div className="space-y-1">
-          <p className="font-heading text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
-            {visible.some((a) => a.balanceValid)
+          <p className="font-heading text-3xl font-semibold tracking-tight wrap-anywhere tabular-nums sm:text-4xl">
+            {validCount
               ? formatCurrency(sumBalances(visible), primaryCurrency, true)
               : "Unavailable"}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {primaryCurrency.toUpperCase()} · {visible.length}{" "}
+            {visible.length === 1 ? "account" : "accounts"}
+            {validCount < visible.length &&
+              ` · ${visible.length - validCount} unavailable`}
           </p>
           {change !== null && first && last && (
             <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground tabular-nums [&_span_span]:ml-1 [&_span_span]:inline">
@@ -106,9 +114,7 @@ export function PortfolioHistory({
           <Select
             items={options}
             value={stacked ? "stacked" : group}
-            onValueChange={(v) =>
-              v && replace({ balance: v === "stacked" ? null : v })
-            }
+            onValueChange={(v) => v && onSelect(v)}
           >
             <SelectTrigger
               size="sm"
@@ -140,7 +146,7 @@ export function PortfolioHistory({
           <Skeleton className="h-72 rounded-xl" />
         ) : chart.points.length < 2 ? (
           <p className="py-12 text-center text-sm text-muted-foreground">
-            No balance history yet.
+            The chart needs balances from at least two months.
           </p>
         ) : (
           <PortfolioBalanceChart
@@ -153,6 +159,12 @@ export function PortfolioHistory({
               (stacked ? "var(--foreground)" : "var(--series-1)")
             }
           />
+        )}
+        {change !== null && (
+          <p className="px-2 text-xs text-pretty text-muted-foreground">
+            Balance changes include deposits and withdrawals as well as
+            investment gains and losses.
+          </p>
         )}
       </CardContent>
     </Card>

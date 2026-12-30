@@ -21,6 +21,18 @@ export function AccountSummary({
   primaryCurrency: string;
 }) {
   const { netWorth, totalAssets, totalLiabilities } = computeNetWorth(accounts);
+  const included = accounts.filter(
+    (a) => a.status !== "closed" && a.balanceValid
+  ).length;
+  if (!included)
+    return (
+      <SummaryCard>
+        <p className="text-sm font-medium">Net worth unavailable</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          No open accounts have a balance to include yet.
+        </p>
+      </SummaryCard>
+    );
   return (
     <SummaryCard>
       <SummaryAmount
@@ -28,6 +40,12 @@ export function AccountSummary({
         amount={netWorth}
         primaryCurrency={primaryCurrency}
       />
+      <p className="mt-1 text-xs text-muted-foreground">
+        {primaryCurrency.toUpperCase()} · {included}{" "}
+        {included === 1 ? "open account" : "open accounts"}
+        {included < accounts.length &&
+          ". Closed accounts and unavailable balances are excluded."}
+      </p>
       <SummaryTotals
         first={{ label: "Assets", amount: totalAssets }}
         second={{ label: "Liabilities", amount: totalLiabilities }}

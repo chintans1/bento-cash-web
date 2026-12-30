@@ -166,7 +166,7 @@ export function MintBalanceImportCard({
   const busy = phase === "loading" || phase === "importing";
 
   return (
-    <Card className="w-full">
+    <Card className="w-full min-w-0">
       <CardHeader>
         <CardTitle className="text-lg">
           <h2>Mint balance history</h2>
@@ -182,7 +182,10 @@ export function MintBalanceImportCard({
 
       <CardContent className="flex flex-col gap-5">
         {isDemo ? (
-          <p className="text-muted-foreground">Mint Trends CSV</p>
+          <p className="text-muted-foreground">
+            Review monthly assets and debts from a Mint Trends CSV. Choose how
+            to handle existing balances.
+          </p>
         ) : (
           <>
             <div>
@@ -207,7 +210,7 @@ export function MintBalanceImportCard({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{fileName}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Mint trends CSV
+                      Mint Trends CSV
                     </p>
                   </div>
                   <label
@@ -234,7 +237,7 @@ export function MintBalanceImportCard({
                     aria-hidden="true"
                   />
                   <span className="mt-3 text-sm font-medium">
-                    Choose Mint trends CSV
+                    Choose Mint Trends CSV
                   </span>
                   <span className="mt-1 text-xs text-pretty text-muted-foreground">
                     DATES, Assets, Debts, NET (up to 2 MB)
@@ -243,8 +246,8 @@ export function MintBalanceImportCard({
               )}
 
               <p className="mt-2 text-xs text-pretty text-muted-foreground">
-                Imports monthly totals in your budget currency. The CSV stays in
-                your browser.
+                Review monthly totals in your budget currency before importing.
+                Your CSV stays in your browser.
               </p>
             </div>
 

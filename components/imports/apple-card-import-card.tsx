@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type {
   ManualAccount,
   Transaction,
@@ -34,6 +34,8 @@ import {
   parseAppleCardCsv,
   type AppleCardFile,
 } from "@/lib/lunchmoney/apple-card-import";
+
+import { ImportPages, pageSize } from "./import-pages";
 
 type Phase = "idle" | "reading" | "review" | "importing" | "complete";
 
@@ -98,6 +100,7 @@ export function AppleCardImportCard({
   const [accountChoice, setAccountChoice] = useState("new");
   const [duplicates, setDuplicates] = useState<Set<string>>(new Set());
   const [excluded, setExcluded] = useState<Set<string>>(new Set());
+  const [offset, setOffset] = useState(0);
   const [checking, setChecking] = useState(false);
   const [pdfConfirmed, setPdfConfirmed] = useState(false);
   const [importedCount, setImportedCount] = useState<number | null>(null);
@@ -129,6 +132,7 @@ export function AppleCardImportCard({
     setError(null);
     setFile(null);
     setFileName(chosen.name);
+    setOffset(0);
     setExcluded(new Set());
     setPdfConfirmed(false);
     setImportedCount(null);
@@ -164,6 +168,7 @@ export function AppleCardImportCard({
 
   function changeAccount(choice: string) {
     setAccountChoice(choice);
+    setOffset(0);
     setError(null);
     if (file) void compare(file, choice);
   }
@@ -258,14 +263,19 @@ export function AppleCardImportCard({
   }
 
   const busy = phase === "reading" || phase === "importing" || checking;
-  const selected =
-    file?.rows.filter(
-      (row) => !duplicates.has(row.id) && !excluded.has(row.id)
-    ) ?? [];
-  const selectedTotal = selected.reduce((sum, row) => sum + row.amount, 0);
+  const { count, selectedTotal } = useMemo(() => {
+    let count = 0;
+    let selectedTotal = 0;
+    for (const row of file?.rows ?? []) {
+      if (duplicates.has(row.id) || excluded.has(row.id)) continue;
+      count++;
+      selectedTotal += row.amount;
+    }
+    return { count, selectedTotal };
+  }, [file, duplicates, excluded]);
 
   return (
-    <Card className="w-full">
+    <Card className="@container/import w-full min-w-0">
       <CardHeader>
         <CardTitle className="text-lg">
           <h2>Apple Card transactions</h2>
@@ -274,14 +284,47 @@ export function AppleCardImportCard({
       <CardContent className="flex flex-col gap-5">
         {isDemo ? (
           <p className="text-muted-foreground">
-            Apple Card CSV or PDF statement
+            Review purchases and payments from a CSV or PDF statement. Matches
+            in the selected account are skipped.
           </p>
         ) : (
           <>
-            <div className="rounded-2xl bg-muted p-4 text-sm leading-6 text-muted-foreground">
-              <p className="font-medium text-foreground">
-                Get your Apple Card file
-              </p>
+            <input
+              id="apple-card-file"
+              type="file"
+              accept=".csv,.pdf,text/csv,application/pdf"
+              className="peer sr-only"
+              disabled={busy}
+              onChange={(event) => {
+                const chosen = event.target.files?.[0];
+                event.target.value = "";
+                void readFile(chosen);
+              }}
+            />
+            <label
+              htmlFor="apple-card-file"
+              className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/50 px-5 py-6 text-center transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30 peer-disabled:cursor-default peer-disabled:opacity-50 hover:border-primary/50 hover:bg-muted"
+            >
+              {fileName ? (
+                <FileText className="size-6 text-primary" />
+              ) : (
+                <UploadCloud className="size-6 text-primary" />
+              )}
+              <span className="mt-3 text-sm font-medium wrap-anywhere">
+                {fileName || "Choose Apple Card CSV or PDF"}
+              </span>
+              <span className="mt-1 text-xs text-muted-foreground">
+                {fileName ? "Replace file" : "CSV recommended · Up to 10 MB"}
+              </span>
+            </label>
+            <p className="-mt-3 text-xs text-pretty text-muted-foreground">
+              Review transactions before importing. Your statement stays in your
+              browser.
+            </p>
+            <details className="text-sm leading-6 text-muted-foreground">
+              <summary className="cursor-pointer font-medium text-foreground">
+                Where do I find my statement?
+              </summary>
               <ol className="mt-1 list-inside list-decimal">
                 <li>Open Wallet → Apple Card → Card Balance.</li>
                 <li>
@@ -301,36 +344,7 @@ export function AppleCardImportCard({
                 </a>
                 .
               </p>
-            </div>
-            <input
-              id="apple-card-file"
-              type="file"
-              accept=".csv,.pdf,text/csv,application/pdf"
-              className="peer sr-only"
-              disabled={busy}
-              onChange={(event) => {
-                const chosen = event.target.files?.[0];
-                event.target.value = "";
-                void readFile(chosen);
-              }}
-            />
-            <label
-              htmlFor="apple-card-file"
-              className="flex min-h-24 cursor-pointer items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-muted/40 px-4 py-5 text-center transition-colors peer-focus-visible:ring-3 peer-focus-visible:ring-ring/30 hover:border-primary/50 hover:bg-muted"
-            >
-              {fileName ? (
-                <FileText className="size-5 shrink-0 text-primary" />
-              ) : (
-                <UploadCloud className="size-5 shrink-0 text-primary" />
-              )}
-              <span className="text-sm font-medium">
-                {fileName || "Choose Apple Card CSV or PDF"}
-              </span>
-            </label>
-            <p className="-mt-3 text-xs text-muted-foreground">
-              CSV is recommended. The file is read in this browser; the
-              statement itself is not uploaded.
-            </p>
+            </details>
             {busy && (
               <p
                 role="status"
@@ -403,22 +417,32 @@ export function AppleCardImportCard({
                     Review transactions
                   </h3>
                   <p className="text-sm text-muted-foreground tabular-nums">
-                    {selected.length} selected, {duplicates.size} matched,{" "}
-                    {formatCurrency(selectedTotal, "usd", true)} net
+                    {count} of {file.rows.length} selected, {duplicates.size}{" "}
+                    matched, {formatCurrency(selectedTotal, "usd", true)} net
                   </p>
                 </div>
-                <div className="max-h-96 overflow-auto rounded-2xl inset-ring inset-ring-border">
-                  <table className="w-full min-w-125 text-left text-sm">
+                <ImportPages
+                  offset={offset}
+                  total={file.rows.length}
+                  onChange={setOffset}
+                />
+                <div
+                  key={offset}
+                  className="max-h-96 overflow-auto rounded-2xl inset-ring inset-ring-border"
+                >
+                  <table className="w-full text-left text-sm">
                     <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
                       <tr>
                         <th className="px-4 py-3">Import</th>
-                        <th className="px-3 py-3">Date</th>
+                        <th className="hidden px-3 py-3 @lg/import:table-cell">
+                          Date
+                        </th>
                         <th className="px-3 py-3">Description</th>
                         <th className="px-3 py-3 text-right">Amount</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/60">
-                      {file.rows.map((row) => {
+                      {file.rows.slice(offset, offset + pageSize).map((row) => {
                         const duplicate = duplicates.has(row.id);
                         return (
                           <tr
@@ -435,13 +459,18 @@ export function AppleCardImportCard({
                                 className="size-4 accent-primary"
                               />
                             </td>
-                            <td className="px-3 py-3 whitespace-nowrap tabular-nums">
+                            <td className="hidden px-3 py-3 whitespace-nowrap tabular-nums @lg/import:table-cell">
                               {formatShortDate(row.date)}
                             </td>
                             <td className="px-3 py-3">
-                              <span className="font-medium">{row.payee}</span>
+                              <span className="font-medium wrap-anywhere">
+                                {row.payee}
+                              </span>
+                              <span className="block text-xs text-muted-foreground @lg/import:hidden">
+                                {formatShortDate(row.date)}
+                              </span>
                               {duplicate && (
-                                <span className="ml-2 text-xs">
+                                <span className="block text-xs">
                                   Already in Lunch Money
                                 </span>
                               )}
@@ -459,6 +488,7 @@ export function AppleCardImportCard({
                   <label className="flex min-h-11 items-center gap-3 text-sm">
                     <input
                       type="checkbox"
+                      disabled={busy}
                       checked={pdfConfirmed}
                       onChange={(event) =>
                         setPdfConfirmed(event.target.checked)
@@ -474,19 +504,17 @@ export function AppleCardImportCard({
         )}
       </CardContent>
       {!isDemo && (phase === "review" || phase === "importing") && file && (
-        <CardFooter className="flex justify-end gap-2 border-t">
+        <CardFooter className="flex flex-wrap justify-end gap-2 border-t">
           <Button variant="outline" disabled={busy} onClick={reset}>
             Cancel
           </Button>
           <Button
             disabled={
-              busy ||
-              !selected.length ||
-              (file.source === "pdf" && !pdfConfirmed)
+              busy || !count || (file.source === "pdf" && !pdfConfirmed)
             }
             onClick={() => void importRows()}
           >
-            Import {selected.length} transactions
+            Import {count} {count === 1 ? "transaction" : "transactions"}
           </Button>
         </CardFooter>
       )}

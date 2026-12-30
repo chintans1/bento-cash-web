@@ -75,6 +75,7 @@ export type DashboardData = {
   comparisonLoading: boolean;
   comparisonUnavailable: boolean;
   error: string | null;
+  retry: () => void;
 
   // Derived / computed values
   categoryTotals: CategoryTotal[];
@@ -130,6 +131,7 @@ export function useDashboardData(
     loading: appLoading,
   } = useAppData();
   /** Results and failures are tagged so a month change never displays old data. */
+  const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState<{
     month: string;
     message: string;
@@ -159,10 +161,12 @@ export function useDashboardData(
       : EMPTY_TRANSACTIONS;
 
   const comparisonReady = previousResult?.key === previousKey;
-  const comparisonUnavailable = comparisonFailedKey === previousKey;
+  const comparisonUnavailable =
+    !comparisonReady && comparisonFailedKey === previousKey;
   const comparisonLoading = !comparisonReady && !comparisonUnavailable;
   const twoMonthsAgoReady = twoMonthsAgoResult?.key === twoMonthsAgoKey;
-  const twoMonthsAgoUnavailable = twoMonthsAgoFailedKey === twoMonthsAgoKey;
+  const twoMonthsAgoUnavailable =
+    !twoMonthsAgoReady && twoMonthsAgoFailedKey === twoMonthsAgoKey;
   const cashFlowHistoryLoading =
     comparisonLoading || (!twoMonthsAgoReady && !twoMonthsAgoUnavailable);
 
@@ -181,6 +185,7 @@ export function useDashboardData(
     getTransactionsForMonth(year, month)
       .then((result) => {
         if (cancelled) return;
+        setFailure(null);
         setCurrentResult({ key: monthKey, transactions: result.transactions });
       })
       .catch((err: unknown) => {
@@ -223,6 +228,7 @@ export function useDashboardData(
       cancelled = true;
     };
   }, [
+    attempt,
     session,
     year,
     month,
@@ -318,20 +324,26 @@ export function useDashboardData(
       },
     ];
 
-    return entries.map(({ period, totals, isSelected }) => {
-      const key = monthKeyOf(period.year, period.month);
-      return {
-        monthKey: key,
-        label: MONTH_NAMES[period.month - 1].slice(0, 3),
-        fullLabel: formatMonthKey(key),
-        income: totals.income,
-        spend: totals.spend,
-        net: totals.income - totals.spend,
-        isSelected,
-      };
-    });
+    return entries
+      .filter((_, i) =>
+        i === 0 ? twoMonthsAgoReady : i === 1 ? comparisonReady : true
+      )
+      .map(({ period, totals, isSelected }) => {
+        const key = monthKeyOf(period.year, period.month);
+        return {
+          monthKey: key,
+          label: MONTH_NAMES[period.month - 1].slice(0, 3),
+          fullLabel: formatMonthKey(key),
+          income: totals.income,
+          spend: totals.spend,
+          net: totals.income - totals.spend,
+          isSelected,
+        };
+      });
   }, [
     twoMonthsAgo,
+    twoMonthsAgoReady,
+    comparisonReady,
     twoMonthsAgoTotals,
     previous,
     prevMonthTotals,
@@ -398,6 +410,10 @@ export function useDashboardData(
     comparisonLoading,
     comparisonUnavailable,
     error,
+    retry: () => {
+      setFailure(null);
+      setAttempt((previous) => previous + 1);
+    },
     categoryTotals,
     momDeltas,
     merchantTotals,

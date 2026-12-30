@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { useViewParams } from "@/hooks/use-view-params";
 import { useAuth } from "@/hooks/use-auth";
 import { useAppData } from "@/hooks/use-app-data";
 import { useBalanceHistory } from "@/hooks/use-balance-history";
@@ -39,9 +41,13 @@ export default function InvestmentsPage() {
     portfolio.length || open ? dataScopeKey : null
   );
   const byType = useMemo(() => groupAccounts(portfolio, "type"), [portfolio]);
+  const { params, replace } = useViewParams();
+  const selection = params.get("balance") ?? "stacked";
+  const selectedType = byType.find((g) => g.id === selection);
+  const visible = selectedType?.accounts ?? portfolio;
   const byInstitution = useMemo(
-    () => groupAccounts(portfolio, "institution"),
-    [portfolio]
+    () => groupAccounts(visible, "institution"),
+    [visible]
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const chart = useMemo(
@@ -66,12 +72,16 @@ export default function InvestmentsPage() {
           aria-hidden
           className="size-4 group-open/missing:rotate-90"
         />
-        Not found{" "}
+        Missing from institution{" "}
         <span className="rounded-md bg-muted px-1.5 py-0.5 tabular-nums">
           {missing.length}
         </span>
       </summary>
-      <Card className="py-0">
+      <Card className="gap-0 py-0">
+        <p className="px-(--card-spacing) py-panel-row text-xs text-muted-foreground">
+          Plaid can’t find these accounts. Their balances are excluded from the
+          portfolio. Check the connection in Lunch Money.
+        </p>
         <ul>
           {missing.map((account) => (
             <AccountRow
@@ -105,18 +115,22 @@ export default function InvestmentsPage() {
           <EmptyState
             title={
               missing.length
-                ? "No available investments"
+                ? "Investment accounts unavailable"
                 : "No investment accounts"
             }
             description={
-              <>
-                Connect an investment account in Lunch Money or edit a manual
-                account in{" "}
-                <Link className="underline" href="/accounts">
-                  Accounts
-                </Link>
-                .
-              </>
+              missing.length ? (
+                "Check the missing accounts below and review their connections in Lunch Money."
+              ) : (
+                <>
+                  Connect an investment account in Lunch Money or edit a manual
+                  account in{" "}
+                  <Link className="underline" href="/accounts">
+                    Accounts
+                  </Link>
+                  .
+                </>
+              )
             }
           />
           {missingAccounts}
@@ -125,11 +139,16 @@ export default function InvestmentsPage() {
         <PageSidebarLayout className="@page-sidebar/main:has-[aside:empty]:grid-cols-1">
           <div className="min-w-0">
             <PortfolioHistory
+              selection={selection}
+              selected={selectedType}
+              onSelect={(id) =>
+                replace({ balance: id === "stacked" ? null : id })
+              }
               groups={byType}
               chart={chart}
               range={range}
               onRangeChange={setRange}
-              accounts={portfolio}
+              accounts={visible}
               primaryCurrency={primaryCurrency}
               history={history}
               error={historyError}
@@ -147,12 +166,23 @@ export default function InvestmentsPage() {
             className="min-w-0 @page-sidebar/main:col-start-1"
             aria-label="Investment accounts"
           >
-            <h2 className="mb-panel-row text-sm font-semibold">
-              Accounts{" "}
-              <span className="ml-1 text-muted-foreground">
-                {portfolio.length}
-              </span>
-            </h2>
+            <div className="mb-panel-row flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">
+                {selectedType?.label ?? "Accounts"}{" "}
+                <span className="ml-1 text-muted-foreground">
+                  {visible.length}
+                </span>
+              </h2>
+              {selectedType && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => replace({ balance: null })}
+                >
+                  Show all investments
+                </Button>
+              )}
+            </div>
             <Card className="gap-0 py-0">
               {byInstitution.map((group) => (
                 <AccountSection

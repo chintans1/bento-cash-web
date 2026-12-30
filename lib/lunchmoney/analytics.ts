@@ -146,12 +146,25 @@ export function isPendingPurchase(
   return !!category && !category.exclude_from_totals && !category.is_income;
 }
 
+export function isReportableTransaction(tx: Transaction) {
+  return (
+    !tx.is_pending &&
+    tx.status !== "delete_pending" &&
+    !tx.is_split_parent &&
+    tx.group_parent_id == null
+  );
+}
+
 /** Classifies eligible cash flow using Lunch Money's credit/debit signs. */
 export function classifyCashFlowTransaction(
   tx: Transaction,
   catMap: ReadonlyMap<number, CategoryInfo>
 ): "income" | "spending" | null {
-  if (tx.is_pending || !Number.isFinite(tx.to_base) || tx.to_base === 0)
+  if (
+    !isReportableTransaction(tx) ||
+    !Number.isFinite(tx.to_base) ||
+    tx.to_base === 0
+  )
     return null;
 
   const id = tx.category_id ?? UNCATEGORIZED_ID;
@@ -524,12 +537,14 @@ export function getSortedSpendTxs(
   );
 }
 
-/** Filters sortedSpendTxs to only those on the given date. */
+/** Match the non-recurring total shown on the peak day tile. */
 export function getPeakDayTxs(
   sortedSpendTxs: Transaction[],
   peakDay: string
 ): Transaction[] {
-  return sortedSpendTxs.filter((tx) => tx.date === peakDay);
+  return sortedSpendTxs.filter(
+    (tx) => tx.date === peakDay && tx.recurring_id == null
+  );
 }
 
 /**
