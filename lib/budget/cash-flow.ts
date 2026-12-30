@@ -30,7 +30,8 @@ export function postedSpending(
   onPosted?: (tx: Transaction, id: number) => void,
   onPending?: (tx: Transaction, id: number) => void
 ) {
-  let recordedPay = 0;
+  let recordedPay = 0,
+    postedIncome = 0;
   const payDates = new Set<string>();
   const pendingBills = new Set<number>();
   const pendingByCategory = new Map<number, number>();
@@ -55,9 +56,12 @@ export function postedSpending(
       continue;
     }
     const kind = classifyCashFlowTransaction(tx, categories);
-    if (kind === "income" && categoryId === paycheckCategoryId) {
-      recordedPay -= tx.to_base;
-      payDates.add(tx.date);
+    if (kind === "income") {
+      postedIncome -= tx.to_base;
+      if (categoryId === paycheckCategoryId) {
+        recordedPay -= tx.to_base;
+        payDates.add(tx.date);
+      }
       continue;
     }
     if (kind !== "spending" || categories.get(categoryId)?.is_income) continue;
@@ -70,6 +74,7 @@ export function postedSpending(
   }
 
   return {
+    postedIncome: round(postedIncome),
     recordedPay,
     payDates,
     spendingByCategory,
@@ -400,6 +405,7 @@ export function salaryCashFlow(
     ...payroll,
     checks,
     employerMatch: round(plan.employerMatchPerPaycheck * checks),
+    postedIncome: deposits.postedIncome,
     spending: round(spending),
     rent,
     isFutureMonth,

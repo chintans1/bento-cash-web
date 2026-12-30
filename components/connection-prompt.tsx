@@ -34,6 +34,10 @@ export function ConnectionPrompt() {
             <h1 className="font-heading text-4xl font-bold">
               Connect Lunch Money
             </h1>
+            <p className="text-sm text-muted-foreground">
+              Choose the budget you want to use in Bento Cash. Your categories
+              and transactions will load automatically.
+            </p>
             {user && (
               <p className="text-xs text-muted-foreground">
                 Signed in as {user.email}
@@ -58,7 +62,7 @@ export function ConnectionPrompt() {
               className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
               onClick={enterDemo}
             >
-              Use demo data instead
+              Explore with demo data
               <ArrowRight className="size-4" />
             </button>
           </div>

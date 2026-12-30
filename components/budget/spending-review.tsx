@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { Clock3 } from "lucide-react";
+import { formatFullMonthKey } from "@/lib/date-utils";
+import { SearchField } from "@/components/ui/search-field";
 import { useAppData } from "@/hooks/use-app-data";
 import { formatShortDate } from "@/lib/format";
 import { categoryFilterIds } from "@/lib/lunchmoney/analytics";
 import { postedSpending } from "@/lib/budget/cash-flow";
 import { scheduledBills } from "@/lib/budget/scheduled-bills";
 import { getRecurringItems, type RecurringItem } from "@/lib/lunchmoney/client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import type { MonthTransactions } from "@/hooks/use-month-transactions";
 import { inlineCategoryPatch } from "@/lib/lunchmoney/transaction-state";
 import {
@@ -21,6 +22,8 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
+
+const pageSize = 20;
 
 export type ReviewData = {
   ledger: MonthTransactions;
@@ -52,17 +55,21 @@ export function SpendingReview({
     [catGroups, category.id]
   );
   const showSchedule = !!through && category.upcoming > 0;
-  const [items, setItems] = useState<RecurringItem[] | null>();
+  const [schedule, setSchedule] = useState<{
+    month: string;
+    items: RecurringItem[] | null;
+  }>();
+  const items = schedule?.month === monthKey ? schedule.items : undefined;
   useEffect(() => {
     if (!showSchedule) return;
     let active = true;
     const [year, month] = monthKey.split("-").map(Number);
     void getRecurringItems({ year, month }).then(
       (result) => {
-        if (active) setItems(result);
+        if (active) setSchedule({ month: monthKey, items: result });
       },
       () => {
-        if (active) setItems(null);
+        if (active) setSchedule({ month: monthKey, items: null });
       }
     );
     return () => {
@@ -76,7 +83,10 @@ export function SpendingReview({
         : [],
     [items, ledger.transactions, ids, through]
   );
-  const [limit, setLimit] = useState(50);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const list = useRef<HTMLHeadingElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   const { transactions, total, pending } = useMemo(() => {
     let pending = 0;
     let total = 0;
@@ -105,6 +115,40 @@ export function SpendingReview({
       total,
     };
   }, [ids, ledger.transactions, categoryMap, paycheck, through]);
+  const term = query.trim().toLowerCase();
+  const searching = Boolean(term);
+  const searchIndex = useMemo(() => {
+    if (!searching) return null;
+    return transactions.map((tx) =>
+      [
+        tx.payee,
+        categoryMap.get(tx.category_id ?? -1)?.name ?? "Uncategorized",
+        tx.date,
+        formatShortDate(tx.date),
+        money(tx.to_base),
+        tx.to_base,
+        tx.is_pending ? "pending" : tx.to_base < 0 ? "refund" : "",
+      ]
+        .join(" ")
+        .toLowerCase()
+    );
+  }, [transactions, searching, categoryMap, money]);
+  const matches = useMemo(
+    () =>
+      searchIndex
+        ? transactions.filter((_, i) => searchIndex[i].includes(term))
+        : transactions,
+    [transactions, searchIndex, term]
+  );
+  const lastPage = Math.max(0, Math.ceil(matches.length / pageSize) - 1);
+  const current = Math.min(page, lastPage);
+  const start = current * pageSize;
+  const visible = matches.slice(start, start + pageSize);
+  function goTo(next: number) {
+    setPage(next);
+    list.current?.focus({ preventScroll: true });
+    list.current?.scrollIntoView({ block: "start" });
+  }
   const params = new URLSearchParams({
     month: monthKey,
     category: String(category.id),
@@ -117,31 +161,28 @@ export function SpendingReview({
         if (!open) close();
       }}
     >
-      <SheetContent className="bg-card data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
+      <SheetContent
+        initialFocus={title}
+        className="bg-card data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
+      >
         <SheetHeader className="gap-1 border-b px-panel py-4 pr-14">
-          <SheetTitle>{category.label}</SheetTitle>
-          <SheetDescription aria-live="polite">
-            {pending > 0 ? (
-              `${money(total)} posted, ${money(pending)} pending`
-            ) : (
-              <>
-                {transactions.length} {showSchedule && "posted "}
-                {transactions.length === 1
-                  ? "transaction"
-                  : "transactions"}{" "}
-                totaling {money(total)}
-              </>
-            )}
+          <SheetTitle
+            ref={title}
+            tabIndex={-1}
+            className="wrap-anywhere outline-none"
+          >
+            {category.label}
+          </SheetTitle>
+          <SheetDescription aria-live="polite" className="tabular-nums">
+            {formatFullMonthKey(monthKey)} · {money(total)} posted
+            {pending > 0 && ` · ${money(pending)} pending`}
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-panel text-sm">
           {showSchedule && (
-            <section
-              aria-label="Scheduled recurring expenses"
-              className="border-b py-4"
-            >
+            <section aria-label="Scheduled bills" className="border-b py-4">
               <h3 className="flex justify-between gap-3 font-medium">
-                Scheduled recurring expenses
+                Scheduled bills
                 <span className="tabular-nums">{money(category.upcoming)}</span>
               </h3>
               {bills.length ? (
@@ -175,17 +216,49 @@ export function SpendingReview({
               )}
             </section>
           )}
-          {showSchedule && transactions.length > 0 && (
-            <h3 className="pt-4 font-medium">Transactions</h3>
+          {(transactions.length > 0 || query) && (
+            <div className="space-y-2 pt-4">
+              <h3
+                ref={list}
+                tabIndex={-1}
+                className="scroll-mt-4 font-medium outline-none"
+              >
+                Transactions{" "}
+                <span
+                  className="text-muted-foreground tabular-nums"
+                  aria-live="polite"
+                >
+                  (
+                  {query
+                    ? `${matches.length} of ${transactions.length}`
+                    : transactions.length}
+                  )
+                </span>
+              </h3>
+              {(transactions.length > 10 || query) && (
+                <SearchField
+                  label="Search transactions by payee, category, date or amount"
+                  value={query}
+                  onChange={(value) => {
+                    setQuery(value);
+                    setPage(0);
+                  }}
+                />
+              )}
+            </div>
           )}
-          {transactions.length === 0 && (
+          {matches.length === 0 && (
             <p role="status" className="py-5 text-muted-foreground">
-              {ledger.savingIds.size ? "Saving…" : "No transactions."}
+              {ledger.savingIds.size
+                ? "Saving…"
+                : query
+                  ? "No matching transactions."
+                  : "No transactions in this category this month."}
             </p>
           )}
-          {transactions.slice(0, limit).map((tx, i) => (
+          {visible.map((tx, i) => (
             <div key={tx.id}>
-              {transactions[i - 1]?.date !== tx.date && (
+              {visible[i - 1]?.date !== tx.date && (
                 <h3 className="border-b pt-4 pb-1.5 text-xs font-medium text-muted-foreground">
                   <time dateTime={tx.date}>{formatShortDate(tx.date)}</time>
                 </h3>
@@ -198,16 +271,12 @@ export function SpendingReview({
                   {tx.payee || "Transaction"}
                 </span>
                 <span className="col-start-2 row-start-1 text-right tabular-nums sm:order-last sm:min-w-24">
-                  {tx.is_pending && (
-                    <span title="Pending">
-                      <Clock3
-                        aria-hidden
-                        className="mr-1.5 inline-block size-3.5 align-text-bottom"
-                      />
-                      <span className="sr-only">Pending </span>
-                    </span>
-                  )}
                   {money(tx.to_base)}
+                  {tx.is_pending ? (
+                    <span className="block text-xs">Pending</span>
+                  ) : tx.to_base < 0 ? (
+                    <span className="block text-xs text-positive">Refund</span>
+                  ) : null}
                 </span>
                 <div className="-ml-2 max-w-full min-w-0 justify-self-start sm:ml-0 sm:w-40">
                   <CategoryPicker
@@ -237,14 +306,34 @@ export function SpendingReview({
               )}
             </div>
           ))}
-          {transactions.length > limit && (
-            <Button
-              className="my-3 w-full"
-              variant="outline"
-              onClick={() => setLimit((current) => current + 50)}
+          {lastPage > 0 && (
+            <nav
+              aria-label="Transaction pages"
+              className="flex items-center justify-between gap-2 border-t py-3"
             >
-              Show more
-            </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!current}
+                onClick={() => goTo(current - 1)}
+              >
+                Previous
+              </Button>
+              <span
+                className="text-xs text-muted-foreground tabular-nums"
+                aria-live="polite"
+              >
+                {start + 1}–{start + visible.length} of {matches.length}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={current === lastPage}
+                onClick={() => goTo(current + 1)}
+              >
+                Next
+              </Button>
+            </nav>
           )}
         </div>
         <div className="shrink-0 border-t px-panel py-3">

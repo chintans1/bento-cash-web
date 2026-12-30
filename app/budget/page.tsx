@@ -7,13 +7,6 @@ import { PayrollForm } from "@/components/budget/payroll-form";
 import { BudgetFlow } from "@/components/budget/budget-flow";
 import { buildCategoryOptions } from "@/components/transactions/category-picker";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageSidebarLayout } from "@/components/ui/page-sidebar-layout";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -84,13 +77,9 @@ function BudgetWorkspace({
   const ledger = useMonthTransactions(
     month.year,
     month.month,
-    configured && scope !== null ? JSON.stringify([scope, ledgerAttempt]) : null
+    scope !== null ? JSON.stringify([scope, ledgerAttempt]) : null
   );
-  const budget = useBudgetSummary(
-    month.year,
-    month.month,
-    configured ? scope : null
-  );
+  const budget = useBudgetSummary(month.year, month.month, scope);
   const categories = useMemo(
     () => buildCategoryOptions(catGroups),
     [catGroups]
@@ -110,7 +99,7 @@ function BudgetWorkspace({
     : `${monthKey}-${new Date(month.year, month.month, 0).getDate()}`;
   const flow = useMemo(
     () =>
-      plan && configured && !waiting && !ledger.error && !error
+      plan && !waiting && !ledger.error && !error
         ? salaryCashFlow(
             plan,
             month.year,
@@ -124,7 +113,6 @@ function BudgetWorkspace({
         : null,
     [
       plan,
-      configured,
       waiting,
       ledger.error,
       ledger.transactions,
@@ -215,6 +203,7 @@ function BudgetWorkspace({
   const incomeBudgetCurrency = incomePeriod?.budgeted_currency?.toLowerCase();
   const plannedTakeHome = flow?.takeHome ?? null;
   const payrollBudgetSync =
+    configured &&
     !budget.loading &&
     !budget.error &&
     budgetSummary?.aligned &&
@@ -254,7 +243,7 @@ function BudgetWorkspace({
       <PageHeader
         title="Budget"
         actions={
-          configured && !editing ? (
+          !editing ? (
             <MonthSelector {...month} refreshing={waiting || month.pending} />
           ) : undefined
         }
@@ -277,38 +266,16 @@ function BudgetWorkspace({
             setEditing(false);
           }}
         />
-      ) : !plan || (configured && waiting && !error) ? (
+      ) : !plan || (waiting && !error) ? (
         <PageSidebarLayout aria-label="Loading budget" role="status">
           <Skeleton className="h-72 rounded-2xl" />
           <Skeleton className="h-48 rounded-2xl" />
         </PageSidebarLayout>
-      ) : !configured ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Paycheck</CardTitle>
-            <CardDescription>
-              Compare take-home pay with planned and actual spending.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button
-              disabled={loading || !!error}
-              onClick={() => setEditing(true)}
-            >
-              Set up paycheck
-            </Button>
-            {error && (
-              <p role="alert" className="mt-3 text-negative">
-                Couldn’t load your Lunch Money categories.
-              </p>
-            )}
-          </CardContent>
-        </Card>
       ) : flow && annual ? (
         <BudgetFlow
-          onlyUnplanned={params.get("categories") === "unplanned"}
-          onUnplannedChange={(value) =>
-            replace({ categories: value ? "unplanned" : null })
+          categoryFilter={params.get("categories")}
+          onCategoryFilterChange={(value) =>
+            replace({ categories: value === "all" ? null : value })
           }
           key={monthKey}
           flow={flow}
@@ -360,6 +327,7 @@ function BudgetWorkspace({
                   amounts: budgetAmounts,
                   isDemo,
                   preview(categoryId, amount) {
+                    if (!configured) return null;
                     const preview = salaryCashFlow(
                       plan,
                       month.year,
@@ -393,7 +361,7 @@ function BudgetWorkspace({
               size="sm"
               onClick={() => setEditing(true)}
             >
-              Edit payroll
+              {configured ? "Edit payroll" : "Set up paycheck"}
             </Button>
           }
         />

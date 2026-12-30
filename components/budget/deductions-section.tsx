@@ -16,7 +16,7 @@ import {
 } from "@/lib/budget";
 
 const DEDUCTION_TYPES = {
-  tax: "Tax withholding (uncategorized)",
+  tax: "Tax withholding",
   "federal-tax": "Federal income tax",
   "other-tax": "State or local tax",
   "pretax-benefit": "Benefit exempt from federal tax and FICA",
@@ -56,18 +56,21 @@ export function DeductionsSection({
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        Use an amount per paycheck or a percentage of gross pay.
+        Enter each amount per paycheck or as a percentage of gross pay.
       </p>
       {deductions.map((line, index) =>
         usWithholding && isReplacedByAutomaticWithholding(line.type) ? null : (
           <div
             key={rowIds[index]}
-            className="grid grid-cols-5 gap-2 rounded-2xl bg-muted p-3 @page-sidebar/main:grid-cols-8"
+            className="grid grid-cols-5 gap-2 rounded-2xl bg-muted p-3 sm:grid-cols-4"
           >
             <Input
-              className="col-span-4 @page-sidebar/main:col-span-2"
+              className="col-span-4 sm:col-span-2"
+              required
+              pattern=".*\S.*"
+              title="Give this deduction a name."
               aria-label={`Deduction ${index + 1} name`}
-              placeholder="e.g. 401(k)"
+              placeholder="Name, e.g. health insurance"
               maxLength={40}
               value={line.label}
               onChange={(event) =>
@@ -80,16 +83,22 @@ export function DeductionsSection({
             >
               <SelectTrigger
                 aria-label={`Deduction ${index + 1} type`}
-                className="col-span-5 w-full min-w-0 @page-sidebar/main:col-span-3"
+                className="col-span-5 w-full min-w-0 sm:col-span-2"
               >
-                <SelectValue>{() => DEDUCTION_TYPES[line.type]}</SelectValue>
+                <SelectValue className="min-w-0 truncate">
+                  {() => (
+                    <span className="truncate">
+                      {DEDUCTION_TYPES[line.type]}
+                    </span>
+                  )}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
                 {Object.entries(DEDUCTION_TYPES)
                   .filter(
                     ([type]) =>
-                      (type !== "tax" || line.type === "tax") &&
-                      (!usWithholding || type !== "federal-tax")
+                      !usWithholding ||
+                      (type !== "tax" && type !== "federal-tax")
                   )
                   .map(([value, label]) => (
                     <SelectItem key={value} value={value}>
@@ -101,12 +110,12 @@ export function DeductionsSection({
             <Input
               type="number"
               min="0"
-              max={line.unit === "percent" ? "100" : undefined}
+              max={line.unit === "percent" ? 100 : 1_000_000_000}
               step="0.01"
-              className="col-span-2 @page-sidebar/main:col-span-1"
+              className="col-span-2"
               aria-label={`Deduction ${index + 1} amount`}
               value={line.amount || ""}
-              placeholder="0"
+              placeholder="Amount"
               onChange={(event) =>
                 onUpdate(index, { amount: Number(event.target.value) })
               }
@@ -117,14 +126,14 @@ export function DeductionsSection({
             >
               <SelectTrigger
                 aria-label={`Deduction ${index + 1} unit`}
-                className="col-span-3 w-full min-w-0 @page-sidebar/main:col-span-1"
+                className="col-span-3 w-full min-w-0 sm:col-span-1"
               >
                 <SelectValue>
-                  {() => (line.unit === "fixed" ? "Fixed" : "% gross")}
+                  {() => (line.unit === "fixed" ? "Per check" : "% of gross")}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
-                <SelectItem value="fixed">Fixed amount</SelectItem>
+                <SelectItem value="fixed">Per check</SelectItem>
                 <SelectItem value="percent">% of gross</SelectItem>
               </SelectContent>
             </Select>
@@ -133,7 +142,7 @@ export function DeductionsSection({
               variant="ghost"
               size="icon"
               aria-label={`Remove deduction ${index + 1}`}
-              className="col-start-5 row-start-1 justify-self-end @page-sidebar/main:col-start-auto @page-sidebar/main:row-start-auto"
+              className="col-start-5 row-start-1 justify-self-end sm:col-start-4 sm:row-start-2"
               onClick={() => onRemove(index)}
             >
               <Trash2 aria-hidden="true" />

@@ -53,7 +53,9 @@ export function RecordedPaychecksSection({
       <Card className="gap-0 py-0">
         {flow.paycheckRecords.length === 0 ? (
           <p className="px-(--card-spacing) py-panel text-sm text-muted-foreground">
-            No paychecks recorded this month.
+            {flow.recordedPay !== null
+              ? "Bank deposits are included. Record a pay stub to compare deductions with your plan."
+              : "Record a pay stub to compare actual pay and deductions with your plan."}
           </p>
         ) : (
           <>

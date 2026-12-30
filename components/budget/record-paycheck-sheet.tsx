@@ -46,7 +46,7 @@ export function RecordPaycheckSheet({
     if (savingRef.current) return;
     const result = paycheckSchema.safeParse(draft);
     if (!result.success) {
-      setError(paycheckValidationError(result.error.issues));
+      setError(paycheckValidationError(result.error.issues, draft));
       return;
     }
     savingRef.current = true;
@@ -82,7 +82,8 @@ export function RecordPaycheckSheet({
         <SheetHeader className="shrink-0 border-b border-border px-panel py-panel pr-14">
           <SheetTitle>Record paycheck</SheetTitle>
           <SheetDescription>
-            Enter the current amounts from your pay stub.
+            Use this pay period’s amounts. Leave any fields that don’t apply
+            blank.
           </SheetDescription>
         </SheetHeader>
         <form
@@ -98,20 +99,27 @@ export function RecordPaycheckSheet({
           >
             <PaycheckFields
               check={draft}
-              onChange={setDraft}
+              onChange={(check) => {
+                setDraft(check);
+                setError(undefined);
+              }}
               plan={plan}
               referenceDate={referenceDate}
               disabled={saving}
             />
-            {error && (
-              <p role="alert" className="mt-3 text-sm text-negative">
-                {error}
-              </p>
-            )}
           </fieldset>
+          {error && (
+            <p role="alert" className="px-panel py-2 text-sm text-negative">
+              {error}
+            </p>
+          )}
           <SheetFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t border-border px-panel py-panel-row">
-            <p className="text-xs text-muted-foreground">
-              Net pay{" "}
+            <p
+              className="text-sm text-muted-foreground"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              Take-home pay{" "}
               <strong className="ml-1 text-foreground tabular-nums">
                 {formatCurrency(paycheckNet(draft), currency, true)}
               </strong>

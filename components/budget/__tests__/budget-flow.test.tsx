@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
+  EMPTY_SALARY_PLAN,
   projectAnnualPayroll,
   salaryCashFlow,
   type SalaryPlan,
@@ -43,12 +44,74 @@ function makeEditor(amounts: [number, number | null][]): BudgetEditor {
 }
 
 describe("BudgetFlow add category", () => {
+  it("keeps budgeting available without payroll and filters by posted plus pending", () => {
+    const emptyFlow = salaryCashFlow(
+      EMPTY_SALARY_PLAN,
+      2026,
+      12,
+      [],
+      categoryMap
+    );
+    const html = renderToStaticMarkup(
+      <BudgetFlow
+        categoryFilter="over"
+        onCategoryFilterChange={() => {}}
+        flow={{
+          ...emptyFlow,
+          postedIncome: 1000,
+          spending: 90,
+          plannedSpending: 200,
+          spendingCategories: [
+            {
+              id: 1,
+              label: "Food",
+              amount: 90,
+              pending: 15,
+              planned: 100,
+              upcoming: 0,
+            },
+            { id: 7, label: "Travel", amount: 0, planned: 100, upcoming: 0 },
+          ],
+        }}
+        currency="usd"
+        cashSavingsTarget={1_000}
+        rentSelected={false}
+        paycheckCategorySelected={false}
+        editPayroll={() => {}}
+        savePaycheck={async () => {}}
+        plan={EMPTY_SALARY_PLAN}
+        referenceDate="2026-12-10"
+        monthKey="2026-12"
+        year={2026}
+        annual={annual}
+        automaticTax={false}
+        budgetLoading={false}
+        budgetError={false}
+        budgetAligned
+        retryBudget={() => {}}
+        isCurrentMonth
+        budgetEditor={makeEditor([
+          [1, null],
+          [7, null],
+        ])}
+      />
+    );
+
+    expect(html).toContain("Set up paycheck");
+    expect(html).toContain("$910.00");
+    expect(html).toContain("$105.00");
+    expect(html).toContain("Food");
+    expect(html).not.toContain("Travel");
+    expect(html).not.toContain("payroll projection");
+    expect(html).toContain("Add category");
+  });
+
   it("shows Add category when unbudgeted categories exist, even with no spending rows", () => {
     const emptyFlow = salaryCashFlow(plan, 2026, 12, [], categoryMap);
     const html = renderToStaticMarkup(
       <BudgetFlow
-        onlyUnplanned={false}
-        onUnplannedChange={() => {}}
+        categoryFilter={null}
+        onCategoryFilterChange={() => {}}
         flow={emptyFlow}
         currency="usd"
         cashSavingsTarget={1_000}
@@ -114,8 +177,8 @@ describe("BudgetFlow add category", () => {
     );
     const html = renderToStaticMarkup(
       <BudgetFlow
-        onlyUnplanned={false}
-        onUnplannedChange={() => {}}
+        categoryFilter={null}
+        onCategoryFilterChange={() => {}}
         flow={flow}
         currency="usd"
         cashSavingsTarget={1_000}

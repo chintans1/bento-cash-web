@@ -33,9 +33,15 @@ export function AuthPrompt() {
       <Card className="w-full py-8 sm:py-10">
         <CardContent className="flex flex-col gap-6 px-4 sm:px-9">
           <BentoCashMark />
-          <h1 className="font-brand text-4xl font-bold tracking-tight sm:text-5xl">
-            Bento Cash
-          </h1>
+          <div className="space-y-3">
+            <h1 className="font-brand text-4xl font-bold tracking-tight sm:text-5xl">
+              Bento Cash
+            </h1>
+            <p className="text-sm text-balance text-muted-foreground">
+              See where your money goes, plan your spending and track savings
+              with your Lunch Money data.
+            </p>
+          </div>
 
           <LunchMoneyButton
             label="Sign in with"
@@ -60,6 +66,9 @@ export function AuthPrompt() {
               Explore with demo data
               <ArrowRight className="size-4" />
             </button>
+            <p className="text-xs text-muted-foreground">
+              Try a sample budget without signing in.
+            </p>
           </div>
         </CardContent>
       </Card>
