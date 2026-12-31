@@ -55,6 +55,7 @@ export function PortfolioHistory({
   const bucket = INVESTMENT_GROUPS.find((g) => g.id === selected?.id);
   const group = bucket?.id ?? "investments";
   const validCount = visible.filter((a) => a.balanceValid).length;
+  const unavailable = visible.length - validCount;
   const canStack = portfolioChart?.canStack && portfolioChart.points.length > 1;
   const stacked = canStack && selection === "stacked";
   const options = [
@@ -90,12 +91,6 @@ export function PortfolioHistory({
               ? formatCurrency(sumBalances(visible), primaryCurrency, true)
               : "Unavailable"}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {visible.length} {visible.length === 1 ? "account" : "accounts"} (
-            {primaryCurrency.toUpperCase()})
-            {validCount < visible.length &&
-              `, ${visible.length - validCount} unavailable`}
-          </p>
           {change !== null && first && last && (
             <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground tabular-nums [&_span_span]:ml-1 [&_span_span]:inline">
               <ChangeValue
@@ -107,6 +102,12 @@ export function PortfolioHistory({
                 debt={false}
               />
               {formatMonthKey(first.month)} – {formatMonthKey(last.month)}
+            </p>
+          )}
+          {validCount > 0 && unavailable > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {unavailable} {unavailable === 1 ? "balance" : "balances"}{" "}
+              unavailable
             </p>
           )}
         </div>

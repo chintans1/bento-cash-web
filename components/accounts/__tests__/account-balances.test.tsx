@@ -39,7 +39,7 @@ describe("Account balance labels", () => {
     ).toContain("Net worth unavailable");
     expect(summary([account({ balance: 0, toBase: 0 })])).toContain("$0.00");
   });
-  it("counts only included accounts and calls out missing balances separately", () => {
+  it("flags missing balances without repeating the account count", () => {
     const html = renderToStaticMarkup(
       <AccountSummary
         accounts={[
@@ -50,7 +50,7 @@ describe("Account balance labels", () => {
         primaryCurrency="usd"
       />
     );
-    expect(html).toContain("1 account (USD)<");
+    expect(html).not.toContain("account (USD)");
     expect(html).toContain("1 balance unavailable");
     expect(html).not.toContain("Closed accounts");
   });
