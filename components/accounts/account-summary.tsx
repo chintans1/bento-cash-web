@@ -44,10 +44,6 @@ export function AccountSummary({
         amount={netWorth}
         primaryCurrency={primaryCurrency}
       />
-      <p className="mt-1 text-xs text-muted-foreground">
-        {included} {included === 1 ? "account" : "accounts"} (
-        {primaryCurrency.toUpperCase()})
-      </p>
       <SummaryTotals
         first={{ label: "Assets", amount: totalAssets }}
         second={{ label: "Liabilities", amount: totalLiabilities }}
