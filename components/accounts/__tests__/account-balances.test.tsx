@@ -39,6 +39,21 @@ describe("Account balance labels", () => {
     ).toContain("Net worth unavailable");
     expect(summary([account({ balance: 0, toBase: 0 })])).toContain("$0.00");
   });
+  it("counts only included accounts and calls out missing balances separately", () => {
+    const html = renderToStaticMarkup(
+      <AccountSummary
+        accounts={[
+          account(),
+          account({ status: "closed" }),
+          account({ balanceValid: false }),
+        ]}
+        primaryCurrency="usd"
+      />
+    );
+    expect(html).toContain("USD · 1 account<");
+    expect(html).toContain("1 balance unavailable");
+    expect(html).not.toContain("Closed accounts");
+  });
   it("shows the converted balance first and labels a credit on a debt account", () => {
     const html = renderToStaticMarkup(
       <AccountSection
