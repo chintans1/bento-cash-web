@@ -1,3 +1,4 @@
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { useState, useMemo } from "react";
 import { useAppData } from "@/hooks/use-app-data";
 import { Button } from "@/components/ui/button";
@@ -81,7 +82,7 @@ export function CustomizeReview({
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader>
           <SheetTitle>Customize {year}</SheetTitle>
-          <SheetDescription>
+          <SheetDescription className="sr-only">
             Changes apply only to this year’s review.
           </SheetDescription>
         </SheetHeader>
@@ -101,10 +102,6 @@ export function CustomizeReview({
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-4 text-sm">
             <div className="space-y-1">
               <h3 className="font-semibold">Income sources</h3>
-              <p className="text-muted-foreground">
-                Each income category appears separately. Combine categories or
-                add deductions for a salary here.
-              </p>
               {hasPlan &&
                 planName &&
                 automatic !== null &&
@@ -200,11 +197,13 @@ export function CustomizeReview({
                 </label>
                 {source.basis === "net" && (
                   <>
-                    <p className="text-xs text-muted-foreground">
-                      Enter {year} totals through the review date in{" "}
-                      {currency.toUpperCase()}. Leave out amounts already
-                      tracked in transactions.
-                    </p>
+                    <div className="flex items-center text-xs text-muted-foreground">
+                      {year} totals ({currency.toUpperCase()})
+                      <InfoTooltip label="Which deductions to include">
+                        Enter deductions through the review date. Skip amounts
+                        already recorded in transactions.
+                      </InfoTooltip>
+                    </div>
                     <div className="grid grid-cols-2 gap-3">
                       {(
                         ["tax", "benefits", "investments", "match"] as const

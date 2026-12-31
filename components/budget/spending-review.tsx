@@ -173,9 +173,13 @@ export function SpendingReview({
           >
             {category.label}
           </SheetTitle>
-          <SheetDescription aria-live="polite" className="tabular-nums">
-            {formatFullMonthKey(monthKey)} · {money(total)} posted
-            {pending > 0 && ` · ${money(pending)} pending`}
+          <SheetDescription
+            aria-live="polite"
+            className="flex flex-wrap gap-x-3 tabular-nums"
+          >
+            <span>{formatFullMonthKey(monthKey)}</span>
+            <span>{money(total)} posted</span>
+            {pending > 0 && <span>{money(pending)} pending</span>}
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-panel text-sm">

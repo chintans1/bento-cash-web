@@ -211,7 +211,7 @@ function vector(
   const labelSize = 16;
   const detailSize = 15;
   const headingSize = 18;
-  const detail = (row: Flow) => `${money(row.amount)}  ·  ${pct(row.amount)}`;
+  const detail = (row: Flow) => `${money(row.amount)} (${pct(row.amount)})`;
   function stackWidth(rows: Flow[]) {
     return rows.reduce(
       (w, row) =>
@@ -261,8 +261,8 @@ function vector(
     gap && `a ${money(gap)} cash shortfall`,
   ].filter(Boolean);
   const shareNote = adjustments.length
-    ? `Shares are based on total sources, including ${adjustments.join(" and ")}.`
-    : "Shares are based on total sources.";
+    ? `Total sources include ${adjustments.join(" and ")}.`
+    : "";
   const pad = 56;
   const headerH = 144;
   const metricsH = summary?.length ? 112 : 0;
@@ -341,7 +341,7 @@ function vector(
   const borderColor = color("var(--border)");
   const hubColor = color(incomeColor);
   const year = through.slice(0, 4);
-  add(svg, "title", {}, `${year} in review · ${basis} · Bento Cash`);
+  add(svg, "title", {}, `${year} in review (${basis})`);
   add(svg, "rect", { width: totalW, height: totalH, fill: cardColor });
   const page = add(svg, "g", { transform: `translate(${pad},0)` });
   function rule(y: number) {
@@ -388,7 +388,7 @@ function vector(
     page,
     1,
     111,
-    `Cash flow   ·   Jan 1 – ${formatShortDate(through)}   ·   ${currency.toUpperCase()}   ·   ${basis}`,
+    `${basis} (${currency.toUpperCase()}) from Jan 1 to ${formatShortDate(through)}`,
     17,
     500,
     mutedFg
@@ -531,7 +531,7 @@ function vector(
     page,
     width,
     footerY + 36,
-    `Total sources  ·  ${money(total)}`,
+    `Total sources  ${money(total)}`,
     detailSize,
     600,
     fgColor,
@@ -556,7 +556,7 @@ export function openFlowExport(
   tab.opener = null;
   const doc = tab.document;
   const year = through.slice(0, 4);
-  doc.title = year + " in review · Bento Cash";
+  doc.title = year + " in review";
   doc.documentElement.lang = "en";
   const viewport = doc.createElement("meta");
   viewport.name = "viewport";
@@ -679,7 +679,7 @@ export function openFlowExport(
           main.scrollTop = y * image.clientHeight - main.clientHeight / 2;
         }
       };
-      image.alt = year + " cash flow · " + basis;
+      image.alt = year + " cash flow (" + basis + ")";
       image.onload = () => {
         const w = image.naturalWidth,
           h = image.naturalHeight;

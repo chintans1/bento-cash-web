@@ -153,14 +153,14 @@ export function QuickStatsPanel({
             <StatTile
               label="Daily average"
               value={formatCurrency(quickStats.avgSpendPerDay, primaryCurrency)}
-              hint={`Per day in ${MONTH_NAMES[selectedMonth - 1]}`}
+              hint={`${MONTH_NAMES[selectedMonth - 1]}`}
             />
             <StatTile
               label="Peak day"
               value={formatCurrency(quickStats.peakAmount, primaryCurrency)}
-              hint={`${
+              hint={
                 quickStats.peakDay ? formatShortDate(quickStats.peakDay) : "—"
-              } · excludes recurring`}
+              }
               open={openPanel === "peak"}
               onClick={
                 peakDayPanelTxs.length
@@ -190,7 +190,7 @@ export function QuickStatsPanel({
                 {openPanel === "income" && "Income"}
                 {openPanel === "spend" && "Spending"}
                 {openPanel === "peak" &&
-                  `Peak spending · ${formatShortDate(quickStats.peakDay)}`}
+                  `${formatShortDate(quickStats.peakDay)} (excluding recurring bills)`}
               </span>
               <Button
                 variant="ghost"
@@ -214,11 +214,15 @@ export function QuickStatsPanel({
                       <span className="block truncate font-medium">
                         {tx.payee || "Unknown payee"}
                       </span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {formatShortDate(tx.date)} ·{" "}
-                        {(tx.category_id != null &&
-                          categoryMap.get(tx.category_id)?.name) ||
-                          "Uncategorized"}
+                      <span className="flex gap-2 text-xs text-muted-foreground">
+                        <span className="shrink-0">
+                          {formatShortDate(tx.date)}
+                        </span>
+                        <span className="truncate">
+                          {(tx.category_id != null &&
+                            categoryMap.get(tx.category_id)?.name) ||
+                            "Uncategorized"}
+                        </span>
                       </span>
                     </span>
                     <span

@@ -91,10 +91,10 @@ export function PortfolioHistory({
               : "Unavailable"}
           </p>
           <p className="text-xs text-muted-foreground">
-            {primaryCurrency.toUpperCase()} · {visible.length}{" "}
-            {visible.length === 1 ? "account" : "accounts"}
+            {visible.length} {visible.length === 1 ? "account" : "accounts"} (
+            {primaryCurrency.toUpperCase()})
             {validCount < visible.length &&
-              ` · ${visible.length - validCount} unavailable`}
+              `, ${visible.length - validCount} unavailable`}
           </p>
           {change !== null && first && last && (
             <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground tabular-nums [&_span_span]:ml-1 [&_span_span]:inline">

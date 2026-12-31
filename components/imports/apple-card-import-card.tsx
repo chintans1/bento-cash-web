@@ -314,12 +314,11 @@ export function AppleCardImportCard({
                 {fileName || "Choose Apple Card CSV or PDF"}
               </span>
               <span className="mt-1 text-xs text-muted-foreground">
-                {fileName ? "Replace file" : "CSV recommended · Up to 10 MB"}
+                {fileName ? "Replace file" : "Up to 10 MB"}
               </span>
             </label>
             <p className="-mt-3 text-xs text-pretty text-muted-foreground">
-              Review transactions before importing. Your statement stays in your
-              browser.
+              Your statement stays in your browser.
             </p>
             <details className="text-sm leading-6 text-muted-foreground">
               <summary className="cursor-pointer font-medium text-foreground">
