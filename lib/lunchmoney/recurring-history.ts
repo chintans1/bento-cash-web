@@ -1,4 +1,4 @@
-import { addDays, format, parseISO, subYears } from "date-fns";
+import { addDays, subMonths, format, parseISO, subYears } from "date-fns";
 import type { Transaction } from "./client";
 
 export function historyStart(end: string) {
@@ -38,3 +38,28 @@ export function paymentHistory(
   return { total, payments };
 }
 export type PaymentHistory = ReturnType<typeof paymentHistory>;
+
+export function paymentMonths(
+  payments: PaymentHistory["payments"],
+  end: string
+) {
+  // A rolling year can include a partial month before the 12 calendar months.
+  const date = parseISO(end);
+  const count =
+    payments.at(-1)?.date.slice(0, 7) === format(subYears(date, 1), "yyyy-MM")
+      ? 13
+      : 12;
+  const months = Array.from({ length: count }, (_, i) => ({
+    key: format(subMonths(date, count - 1 - i), "yyyy-MM"),
+    total: 0,
+    payments: [] as PaymentHistory["payments"],
+  }));
+  const byMonth = new Map(months.map((month) => [month.key, month]));
+  for (const payment of payments) {
+    const month = byMonth.get(payment.date.slice(0, 7));
+    if (!month) continue;
+    month.total += payment.base;
+    month.payments.push(payment);
+  }
+  return months;
+}

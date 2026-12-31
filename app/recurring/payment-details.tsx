@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { format, parseISO } from "date-fns";
 import {
   Sheet,
@@ -21,7 +21,6 @@ import {
   expenseGroups,
   type ExpenseGroup,
 } from "@/lib/budget/recurring-groups";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/state-card";
 import { useAppData } from "@/hooks/use-app-data";
@@ -30,7 +29,11 @@ import {
   getRecurringHistory,
   type RecurringItem,
 } from "@/lib/lunchmoney/client";
-import type { PaymentHistory } from "@/lib/lunchmoney/recurring-history";
+import { formatFullMonthKey, formatMonthKey } from "@/lib/date-utils";
+import {
+  paymentMonths,
+  type PaymentHistory,
+} from "@/lib/lunchmoney/recurring-history";
 import { recurringItemName } from "@/lib/lunchmoney/transaction-structure";
 import { frequency, costEstimate } from "@/lib/budget/recurring-insights";
 import { formatCurrency } from "@/lib/format";
@@ -76,7 +79,6 @@ export function PaymentDetails({
   const { primaryCurrency, accounts } = useAppData();
   const [history, setHistory] = useState<PaymentHistory | null>();
   const [attempt, setAttempt] = useState(0);
-  const [limit, setLimit] = useState(12);
   const c = item.transaction_criteria;
   const suggested = item.status === "suggested";
   const { annual, monthly } = costEstimate(c);
@@ -232,37 +234,11 @@ export function PaymentDetails({
                       </Fact>
                     )}
                   </dl>
-                  <ul className="divide-y border-t">
-                    {history.payments.slice(0, limit).map((tx) => (
-                      <li
-                        key={tx.id}
-                        className="flex justify-between gap-3 py-3 tabular-nums"
-                      >
-                        <span className="text-muted-foreground">
-                          {fullDate(tx.date)}
-                        </span>
-                        <span className="text-right font-medium">
-                          {money(tx.base)}
-                          {tx.currency.toLowerCase() !==
-                            primaryCurrency.toLowerCase() && (
-                            <span className="block text-xs text-muted-foreground">
-                              {formatCurrency(tx.amount, tx.currency, true)}{" "}
-                              {tx.currency.toUpperCase()}
-                            </span>
-                          )}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {limit < history.payments.length && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setLimit((n) => n + 12)}
-                    >
-                      Show more
-                    </Button>
-                  )}
+                  <PaymentChart
+                    payments={history.payments}
+                    end={today}
+                    currency={primaryCurrency}
+                  />
                 </>
               )}
             </section>
@@ -270,5 +246,111 @@ export function PaymentDetails({
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+function PaymentChart({
+  payments,
+  end,
+  currency,
+}: {
+  payments: PaymentHistory["payments"];
+  end: string;
+  currency: string;
+}) {
+  const months = useMemo(() => paymentMonths(payments, end), [payments, end]);
+  const [selected, setSelected] = useState(payments[0].date.slice(0, 7));
+  const [preview, setPreview] = useState<string>();
+  const active =
+    months.find((m) => m.key === (preview ?? selected)) ??
+    months[months.length - 1];
+  const peak = Math.max(...months.map((m) => m.total));
+  const money = (value: number) => formatCurrency(value, currency, true);
+
+  return (
+    <div className="@container/history">
+      <div
+        role="group"
+        aria-label="Monthly payments"
+        className="relative flex"
+        onMouseLeave={() => setPreview(undefined)}
+      >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-12 border-t border-dashed"
+        />
+        {months.map((month) => {
+          const label = formatMonthKey(month.key);
+          return (
+            <button
+              type="button"
+              key={month.key}
+              aria-label={
+                formatFullMonthKey(month.key) + ", " + money(month.total)
+              }
+              aria-pressed={selected === month.key}
+              onMouseEnter={() => setPreview(month.key)}
+              onFocus={() => {
+                setPreview(undefined);
+                setSelected(month.key);
+              }}
+              onClick={() => setSelected(month.key)}
+              className="relative min-w-0 flex-1 rounded-md text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <span className="flex h-24 items-end justify-center border-b">
+                <span
+                  aria-hidden
+                  style={
+                    {
+                      "--bar-height": (month.total / peak) * 100 + "%",
+                    } as React.CSSProperties
+                  }
+                  className={`h-(--bar-height) w-3/4 max-w-6 rounded-t-sm ${active === month ? "bg-sidebar-primary" : "bg-sidebar-primary/40"}`}
+                />
+              </span>
+              <span
+                aria-hidden
+                className={`block py-2 ${active === month ? "font-semibold" : "text-muted-foreground"}`}
+              >
+                <span className="@sm/history:hidden">{label[0]}</span>
+                <span className="hidden @sm/history:inline">
+                  {label.slice(0, 3)}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div
+        className="mt-1 rounded-xl bg-muted/60 px-3 py-2.5 tabular-nums"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {active.payments.length !== 1 && (
+          <div className="flex justify-between gap-2 font-medium">
+            <span>{formatMonthKey(active.key)}</span>
+            <span>
+              {active.payments.length ? money(active.total) : "No payments"}
+            </span>
+          </div>
+        )}
+        <ul key={active.key} className="max-h-40 divide-y overflow-y-auto">
+          {active.payments.map((tx) => (
+            <li key={tx.id} className="flex justify-between gap-2 py-1">
+              <span className="text-muted-foreground">{fullDate(tx.date)}</span>
+              <span className="text-right font-medium">
+                {money(tx.base)}
+                {tx.currency.toLowerCase() !== currency.toLowerCase() && (
+                  <span className="block text-xs text-muted-foreground">
+                    {formatCurrency(tx.amount, tx.currency, true)}{" "}
+                    {tx.currency.toUpperCase()}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }

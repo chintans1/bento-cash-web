@@ -10,6 +10,7 @@ import {
 } from "../recurring-insights";
 import {
   paymentHistory,
+  paymentMonths,
   historyStart,
 } from "@/lib/lunchmoney/recurring-history";
 
@@ -103,8 +104,36 @@ it("uses only the selected schedule's posted payments in the trailing year", () 
     1,
     end
   );
+  const months = paymentMonths(result.payments, end);
+  expect(months).toHaveLength(12);
+  expect(months[0]).toMatchObject({ key: "2026-01", total: 0 });
+  expect(months[2]).toMatchObject({ key: "2026-03", total: 120 });
   expect(result.total).toBe(240);
   expect(result.payments.map((p) => p.id)).toEqual([2, 1]);
+});
+
+it("keeps both ends of a rolling year and sums multiple payments in base currency", () => {
+  const end = "2026-12-12";
+  const history = paymentHistory(
+    ["2025-12-13", "2026-12-03", end].map(
+      (date, id) =>
+        ({
+          id,
+          date,
+          recurring_id: 1,
+          amount: "10",
+          to_base: 12,
+        }) as Transaction
+    ),
+    1,
+    end
+  );
+  const months = paymentMonths(history.payments, end);
+  expect(months).toHaveLength(13);
+  expect(months[0]).toMatchObject({ key: "2025-12", total: 12 });
+  expect(months[12]).toMatchObject({ key: "2026-12", total: 24 });
+  expect(months[12].payments.map((p) => p.date)).toEqual([end, "2026-12-03"]);
+  expect(months.reduce((sum, m) => sum + m.total, 0)).toBe(history.total);
 });
 
 it("includes today and six more days across the year boundary", () => {
