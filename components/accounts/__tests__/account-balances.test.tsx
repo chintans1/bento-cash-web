@@ -50,7 +50,7 @@ describe("Account balance labels", () => {
         primaryCurrency="usd"
       />
     );
-    expect(html).toContain("USD · 1 account<");
+    expect(html).toContain("1 account (USD)<");
     expect(html).toContain("1 balance unavailable");
     expect(html).not.toContain("Closed accounts");
   });

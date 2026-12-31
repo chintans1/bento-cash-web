@@ -64,8 +64,7 @@ export function PaycheckComparison({
         <>
           {largestChange && (
             <p className="px-(--card-spacing) text-sm text-muted-foreground">
-              Largest change · {largestChange.label}{" "}
-              {money(Math.abs(largestChange.difference))}{" "}
+              {largestChange.label} {money(Math.abs(largestChange.difference))}{" "}
               {largestChange.difference > 0 ? "above" : "below"} forecast.
             </p>
           )}

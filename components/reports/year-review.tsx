@@ -1,3 +1,4 @@
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { useConnectionSetting } from "@/hooks/use-connection-setting";
 import { readReviewSettings, defaults } from "@/lib/lunchmoney/review-settings";
 import { CustomizeReview } from "./review-settings";
@@ -458,7 +459,27 @@ function Review({
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex w-full items-center justify-between gap-2">
-              <h3 className="font-heading text-base font-medium">Cash flow</h3>
+              <div className="flex items-center">
+                <h3 className="font-heading text-base font-medium">
+                  Cash flow
+                </h3>
+                {hasFlow && (
+                  <InfoTooltip label="About cash flow">
+                    <span className="grid gap-2">
+                      {mixed && (
+                        <span>
+                          Gross pay includes known deductions. Other income uses
+                          recorded amounts.
+                        </span>
+                      )}
+                      <span>
+                        Select a label for details. Exports include the full
+                        chart.
+                      </span>
+                    </span>
+                  </InfoTooltip>
+                )}
+              </div>
               {hasFlow && (
                 <Button
                   variant="outline"
@@ -608,13 +629,58 @@ function Review({
                     </div>
                     {hasAnyEstimate || data.deferralLimit ? (
                       <>
-                        <label className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={estimate}
-                            onChange={(e) => setEstimate(e.target.checked)}
-                          />
-                          Include estimates
+                        <div className="flex items-center">
+                          <label className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={estimate}
+                              onChange={(e) => setEstimate(e.target.checked)}
+                            />
+                            Include estimates
+                          </label>
+                          {estimate &&
+                          (data.deferralLimit ||
+                            missing > 0 ||
+                            data.gross.employerMatch.amount > 0) ? (
+                            <InfoTooltip label="How payroll estimates work">
+                              <span className="grid gap-2">
+                                {estimate && data.deferralLimit ? (
+                                  <span>
+                                    Traditional and Roth 401(k) estimates share
+                                    the {money(data.deferralLimit)} standard
+                                    limit for {data.monthly[0].key.slice(0, 4)}.
+                                  </span>
+                                ) : (
+                                  estimate &&
+                                  missing > 0 && (
+                                    <span>
+                                      {missing}{" "}
+                                      {missing === 1 ? "payday" : "paydays"}{" "}
+                                      {samples === 1
+                                        ? "estimated from one stub"
+                                        : samples
+                                          ? `estimated from the median of ${samples} stubs`
+                                          : "estimated from your salary plan"}
+                                      {perCheck > 0
+                                        ? ` (${money(perCheck)}/payday invested)`
+                                        : ""}
+                                    </span>
+                                  )
+                                )}
+                                {estimate &&
+                                  data.gross.employerMatch.amount > 0 && (
+                                    <span>
+                                      Employer match{" "}
+                                      {money(data.gross.employerMatch.perCheck)}{" "}
+                                      × {data.gross.employerMatch.checks}{" "}
+                                      {data.gross.employerMatch.checks === 1
+                                        ? "payday"
+                                        : "paydays"}
+                                    </span>
+                                  )}
+                              </span>
+                            </InfoTooltip>
+                          ) : null}
                           <strong className="ml-auto">
                             {money(
                               amount +
@@ -625,40 +691,7 @@ function Review({
                                   : 0)
                             )}
                           </strong>
-                        </label>
-                        {estimate && data.deferralLimit ? (
-                          <p className="text-xs text-muted-foreground">
-                            Traditional and Roth 401(k) estimates share the{" "}
-                            {money(data.deferralLimit)} standard limit for{" "}
-                            {data.monthly[0].key.slice(0, 4)}.
-                          </p>
-                        ) : (
-                          estimate &&
-                          missing > 0 && (
-                            <p className="text-xs text-muted-foreground">
-                              {missing} {missing === 1 ? "payday" : "paydays"}{" "}
-                              {samples === 1
-                                ? "estimated from one stub"
-                                : samples
-                                  ? `estimated from the median of ${samples} stubs`
-                                  : "estimated from your salary plan"}
-                              {perCheck > 0
-                                ? ` (${money(perCheck)}/payday invested)`
-                                : ""}
-                            </p>
-                          )
-                        )}
-                        {estimate && data.gross.employerMatch.amount > 0 && (
-                          <p className="text-xs text-muted-foreground">
-                            Employer match:{" "}
-                            {money(data.gross.employerMatch.perCheck)} ×{" "}
-                            {data.gross.employerMatch.checks}{" "}
-                            {data.gross.employerMatch.checks === 1
-                              ? "payday"
-                              : "paydays"}
-                            .
-                          </p>
-                        )}
+                        </div>
                       </>
                     ) : null}
                     {data.stubOnly > 0 && (
@@ -671,18 +704,19 @@ function Review({
                       </p>
                     )}
                     <div className="space-y-2 border-t pt-4">
-                      <h4 className="font-semibold">From cash accounts</h4>
+                      <div className="flex items-center">
+                        <h4 className="font-semibold">From cash accounts</h4>
+                        <InfoTooltip label="How to tag investment transfers">
+                          Tag outgoing transfers “Investment: Roth IRA” or
+                          “Investment: Brokerage”.
+                        </InfoTooltip>
+                      </div>
                       {Array.from(data.transfers, ([name, n]) => (
                         <div key={name} className="flex justify-between">
                           <span>{name}</span>
                           <strong>{money(n)}</strong>
                         </div>
                       ))}
-                      <p className="text-sm text-muted-foreground">
-                        Tag outgoing transfers{" "}
-                        <strong>Investment: Roth IRA</strong> or{" "}
-                        <strong>Investment: Brokerage</strong>.
-                      </p>
                       <Link className="block underline" href="/transactions">
                         View transactions
                       </Link>
@@ -699,10 +733,26 @@ function Review({
                 </SheetTrigger>
                 <SheetContent className="overflow-y-auto data-[side=right]:w-full">
                   <SheetHeader>
-                    <SheetTitle>
-                      One-offs{" "}
-                      <span className="ml-2 tabular-nums">{money(oneOff)}</span>
-                    </SheetTitle>
+                    <div className="flex items-center">
+                      <SheetTitle>
+                        One-offs{" "}
+                        <span className="ml-2 tabular-nums">
+                          {money(oneOff)}
+                        </span>
+                      </SheetTitle>
+                      <InfoTooltip label="How one-offs work">
+                        <span className="grid gap-2">
+                          <span>
+                            Choose Separate to group purchases or Include to
+                            keep their categories. Hide removes them from
+                            spending and recalculates savings.
+                          </span>
+                          <span>
+                            Selections reset when you leave this year.
+                          </span>
+                        </span>
+                      </InfoTooltip>
+                    </div>
                     <SegmentedControl
                       label="One-off spending"
                       options={(["Separate", "Include", "Hide"] as const).map(
@@ -712,16 +762,6 @@ function Review({
                       onChange={setMode}
                     />
                   </SheetHeader>
-                  <p
-                    className="px-6 text-sm text-muted-foreground"
-                    aria-live="polite"
-                  >
-                    {mode === "Hide"
-                      ? "Exclude selected purchases from spending and recalculate savings."
-                      : mode === "Separate"
-                        ? "Show selected purchases together as one flow. Total spending stays the same."
-                        : "Keep selected purchases in their original categories."}
-                  </p>
                   <Purchases
                     data={data}
                     money={money}
@@ -736,17 +776,6 @@ function Review({
               </Sheet>
             </div>
           </div>
-          {hasFlow && (
-            <p className="text-xs text-muted-foreground">
-              Select a label to see its breakdown. Export includes all flows.
-            </p>
-          )}
-          {mixed && (
-            <p className="text-xs text-muted-foreground">
-              Gross pay includes known deductions. Other income is shown as
-              recorded.
-            </p>
-          )}
           {blocked && (
             <p role="alert" className="text-sm text-negative">
               Allow pop-ups to open the full chart.
@@ -782,20 +811,16 @@ function Review({
             <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
               {showGross && hasActiveEstimate ? (
                 <span>
-                  Includes estimated payroll deductions
-                  {employerMatch > 0 ? " and employer match" : ""}
+                  {employerMatch > 0
+                    ? "Estimated deductions and employer match"
+                    : "Estimated deductions"}
                 </span>
               ) : estimated ? (
                 <span>{money(amount)} estimated payroll contributions</span>
               ) : estimate && invested > 0 && data.weights.size > 0 ? (
                 <span>Estimated payroll split</span>
               ) : null}
-              {adjusted && (
-                <span>
-                  {money(oneOff)} excluded from {money(spent + oneOff)} in
-                  spending
-                </span>
-              )}
+              {adjusted && <span>{money(oneOff)} excluded</span>}
             </div>
           )}
         </CardContent>
@@ -860,9 +885,9 @@ function Review({
           >
             <div>
               <p className="font-medium">{formatFullMonthKey(month.key)}</p>
-              <p className="text-xs text-muted-foreground">
-                {money(month.received)} in ·{" "}
-                {money(month.spent + month.transferred)} out
+              <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                <span>{money(month.received)} in</span>
+                <span>{money(month.spent + month.transferred)} out</span>
               </p>
             </div>
             <div className="font-semibold">
@@ -926,9 +951,6 @@ function Purchases({
   );
   return (
     <div className="px-6 pb-6">
-      <p className="my-2 text-xs text-muted-foreground">
-        Selections reset when you leave this year.
-      </p>
       <input
         className="mb-2 w-full rounded-md border px-3 py-2"
         type="search"

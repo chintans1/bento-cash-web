@@ -108,7 +108,7 @@ export function MonthlySpending({
           <span>
             {money(flow.recurring)} in recurring bills
             {flow.recurringRemaining > 0
-              ? ` · ${money(flow.recurringRemaining)} still due`
+              ? `, ${money(flow.recurringRemaining)} still due`
               : ""}
           </span>
         )}

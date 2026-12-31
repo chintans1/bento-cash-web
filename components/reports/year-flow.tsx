@@ -282,7 +282,7 @@ function Diagram({
               }
             >
               <div className="font-medium">{focus.node.name}</div>
-              {current.amount} · {current.percent} of total
+              {current.amount} ({current.percent} of total)
             </ChartTooltipFrame>
           )}
         </>

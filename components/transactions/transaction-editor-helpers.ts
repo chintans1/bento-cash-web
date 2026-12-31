@@ -54,7 +54,7 @@ export const sourceLabels: Record<
 export function currencyLabel(code: string) {
   const upper = code.toUpperCase();
   const name = currencyNames.of(upper);
-  return name && name !== upper ? `${upper} · ${name}` : upper;
+  return name && name !== upper ? `${upper} (${name})` : upper;
 }
 
 export function recurringName(item: RecurringItem) {
